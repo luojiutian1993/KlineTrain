@@ -954,16 +954,15 @@ class Battle extends _$Battle {
     if (state.isReplayMode) return;
     if (quantity <= 0) return;
 
-    final result = TradingCalculator.calculateBuy(
-      accountBalance: state.accountBalance,
-      currentPrice: price,
-      positionRatio: 1.0,
-      currentPositionQuantity: state.positionQuantity,
-      currentPositionCost: state.positionCost,
-    );
+    // 验证是否有足够余额
+    final cost = price * quantity;
+    if (cost > state.accountBalance) {
+      print(
+          '🔴 [BattleProvider] buy: 余额不足，需要 $cost，可用 ${state.accountBalance}');
+      return;
+    }
 
-    if (!result.success) return;
-
+    // 直接使用用户指定的数量，不再重新计算
     final newTradePoint = TradePoint(
       index: state.currentDayIndex,
       price: price,
@@ -975,10 +974,20 @@ class Battle extends _$Battle {
       quantity: quantity.toInt(),
     );
 
+    // 计算新的持仓总成本
+    final newPositionCost = state.positionCost + cost;
+    final newPositionQuantity = state.positionQuantity + quantity;
+
+    print('🔵 [BattleProvider] buy: 价格=$price, 数量=$quantity, 成本=$cost');
+    print(
+        '🔵 [BattleProvider] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost');
+    print(
+        '🔵 [BattleProvider] buy: 平均成本=${newPositionQuantity > 0 ? newPositionCost / newPositionQuantity : 0}');
+
     state = state.copyWith(
-      accountBalance: result.remainingBalance,
-      positionQuantity: state.positionQuantity + result.quantity,
-      positionCost: result.newPositionCost,
+      accountBalance: state.accountBalance - cost,
+      positionQuantity: newPositionQuantity,
+      positionCost: newPositionCost,
       tradePoints: [...state.tradePoints, newTradePoint],
     );
   }
@@ -986,18 +995,23 @@ class Battle extends _$Battle {
   Future<void> sell(double price, double quantity) async {
     if (state.isReplayMode || !state.hasPosition) return;
     if (quantity <= 0) return;
+    if (quantity > state.positionQuantity) {
+      print(
+          '🔴 [BattleProvider] sell: 卖出数量超过持仓，想要卖出 $quantity，持仓 ${state.positionQuantity}');
+      return;
+    }
 
-    final result = TradingCalculator.calculateSell(
-      currentPositionQuantity: state.positionQuantity,
-      currentPositionCost: state.positionCost,
-      currentPrice: price,
-      positionRatio: 1.0,
-      accountBalance: state.accountBalance,
-    );
+    // 计算卖出收入和对应成本
+    final sellRevenue = price * quantity;
+    final sellCostRatio = quantity / state.positionQuantity;
+    final sellCost = state.positionCost * sellCostRatio;
+    final profit = sellRevenue - sellCost;
 
-    if (!result.success) return;
+    // 计算新的持仓数量和总成本
+    final newPositionQuantity = state.positionQuantity - quantity;
+    final newPositionCost =
+        newPositionQuantity > 0 ? state.positionCost - sellCost : 0.0;
 
-    final profit = (price - state.positionCost) * quantity;
     final newTradePoint = TradePoint(
       index: state.currentDayIndex,
       price: price,
@@ -1009,10 +1023,15 @@ class Battle extends _$Battle {
       quantity: quantity.toInt(),
     );
 
+    print('🔵 [BattleProvider] sell: 价格=$price, 数量=$quantity, 收入=$sellRevenue');
+    print('🔵 [BattleProvider] sell: 卖出成本=$sellCost, 利润=$profit');
+    print(
+        '🔵 [BattleProvider] sell: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost');
+
     state = state.copyWith(
-      accountBalance: result.remainingBalance,
-      positionQuantity: state.positionQuantity - result.quantity,
-      positionCost: result.newPositionCost > 0 ? state.positionCost : 0.0,
+      accountBalance: state.accountBalance + sellRevenue,
+      positionQuantity: newPositionQuantity,
+      positionCost: newPositionCost,
       totalProfitLoss: state.totalProfitLoss + profit,
       tradePoints: [...state.tradePoints, newTradePoint],
     );

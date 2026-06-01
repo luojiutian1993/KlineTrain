@@ -4,7 +4,7 @@ class TradingResult {
   final double quantity;
   final double cost;
   final double remainingBalance;
-  final double newPositionCost;
+  final double newPositionCost; // 总成本
   final String? error;
 
   const TradingResult({
@@ -26,7 +26,7 @@ class TradingCalculator {
     required double currentPrice,
     required double positionRatio,
     required double currentPositionQuantity,
-    required double currentPositionCost,
+    required double currentPositionCost, // 这里是总成本
   }) {
     try {
       if (currentPrice <= 0) {
@@ -72,15 +72,11 @@ class TradingCalculator {
       }
 
       final cost = quantity * currentPrice;
-      final newTotalQuantity = currentPositionQuantity + quantity;
-      final newPositionCost = currentPositionQuantity > 0
-          ? (currentPositionCost * currentPositionQuantity + cost) /
-              newTotalQuantity
-          : currentPrice;
+      final newPositionCost = currentPositionCost + cost;
 
       _logger
           .d('买入计算: 余额=$accountBalance, 价格=$currentPrice, 比例=$positionRatio');
-      _logger.d('买入结果: 数量=$quantity, 成本=$cost, 新持仓成本=$newPositionCost');
+      _logger.d('买入结果: 数量=$quantity, 本次成本=$cost, 新持仓总成本=$newPositionCost');
 
       return TradingResult(
         quantity: quantity.toDouble(),
@@ -102,7 +98,7 @@ class TradingCalculator {
 
   static TradingResult calculateSell({
     required double currentPositionQuantity,
-    required double currentPositionCost,
+    required double currentPositionCost, // 这里是总成本
     required double currentPrice,
     required double positionRatio,
     required double accountBalance,
@@ -151,12 +147,15 @@ class TradingCalculator {
 
       final revenue = quantity * currentPrice;
       final newPositionQuantity = currentPositionQuantity - quantity;
-      final newPositionCost =
-          newPositionQuantity > 0 ? currentPositionCost : 0.0;
+      
+      // 按比例扣除成本：剩余数量比例 * 总成本
+      final newPositionCost = newPositionQuantity > 0 
+          ? (newPositionQuantity / currentPositionQuantity) * currentPositionCost 
+          : 0.0;
 
       _logger.d(
           '卖出计算: 持仓=$currentPositionQuantity, 价格=$currentPrice, 比例=$positionRatio');
-      _logger.d('卖出结果: 数量=$quantity, 收入=$revenue, 剩余持仓=$newPositionQuantity');
+      _logger.d('卖出结果: 数量=$quantity, 收入=$revenue, 剩余持仓=$newPositionQuantity, 剩余成本=$newPositionCost');
 
       return TradingResult(
         quantity: quantity.toDouble(),
@@ -182,15 +181,18 @@ class TradingCalculator {
     required double currentPrice,
   }) {
     if (positionQuantity <= 0) return 0;
-    return (currentPrice - positionCost) * positionQuantity;
+    final avgCost = positionQuantity > 0 ? positionCost / positionQuantity : 0;
+    return (currentPrice - avgCost) * positionQuantity;
   }
 
   static double calculateProfitRate({
     required double positionCost,
+    required double positionQuantity,
     required double currentPrice,
   }) {
-    if (positionCost <= 0) return 0;
-    return ((currentPrice - positionCost) / positionCost) * 100;
+    if (positionCost <= 0 || positionQuantity <= 0) return 0;
+    final avgCost = positionCost / positionQuantity;
+    return ((currentPrice - avgCost) / avgCost) * 100;
   }
 
   static double calculateTotalAssets({
@@ -199,5 +201,13 @@ class TradingCalculator {
     required double currentPrice,
   }) {
     return accountBalance + (positionQuantity * currentPrice);
+  }
+  
+  /// 计算单位平均成本
+  static double calculateAvgCost({
+    required double totalPositionCost,
+    required double positionQuantity,
+  }) {
+    return positionQuantity > 0 ? totalPositionCost / positionQuantity : 0;
   }
 }

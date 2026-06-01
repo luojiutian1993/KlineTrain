@@ -4,7 +4,7 @@ import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/widgets/stock_info_bar.dart';
 import 'package:kline_trainer/features/battle/widgets/control_buttons.dart';
-import 'package:kline_trainer/features/battle/widgets/asset_panel.dart';
+import 'package:kline_trainer/features/battle/widgets/asset_info_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/indicator_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/kline_chart_container.dart';
 import 'package:kline_trainer/features/battle/widgets/trade_amount_sheet.dart';
@@ -128,7 +128,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             const ControlButtons(),
             const Expanded(flex: 1, child: IndicatorPanel()),
             _buildTradeButtons(),
-            const AssetPanel(),
+            const AssetInfoPanel(),
           ],
         ),
       ),

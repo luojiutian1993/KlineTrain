@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/features/battle/trading_calculator.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 
 class KlineChartContainer extends ConsumerStatefulWidget {
@@ -20,6 +21,13 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
   Widget build(BuildContext context) {
     final state = ref.watch(battleProvider);
     final notifier = ref.read(battleProvider.notifier);
+
+    // 计算平均成本用于 K 线图显示
+    final avgPositionCost = state.hasPosition
+        ? TradingCalculator.calculateAvgCost(
+            totalPositionCost: state.positionCost,
+            positionQuantity: state.positionQuantity)
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -41,7 +49,7 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
           macdData: notifier.displayMacdData,
           tradePoints: notifier.visibleTradePoints,
           currentOpenPrice: state.currentKline?.open,
-          positionCost: state.hasPosition ? state.positionCost : null,
+          positionCost: avgPositionCost,
         ),
       ),
     );
