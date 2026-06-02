@@ -18,6 +18,7 @@ import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/stock_selector.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
+import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 
 part 'battle_provider.g.dart';
 
@@ -408,6 +409,8 @@ class Battle extends _$Battle {
     }
 
     print('✅ [BattleProvider] 训练记录已保存: sessionId=$sessionId');
+
+    TrainingNotifier.instance.notifyTrainingSaved();
 
     await loadReplayMode(sessionId);
     return sessionId;

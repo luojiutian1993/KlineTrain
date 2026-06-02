@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
+import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 
 class TrainingScreen extends ConsumerStatefulWidget {
   const TrainingScreen({super.key});
@@ -16,6 +17,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
     with AutomaticKeepAliveClientMixin {
   List<TrainingSession> _sessions = [];
   bool _isLoading = true;
+  int _lastRefreshCount = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -24,11 +26,25 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
   void initState() {
     super.initState();
     _loadTrainingSessions();
+    _startListeningForUpdates();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  void dispose() {
+    TrainingNotifier.instance.removeListener(_handleTrainingSaved);
+    super.dispose();
+  }
+
+  void _startListeningForUpdates() {
+    _lastRefreshCount = TrainingNotifier.instance.refreshCount;
+    TrainingNotifier.instance.addListener(_handleTrainingSaved);
+  }
+
+  void _handleTrainingSaved() {
+    if (TrainingNotifier.instance.refreshCount > _lastRefreshCount) {
+      _lastRefreshCount = TrainingNotifier.instance.refreshCount;
+      _loadTrainingSessions();
+    }
   }
 
   Future<void> _loadTrainingSessions() async {
