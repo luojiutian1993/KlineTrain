@@ -19,20 +19,27 @@ class IndexDataImportService {
   bool _hasImported = false;
 
   /// 检查是否需要导入数据
+  /// 使用原生SQL查询避免drift类型映射问题
   Future<bool> needsImport() async {
     if (_hasImported) return false;
 
     try {
       final db = DatabaseService.instance.db as AppDatabase;
 
-      final klineCount = await (db.select(db.klineData)..limit(1))
-          .get()
-          .then((rows) => rows.length);
+      final klineResult = await db
+          .customSelect(
+            'SELECT COUNT(*) as cnt FROM kline_data LIMIT 1',
+          )
+          .getSingle();
+      final klineCount = klineResult.data['cnt'] as int;
       if (klineCount == 0) return true;
 
-      final indexCount = await (db.select(db.indexData)..limit(1))
-          .get()
-          .then((rows) => rows.length);
+      final indexResult = await db
+          .customSelect(
+            'SELECT COUNT(*) as cnt FROM index_data LIMIT 1',
+          )
+          .getSingle();
+      final indexCount = indexResult.data['cnt'] as int;
       if (indexCount == 0) return true;
 
       return false;

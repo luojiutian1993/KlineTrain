@@ -21,35 +21,33 @@ class AssetInfoPanel extends ConsumerWidget {
 
     // 计算单位平均成本
     final avgCostPrice = TradingCalculator.calculateAvgCost(
-      totalPositionCost: positionCost, 
-      positionQuantity: positionQuantity
-    );
-    
+        totalPositionCost: positionCost, positionQuantity: positionQuantity);
+
     // 当日盈亏（基于持仓）
     final dayProfit = TradingCalculator.calculateProfit(
       positionCost: positionCost,
       positionQuantity: positionQuantity,
       currentPrice: currentPrice,
     );
-    
+
     final dayProfitRate = TradingCalculator.calculateProfitRate(
       positionCost: positionCost,
       positionQuantity: positionQuantity,
       currentPrice: currentPrice,
     );
-    
+
     // 总盈亏比例
-    final totalProfitRate = initialBalance > 0 
-        ? (totalProfitLoss / initialBalance) * 100 
-        : 0.0;
-    
+    final totalProfitRate =
+        initialBalance > 0 ? (totalProfitLoss / initialBalance) * 100 : 0.0;
+
     // 可用资产 = 总资产 - 市值
     final availableAssets = totalAssets - marketValue;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.borderGray, width: 0.5)),
+        border:
+            Border(top: BorderSide(color: AppColors.borderGray, width: 0.5)),
       ),
       child: Column(
         children: [
@@ -68,7 +66,8 @@ class AssetInfoPanel extends ConsumerWidget {
           // 第二行：具体数据行
           Row(
             children: [
-              Expanded(flex: 2, child: _DataCell(marketValue.toStringAsFixed(2))),
+              Expanded(
+                  flex: 2, child: _DataCell(marketValue.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
@@ -76,9 +75,12 @@ class AssetInfoPanel extends ConsumerWidget {
                   color: dayProfit >= 0 ? Colors.red : Colors.green,
                 ),
               ),
-              Expanded(flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
-              Expanded(flex: 2, child: _DataCell(avgCostPrice.toStringAsFixed(2))),
-              Expanded(flex: 2, child: _DataCell(totalAssets.toStringAsFixed(2))),
+              Expanded(
+                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
+              Expanded(
+                  flex: 2, child: _DataCell(avgCostPrice.toStringAsFixed(2))),
+              Expanded(
+                  flex: 2, child: _DataCell(totalAssets.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
@@ -100,9 +102,13 @@ class AssetInfoPanel extends ConsumerWidget {
                   color: dayProfitRate >= 0 ? Colors.red : Colors.green,
                 ),
               ),
-              Expanded(flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
-              Expanded(flex: 2, child: _DataCell(currentPrice.toStringAsFixed(2))),
-              Expanded(flex: 2, child: _DataCell(availableAssets.toStringAsFixed(2))),
+              Expanded(
+                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
+              Expanded(
+                  flex: 2, child: _DataCell(currentPrice.toStringAsFixed(2))),
+              Expanded(
+                  flex: 2,
+                  child: _DataCell(availableAssets.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
