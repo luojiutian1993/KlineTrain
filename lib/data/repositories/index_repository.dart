@@ -1,0 +1,61 @@
+import 'index_data_cache_manager.dart';
+
+class IndexRepository {
+  final IndexDataCacheManager _cacheManager;
+  
+  IndexRepository()
+      : _cacheManager = IndexDataCacheManager();
+  
+  Future<void> preloadIndexData(
+    String symbol,
+    String period,
+    DateTime startDate,
+    DateTime endDate, {
+    void Function(int loaded, int total)? onProgress,
+  }) {
+    return _cacheManager.preloadIndexData(
+      symbol,
+      period,
+      startDate,
+      endDate,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<double?> calculateAmplitude(
+    String symbol,
+    DateTime date, {
+    String period = 'day',
+    String phase = 'closing',
+  }) {
+    return _cacheManager.calculateAmplitude(
+      symbol,
+      date,
+      period: period,
+      phase: phase,
+    );
+  }
+
+  Future<double?> getShanghaiIndexAmplitude(DateTime date, {String phase = 'closing'}) {
+    return _cacheManager.getShanghaiIndexAmplitude(date, phase: phase);
+  }
+
+  bool isIndexSymbol(String symbol) {
+    return symbol.startsWith('000001') || 
+           symbol.startsWith('399001') || 
+           symbol.contains('.XSHG') || 
+           symbol.contains('.XSHE');
+  }
+
+  bool isIndexMarket(String marketCode) {
+    return marketCode == 'INDEX';
+  }
+  
+  void clearCache() {
+    _cacheManager.clearCache();
+  }
+  
+  Map<String, dynamic> getCacheStats() {
+    return _cacheManager.getCacheStats();
+  }
+}

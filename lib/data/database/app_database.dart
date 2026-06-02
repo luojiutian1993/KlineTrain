@@ -34,6 +34,7 @@ part 'app_database.g.dart';
     SystemConfigs,
     VersionHistory,
     Holidays,
+    IndexData,
   ],
   daos: [
     UserDao,
@@ -51,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +71,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.createTable(holidays);
             await _initializeHolidays();
+          }
+          if (from < 5) {
+            await m.createTable(indexData);
           }
         },
       );

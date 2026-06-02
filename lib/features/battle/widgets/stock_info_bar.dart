@@ -14,6 +14,7 @@ class StockInfoBar extends ConsumerWidget {
 
     final currentData = state.currentKline;
     final prevClose = state.previousClose;
+    final shanghaiAmplitude = state.shanghaiAmplitude;
 
     double basePrice;
     String priceLabel;
@@ -67,6 +68,8 @@ class StockInfoBar extends ConsumerWidget {
               _buildOpenTurnoverSection(currentData, state.phase),
               const SizedBox(width: 12),
               _buildCirculationMarketSection(),
+              const SizedBox(width: 12),
+              _buildShanghaiIndexSection(shanghaiAmplitude),
               const SizedBox(width: 12),
               _buildVolumeAmountSection(currentData, state.phase),
             ],
@@ -170,6 +173,46 @@ class StockInfoBar extends ConsumerWidget {
         _buildInfoItem('市值', '--'),
       ],
     );
+  }
+
+  Widget _buildShanghaiIndexSection(double? amplitude) {
+    final color = _getShanghaiAmplitudeColor(amplitude);
+    final value = amplitude != null 
+        ? '${amplitude >= 0 ? '' : ''}${amplitude.toStringAsFixed(2)}%'
+        : '--';
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('上证', style: TextStyle(fontSize: 10, color: AppTheme.muted)),
+            const SizedBox(width: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Color _getShanghaiAmplitudeColor(double? amplitude) {
+    if (amplitude == null) {
+      return AppTheme.muted;
+    }
+    if (amplitude > 0) {
+      return Colors.red;
+    } else if (amplitude < 0) {
+      return Colors.green;
+    } else {
+      return Colors.grey;
+    }
   }
 
   Widget _buildVolumeAmountSection(

@@ -18,3 +18,4 @@ export 'version_history_table.dart';
 export 'stock_filter_results_table.dart';
 export 'daily_stock_stats_table.dart';
 export 'holidays_table.dart';
+export 'index_data_table.dart';

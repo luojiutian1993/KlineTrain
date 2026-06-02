@@ -16,6 +16,7 @@ import 'package:kline_trainer/data/utils/indicator_calculator.dart';
 import 'package:kline_trainer/data/services/trading_day_calculator.dart';
 import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/stock_selector.dart';
+import 'package:kline_trainer/data/repositories/index_data_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
@@ -28,6 +29,7 @@ class Battle extends _$Battle {
   late final TradingDayCalculator _tradingDayCalculator;
   late final DataSufficiencyChecker _sufficiencyChecker;
   late final StockSelector _stockSelector;
+  late final IndexDataCacheManager _indexCacheManager;
 
   @override
   BattleState build() {
@@ -46,6 +48,7 @@ class Battle extends _$Battle {
       sufficiencyChecker: _sufficiencyChecker,
       dbService: DatabaseService.instance,
     );
+    _indexCacheManager = IndexDataCacheManager();
   }
 
   Future<void> initializeWithSymbol({
@@ -141,6 +144,9 @@ class Battle extends _$Battle {
       print(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
 
+      final shanghaiAmplitude =
+          await _fetchShanghaiAmplitude(klineData, startDayIndex);
+
       state = state.copyWith(
         currentSymbol: currentSymbol,
         currentSymbolName: name ?? currentSymbol,
@@ -173,6 +179,7 @@ class Battle extends _$Battle {
         isLoading: false,
         hasAvailableData: true,
         tradePoints: [],
+        shanghaiAmplitude: shanghaiAmplitude,
       );
       print('🔵 [BattleProvider] initializeWithSymbol: 状态更新完成');
     } catch (e, stackTrace) {
@@ -905,10 +912,12 @@ class Battle extends _$Battle {
       phase: TrainingPhase.closing,
       visibleStartIndex: max(0, newIndex - state.visibleKlineCount + 1),
     );
+    _updateShanghaiAmplitude();
   }
 
   void setPhase(TrainingPhase phase) {
     state = state.copyWith(phase: phase);
+    _updateShanghaiAmplitude();
   }
 
   void handleNextStep() {
@@ -1038,6 +1047,7 @@ class Battle extends _$Battle {
       phase: TrainingPhase.opening,
       visibleStartIndex: max(0, newIndex - state.visibleKlineCount + 1),
     );
+    _updateShanghaiAmplitude();
   }
 
   Future<void> buy(double price, double quantity) async {
@@ -1488,6 +1498,35 @@ class Battle extends _$Battle {
         .skip(startIndex)
         .take(min(state.visibleKlineCount, endIndex - startIndex))
         .toList();
+  }
+
+  Future<double?> _fetchShanghaiAmplitude(
+      List<KlineModel> klineData, int dayIndex) async {
+    if (dayIndex < 0 || dayIndex >= klineData.length) {
+      return null;
+    }
+
+    final currentDate = klineData[dayIndex].dateTime;
+    final phase = state.phase;
+
+    try {
+      final amplitude = await _indexCacheManager.calculateAmplitude(
+        '000001.SH',
+        currentDate,
+        period: 'day',
+        phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
+      );
+      return amplitude;
+    } catch (e) {
+      print('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
+      return null;
+    }
+  }
+
+  void _updateShanghaiAmplitude() async {
+    final amplitude = await _fetchShanghaiAmplitude(
+        state.allKlineData, state.currentDayIndex);
+    state = state.copyWith(shanghaiAmplitude: amplitude);
   }
 }
 

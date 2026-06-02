@@ -60,6 +60,7 @@ class BattleState {
 
   final bool isLoading;
   final bool isFinalized;
+  final double? shanghaiAmplitude;
 
   const BattleState({
     this.currentSymbol = AppConstants.klineSymbol,
@@ -106,6 +107,7 @@ class BattleState {
     this.selectedBottomIndicator = 'MACD',
     this.isLoading = false,
     this.isFinalized = false,
+    this.shanghaiAmplitude,
   });
 
   BattleState copyWith({
@@ -153,6 +155,7 @@ class BattleState {
     String? selectedBottomIndicator,
     bool? isLoading,
     bool? isFinalized,
+    double? shanghaiAmplitude,
   }) {
     return BattleState(
       currentSymbol: currentSymbol ?? this.currentSymbol,
@@ -201,6 +204,7 @@ class BattleState {
           selectedBottomIndicator ?? this.selectedBottomIndicator,
       isLoading: isLoading ?? this.isLoading,
       isFinalized: isFinalized ?? this.isFinalized,
+      shanghaiAmplitude: shanghaiAmplitude ?? this.shanghaiAmplitude,
     );
   }
 

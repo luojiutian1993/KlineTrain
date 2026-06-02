@@ -1,7 +1,9 @@
 import 'dart:math';
+import 'package:drift/drift.dart';
 import 'app_database.dart';
 import 'daos/daos.dart';
 import '../services/stock_data_sync_service.dart';
+import '../models/index_model.dart';
 import '../../shared/utils/logger.dart';
 import 'exceptions/database_exceptions.dart';
 
@@ -203,5 +205,92 @@ class DatabaseService {
     await db.close();
     // 重新初始化
     await initialize();
+  }
+
+  /// 获取指数数据
+  Future<IndexModel?> getIndexData(String symbol, String period, DateTime date) async {
+    final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    
+    final result = await (db.select(db.indexData)
+          ..where((t) => 
+              t.symbol.equals(symbol) & 
+              t.period.equals(period) & 
+              t.tradeDate.equals(dateStr)))
+        .getSingleOrNull();
+    
+    if (result != null) {
+      return IndexModel(
+        symbol: result.symbol,
+        period: result.period,
+        tradeDate: result.tradeDate,
+        open: result.open,
+        close: result.close,
+        high: result.high,
+        low: result.low,
+        volume: result.volume,
+      );
+    }
+    
+    return null;
+  }
+
+  /// 获取指数数据范围
+  Future<List<IndexModel>> getIndexDataRange(
+    String symbol,
+    String period,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final startDateStr = '${startDate.year}-${startDate.month.toString().padLeft(2, '0')}-${startDate.day.toString().padLeft(2, '0')}';
+    final endDateStr = '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
+    
+    final results = await (db.select(db.indexData)
+          ..where((t) => 
+              t.symbol.equals(symbol) & 
+              t.period.equals(period) & 
+              t.tradeDate.isBetweenValues(startDateStr, endDateStr))
+          ..orderBy([(t) => OrderingTerm(expression: t.tradeDate)]))
+        .get();
+    
+    return results.map((result) => IndexModel(
+      symbol: result.symbol,
+      period: result.period,
+      tradeDate: result.tradeDate,
+      open: result.open,
+      close: result.close,
+      high: result.high,
+      low: result.low,
+      volume: result.volume,
+    )).toList();
+  }
+
+  /// 获取前一天的指数数据
+  Future<IndexModel?> getPreviousIndexData(String symbol, String period, DateTime date) async {
+    final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    
+    final results = await (db.select(db.indexData)
+          ..where((t) => 
+              t.symbol.equals(symbol) & 
+              t.period.equals(period) & 
+              t.tradeDate.isSmallerThan(Constant(dateStr)))
+          ..orderBy([(t) => OrderingTerm(expression: t.tradeDate, mode: OrderingMode.desc)])
+          ..limit(1))
+        .get();
+    
+    if (results.isNotEmpty) {
+      final result = results.first;
+      return IndexModel(
+        symbol: result.symbol,
+        period: result.period,
+        tradeDate: result.tradeDate,
+        open: result.open,
+        close: result.close,
+        high: result.high,
+        low: result.low,
+        volume: result.volume,
+      );
+    }
+    
+    return null;
   }
 }
