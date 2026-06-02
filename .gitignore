@@ -91,3 +91,5 @@ test/data/
 *.png
 *.jpg
 screenshots/
+*.db-shm
+*.db-wal
