@@ -1511,7 +1511,7 @@ class Battle extends _$Battle {
 
     try {
       final amplitude = await _indexCacheManager.calculateAmplitude(
-        '000001.SH',
+        '000001.XSHG',
         currentDate,
         period: 'day',
         phase: phase == TrainingPhase.opening ? 'opening' : 'closing',

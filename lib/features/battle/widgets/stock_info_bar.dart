@@ -177,10 +177,10 @@ class StockInfoBar extends ConsumerWidget {
 
   Widget _buildShanghaiIndexSection(double? amplitude) {
     final color = _getShanghaiAmplitudeColor(amplitude);
-    final value = amplitude != null 
+    final value = amplitude != null
         ? '${amplitude >= 0 ? '' : ''}${amplitude.toStringAsFixed(2)}%'
         : '--';
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -24,7 +24,8 @@ void main(List<String> arguments) async {
     filePath,
     onProgress: (loaded, total) {
       if (verbose) {
-        print('导入进度: $loaded/$total (${((loaded / total) * 100).toStringAsFixed(1)}%)');
+        print(
+            '导入进度: $loaded/$total (${((loaded / total) * 100).toStringAsFixed(1)}%)');
       }
     },
     force: force,
@@ -35,7 +36,7 @@ void main(List<String> arguments) async {
   print('成功导入: ${result.successCount}');
   print('重复跳过: ${result.duplicateCount}');
   print('失败: ${result.failedCount}');
-  
+
   if (result.errorMessages.isNotEmpty) {
     print('\n错误详情:');
     for (var error in result.errorMessages.take(5)) {
@@ -58,7 +59,7 @@ class ShanghaiIndexImporter {
     bool force = false,
   }) async {
     final result = ImportResult();
-    
+
     try {
       if (!File(filePath).existsSync()) {
         result.errorMessages.add('文件不存在: $filePath');
@@ -78,7 +79,6 @@ class ShanghaiIndexImporter {
       }
 
       await _insertBatch(rows, onProgress, result);
-
     } catch (e) {
       result.errorMessages.add('导入过程发生错误: $e');
     } finally {
@@ -92,18 +92,18 @@ class ShanghaiIndexImporter {
     final file = File(filePath);
     final contents = await file.readAsString();
     final csv = CsvToListConverter().convert(contents);
-    
+
     final headers = csv[0].map((e) => e.toString().toLowerCase()).toList();
     final rows = <Map<String, dynamic>>[];
 
     for (int i = 1; i < csv.length; i++) {
       final row = csv[i];
       final map = <String, dynamic>{};
-      
+
       for (int j = 0; j < headers.length && j < row.length; j++) {
         map[headers[j]] = row[j];
       }
-      
+
       if (_validateRow(map)) {
         rows.add(map);
       }
@@ -115,17 +115,19 @@ class ShanghaiIndexImporter {
   bool _validateRow(Map<String, dynamic> row) {
     if (row['date'] == null || row['date'].toString().isEmpty) return false;
     if (row['open'] == null || _parseDouble(row['open']) == null) return false;
-    if (row['close'] == null || _parseDouble(row['close']) == null) return false;
+    if (row['close'] == null || _parseDouble(row['close']) == null)
+      return false;
     if (row['high'] == null || _parseDouble(row['high']) == null) return false;
     if (row['low'] == null || _parseDouble(row['low']) == null) return false;
-    if (row['volume'] == null || _parseDouble(row['volume']) == null) return false;
-    
+    if (row['volume'] == null || _parseDouble(row['volume']) == null)
+      return false;
+
     final open = _parseDouble(row['open'])!;
     final close = _parseDouble(row['close'])!;
     final high = _parseDouble(row['high'])!;
     final low = _parseDouble(row['low'])!;
     final volume = _parseDouble(row['volume'])!;
-    
+
     if (open <= 0 || close <= 0 || high <= 0 || low <= 0) return false;
     if (high < open || high < close) return false;
     if (low > open || low > close) return false;
@@ -152,10 +154,11 @@ class ShanghaiIndexImporter {
     ImportResult result,
   ) async {
     const batchSize = 500;
-    
+
     for (int i = 0; i < rows.length; i += batchSize) {
-      final batchRows = rows.sublist(i, i + batchSize > rows.length ? rows.length : i + batchSize);
-      
+      final batchRows = rows.sublist(
+          i, i + batchSize > rows.length ? rows.length : i + batchSize);
+
       await _database.transaction(() async {
         for (final row in batchRows) {
           try {
@@ -171,14 +174,17 @@ class ShanghaiIndexImporter {
             );
 
             try {
-              await _database.into(_database.indexData).insertOnConflictUpdate(indexData);
+              await _database
+                  .into(_database.indexData)
+                  .insertOnConflictUpdate(indexData);
               result.successCount++;
             } catch (_) {
               result.duplicateCount++;
             }
           } catch (e) {
             result.failedCount++;
-            result.errorMessages.add('第${i + batchRows.indexOf(row) + 1}行导入失败: $e');
+            result.errorMessages
+                .add('第${i + batchRows.indexOf(row) + 1}行导入失败: $e');
           }
         }
       });

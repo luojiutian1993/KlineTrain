@@ -20,7 +20,7 @@ class DatabaseService {
   static DatabaseService get instance => _instance;
 
   late final AppDatabase db;
-  
+
   InitializationStatus _status = InitializationStatus.uninitialized;
   bool _isInitializing = false;
 
@@ -78,7 +78,7 @@ class DatabaseService {
             cause: e,
           );
         }
-        
+
         final delayMs = initialDelayMs * pow(2, retryCount - 1);
         appLogger.w('数据库初始化失败，正在进行第 $retryCount 次重试，等待 ${delayMs}ms...');
         await Future.delayed(Duration(milliseconds: delayMs.toInt()));
@@ -95,36 +95,11 @@ class DatabaseService {
     try {
       appLogger.i('开始初始化基础数据');
 
-      // 检查数据库中是否已经有数据
-      final hasExistingData = await _checkHasExistingData();
-      
-      if (hasExistingData) {
-        appLogger.i('检测到数据库已存在数据，跳过初始化');
-        appLogger.i('基础数据初始化完成');
-        return;
-      }
-
       await db.configDao.initMarketData();
       appLogger.i('市场数据初始化成功');
 
       await db.configDao.initSystemConfigs();
       appLogger.i('系统配置初始化成功');
-
-      final syncService = StockDataSyncService(db);
-      appLogger.i('开始从外部数据库同步股票数据...');
-      final synced = await syncService.syncFromExternalDatabase();
-
-      if (synced) {
-        final newCount = await syncService.getStockCount();
-        appLogger.i('外部数据同步完成，共 $newCount 支股票');
-      } else {
-        appLogger.i('外部数据同步失败，初始化示例数据');
-        await db.configDao.initSampleStockData();
-        appLogger.i('示例股票数据初始化成功');
-
-        await db.configDao.initSampleKlineData();
-        appLogger.i('示例K线数据初始化成功');
-      }
 
       appLogger.i('基础数据初始化完成');
     } catch (e, stackTrace) {
@@ -137,29 +112,33 @@ class DatabaseService {
   Future<bool> _checkHasExistingData() async {
     try {
       // 检查 symbols 表是否有数据
-      final symbolCount = await db.customSelect(
-        'SELECT COUNT(*) as count FROM symbols',
-      ).getSingle();
-      
+      final symbolCount = await db
+          .customSelect(
+            'SELECT COUNT(*) as count FROM symbols',
+          )
+          .getSingle();
+
       final count = symbolCount.data['count'] as int? ?? 0;
-      
+
       if (count > 0) {
         appLogger.i('检测到已有 $count 支股票数据');
         return true;
       }
-      
+
       // 也可以检查 kline_data 表
-      final klineCount = await db.customSelect(
-        'SELECT COUNT(*) as count FROM kline_data LIMIT 1',
-      ).getSingle();
-      
+      final klineCount = await db
+          .customSelect(
+            'SELECT COUNT(*) as count FROM kline_data LIMIT 1',
+          )
+          .getSingle();
+
       final klineDataCount = klineCount.data['count'] as int? ?? 0;
-      
+
       if (klineDataCount > 0) {
         appLogger.i('检测到已有K线数据');
         return true;
       }
-      
+
       return false;
     } catch (e) {
       // 如果查询失败，可能表还不存在
@@ -208,16 +187,27 @@ class DatabaseService {
   }
 
   /// 获取指数数据
-  Future<IndexModel?> getIndexData(String symbol, String period, DateTime date) async {
-    final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-    
+  Future<IndexModel?> getIndexData(
+      String symbol, String period, DateTime date) async {
+    final dateStr =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+    print(
+        '🔍 [DatabaseService] getIndexData: symbol=$symbol, period=$period, date=$dateStr');
+
     final result = await (db.select(db.indexData)
-          ..where((t) => 
-              t.symbol.equals(symbol) & 
-              t.period.equals(period) & 
+          ..where((t) =>
+              t.symbol.equals(symbol) &
+              t.period.equals(period) &
               t.tradeDate.equals(dateStr)))
         .getSingleOrNull();
-    
+
+    if (result != null) {
+      print('✅ [DatabaseService] getIndexData: 找到数据 close=${result.close}');
+    } else {
+      print('❌ [DatabaseService] getIndexData: 未找到数据');
+    }
+
     if (result != null) {
       return IndexModel(
         symbol: result.symbol,
@@ -227,10 +217,14 @@ class DatabaseService {
         close: result.close,
         high: result.high,
         low: result.low,
-        volume: result.volume,
+        volume: result.volume ?? 0,
+        amount: result.amount,
+        prevClose: result.prevClose,
+        marketCode: result.marketCode,
+        indexType: result.indexType,
       );
     }
-    
+
     return null;
   }
 
@@ -241,42 +235,55 @@ class DatabaseService {
     DateTime startDate,
     DateTime endDate,
   ) async {
-    final startDateStr = '${startDate.year}-${startDate.month.toString().padLeft(2, '0')}-${startDate.day.toString().padLeft(2, '0')}';
-    final endDateStr = '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
-    
+    final startDateStr =
+        '${startDate.year}-${startDate.month.toString().padLeft(2, '0')}-${startDate.day.toString().padLeft(2, '0')}';
+    final endDateStr =
+        '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
+
     final results = await (db.select(db.indexData)
-          ..where((t) => 
-              t.symbol.equals(symbol) & 
-              t.period.equals(period) & 
+          ..where((t) =>
+              t.symbol.equals(symbol) &
+              t.period.equals(period) &
               t.tradeDate.isBetweenValues(startDateStr, endDateStr))
           ..orderBy([(t) => OrderingTerm(expression: t.tradeDate)]))
         .get();
-    
-    return results.map((result) => IndexModel(
-      symbol: result.symbol,
-      period: result.period,
-      tradeDate: result.tradeDate,
-      open: result.open,
-      close: result.close,
-      high: result.high,
-      low: result.low,
-      volume: result.volume,
-    )).toList();
+
+    return results
+        .map((result) => IndexModel(
+              symbol: result.symbol,
+              period: result.period,
+              tradeDate: result.tradeDate,
+              open: result.open,
+              close: result.close,
+              high: result.high,
+              low: result.low,
+              volume: result.volume ?? 0,
+              amount: result.amount,
+              prevClose: result.prevClose,
+              marketCode: result.marketCode,
+              indexType: result.indexType,
+            ))
+        .toList();
   }
 
   /// 获取前一天的指数数据
-  Future<IndexModel?> getPreviousIndexData(String symbol, String period, DateTime date) async {
-    final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-    
+  Future<IndexModel?> getPreviousIndexData(
+      String symbol, String period, DateTime date) async {
+    final dateStr =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
     final results = await (db.select(db.indexData)
-          ..where((t) => 
-              t.symbol.equals(symbol) & 
-              t.period.equals(period) & 
+          ..where((t) =>
+              t.symbol.equals(symbol) &
+              t.period.equals(period) &
               t.tradeDate.isSmallerThan(Constant(dateStr)))
-          ..orderBy([(t) => OrderingTerm(expression: t.tradeDate, mode: OrderingMode.desc)])
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.tradeDate, mode: OrderingMode.desc)
+          ])
           ..limit(1))
         .get();
-    
+
     if (results.isNotEmpty) {
       final result = results.first;
       return IndexModel(
@@ -287,10 +294,14 @@ class DatabaseService {
         close: result.close,
         high: result.high,
         low: result.low,
-        volume: result.volume,
+        volume: result.volume ?? 0,
+        amount: result.amount,
+        prevClose: result.prevClose,
+        marketCode: result.marketCode,
+        indexType: result.indexType,
       );
     }
-    
+
     return null;
   }
 }

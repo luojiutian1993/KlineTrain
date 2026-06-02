@@ -7,29 +7,30 @@ class IndexDataCacheManager {
   final Map<String, IndexModel> _dataCache = {};
   final List<String> _loadedDates = [];
   final LRUCache<String, double> _amplitudeCache;
-  
+
   DateTime? _loadedStartDate;
   DateTime? _loadedEndDate;
   bool _isLoading = false;
-  
+
   IndexDataCacheManager({int cacheSize = 5000})
       : _amplitudeCache = LRUCache(cacheSize);
-  
-  Future<IndexModel?> getIndexData(String symbol, DateTime date, String period) async {
+
+  Future<IndexModel?> getIndexData(
+      String symbol, DateTime date, String period) async {
     final dateKey = _formatDate(date);
-    
+
     if (_dataCache.containsKey(dateKey)) {
       return _dataCache[dateKey];
     }
-    
+
     final data = await _getIndexDataFromDb(symbol, period, date);
     if (data != null) {
       _cacheData(data);
     }
-    
+
     return data;
   }
-  
+
   Future<void> preloadIndexData(
     String symbol,
     String period,
@@ -41,26 +42,27 @@ class IndexDataCacheManager {
       print('⚠️ [IndexDataCacheManager] 预加载正在进行中，跳过');
       return;
     }
-    
+
     if (_needsReload(startDate, endDate)) {
       print('📊 [IndexDataCacheManager] 开始预加载指数数据: $startDate ~ $endDate');
-      
+
       _isLoading = true;
-      
+
       try {
-        final dataList = await _getIndexDataRangeFromDb(symbol, period, startDate, endDate);
-        
+        final dataList =
+            await _getIndexDataRangeFromDb(symbol, period, startDate, endDate);
+
         for (int i = 0; i < dataList.length; i++) {
           _cacheData(dataList[i]);
-          
+
           if (onProgress != null) {
             onProgress(i + 1, dataList.length);
           }
         }
-        
+
         _loadedStartDate = startDate;
         _loadedEndDate = endDate;
-        
+
         print('✅ [IndexDataCacheManager] 指数数据预加载完成，共 ${dataList.length} 条');
         print('📈 [IndexDataCacheManager] 缓存统计: ${getCacheStats()}');
       } catch (e) {
@@ -72,14 +74,15 @@ class IndexDataCacheManager {
       print('✅ [IndexDataCacheManager] 指数数据已在缓存范围内，跳过预加载');
     }
   }
-  
+
   bool _needsReload(DateTime newStart, DateTime newEnd) {
     if (_loadedStartDate == null || _loadedEndDate == null) {
       return true;
     }
-    return newStart.isBefore(_loadedStartDate!) || newEnd.isAfter(_loadedEndDate!);
+    return newStart.isBefore(_loadedStartDate!) ||
+        newEnd.isAfter(_loadedEndDate!);
   }
-  
+
   void _cacheData(IndexModel data) {
     final dateKey = data.tradeDate;
     if (!_dataCache.containsKey(dateKey)) {
@@ -87,7 +90,7 @@ class IndexDataCacheManager {
       _loadedDates.add(dateKey);
     }
   }
-  
+
   Future<double?> calculateAmplitude(
     String symbol,
     DateTime date, {
@@ -96,20 +99,20 @@ class IndexDataCacheManager {
   }) async {
     final dateStr = _formatDate(date);
     final cacheKey = '$symbol|$period|$dateStr|$phase';
-    
+
     if (_amplitudeCache.containsKey(cacheKey)) {
       final cached = _amplitudeCache.get(cacheKey);
       return cached != null && !cached.isNaN ? cached : null;
     }
-    
+
     final todayData = await getIndexData(symbol, date, period);
     if (todayData == null) {
       _amplitudeCache.put(cacheKey, double.nan);
       return null;
     }
-    
+
     double amplitude;
-    
+
     if (phase == 'opening') {
       IndexModel? prevData;
       final prevDateStr = _getPreviousDate(dateStr);
@@ -118,7 +121,7 @@ class IndexDataCacheManager {
       } else {
         prevData = await _getPreviousIndexData(symbol, period, date);
       }
-      
+
       if (prevData == null || prevData.close == 0) {
         amplitude = 0.0;
       } else {
@@ -131,16 +134,17 @@ class IndexDataCacheManager {
         amplitude = (todayData.close - todayData.open) / todayData.open * 100;
       }
     }
-    
+
     _amplitudeCache.put(cacheKey, amplitude);
-    
+
     return amplitude;
   }
-  
-  Future<double?> getShanghaiIndexAmplitude(DateTime date, {String phase = 'closing'}) {
-    return calculateAmplitude('000001.SH', date, phase: phase);
+
+  Future<double?> getShanghaiIndexAmplitude(DateTime date,
+      {String phase = 'closing'}) {
+    return calculateAmplitude('000001.XSHG', date, phase: phase);
   }
-  
+
   void clearCache() {
     _dataCache.clear();
     _loadedDates.clear();
@@ -149,11 +153,11 @@ class IndexDataCacheManager {
     _loadedEndDate = null;
     print('🧹 [IndexDataCacheManager] 缓存已清除');
   }
-  
+
   String _formatDate(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
-  
+
   String? _getPreviousDate(String dateStr) {
     try {
       final date = DateTime.parse('${dateStr}T00:00:00');
@@ -163,8 +167,9 @@ class IndexDataCacheManager {
       return null;
     }
   }
-  
-  Future<IndexModel?> _getIndexDataFromDb(String symbol, String period, DateTime date) async {
+
+  Future<IndexModel?> _getIndexDataFromDb(
+      String symbol, String period, DateTime date) async {
     try {
       final dbService = DatabaseService.instance;
       final result = await dbService.getIndexData(symbol, period, date);
@@ -174,7 +179,7 @@ class IndexDataCacheManager {
       return null;
     }
   }
-  
+
   Future<List<IndexModel>> _getIndexDataRangeFromDb(
     String symbol,
     String period,
@@ -183,15 +188,17 @@ class IndexDataCacheManager {
   ) async {
     try {
       final dbService = DatabaseService.instance;
-      final result = await dbService.getIndexDataRange(symbol, period, startDate, endDate);
+      final result =
+          await dbService.getIndexDataRange(symbol, period, startDate, endDate);
       return result;
     } catch (e) {
       print('❌ [IndexDataCacheManager] 从数据库获取指数数据范围失败: $e');
       return [];
     }
   }
-  
-  Future<IndexModel?> _getPreviousIndexData(String symbol, String period, DateTime date) async {
+
+  Future<IndexModel?> _getPreviousIndexData(
+      String symbol, String period, DateTime date) async {
     try {
       final dbService = DatabaseService.instance;
       final result = await dbService.getPreviousIndexData(symbol, period, date);
@@ -201,7 +208,7 @@ class IndexDataCacheManager {
       return null;
     }
   }
-  
+
   Map<String, dynamic> getCacheStats() {
     return {
       'dataCacheSize': _dataCache.length,
@@ -217,9 +224,9 @@ class LRUCache<K, V> {
   final int _maxSize;
   final Map<K, V> _cache = {};
   final LinkedHashMap<K, V> _order = LinkedHashMap();
-  
+
   LRUCache(this._maxSize);
-  
+
   V? get(K key) {
     if (!_cache.containsKey(key)) {
       return null;
@@ -228,7 +235,7 @@ class LRUCache<K, V> {
     _order[key] = _cache[key]!;
     return _cache[key];
   }
-  
+
   void put(K key, V value) {
     if (_cache.containsKey(key)) {
       _order.remove(key);
@@ -240,15 +247,15 @@ class LRUCache<K, V> {
     _cache[key] = value;
     _order[key] = value;
   }
-  
+
   bool containsKey(K key) {
     return _cache.containsKey(key);
   }
-  
+
   void clear() {
     _cache.clear();
     _order.clear();
   }
-  
+
   int get length => _cache.length;
 }

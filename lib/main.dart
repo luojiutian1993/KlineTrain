@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'app.dart';
 import 'data/database/database_service.dart';
+import 'data/services/index_data_import_service.dart';
 import 'shared/utils/logger.dart';
 import 'shared/utils/performance_monitor.dart';
 import 'shared/utils/health_monitor.dart';
@@ -26,6 +27,9 @@ void main() async {
     await DatabaseService.instance.initialize();
     appLogger.i('数据库初始化完成');
 
+    await _initializeIndexData();
+    appLogger.i('上证综指数据初始化完成');
+
     healthMonitor.startPeriodicChecks();
     appLogger.i('定时健康检查已启动');
 
@@ -45,6 +49,30 @@ void main() async {
         },
       ),
     );
+  }
+}
+
+/// 初始化上证综指数据
+Future<void> _initializeIndexData() async {
+  try {
+    print('📥 [Main] 开始检查是否需要导入数据...');
+    final importService = IndexDataImportService.instance;
+    final needs = await importService.needsImport();
+    print('📥 [Main] needsImport: $needs');
+    
+    if (needs) {
+      print('📥 [Main] 数据为空，开始导入...');
+      appLogger.i('数据为空，开始导入...');
+      await importService.importFromAssets();
+      print('📥 [Main] 数据导入完成');
+      appLogger.i('数据导入完成');
+    } else {
+      print('📥 [Main] 数据已存在，跳过导入');
+      appLogger.i('数据已存在，跳过导入');
+    }
+  } catch (e) {
+    print('❌ [Main] 数据初始化失败: $e');
+    appLogger.e('数据初始化失败', error: e);
   }
 }
 

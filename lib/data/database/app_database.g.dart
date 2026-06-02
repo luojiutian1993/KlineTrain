@@ -13696,10 +13696,31 @@ class $IndexDataTable extends IndexData
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $IndexDataTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
   static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
   @override
   late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
       'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _indexTypeMeta =
+      const VerificationMeta('indexType');
+  @override
+  late final GeneratedColumn<String> indexType = GeneratedColumn<String>(
+      'index_type', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
   static const VerificationMeta _periodMeta = const VerificationMeta('period');
   @override
@@ -13735,11 +13756,44 @@ class $IndexDataTable extends IndexData
   static const VerificationMeta _volumeMeta = const VerificationMeta('volume');
   @override
   late final GeneratedColumn<double> volume = GeneratedColumn<double>(
-      'volume', aliasedName, false,
-      type: DriftSqlType.double, requiredDuringInsert: true);
+      'volume', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
   @override
-  List<GeneratedColumn> get $columns =>
-      [symbol, period, tradeDate, open, close, high, low, volume];
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _prevCloseMeta =
+      const VerificationMeta('prevClose');
+  @override
+  late final GeneratedColumn<double> prevClose = GeneratedColumn<double>(
+      'prev_close', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        indexType,
+        period,
+        tradeDate,
+        open,
+        close,
+        high,
+        low,
+        volume,
+        amount,
+        prevClose,
+        createdAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -13750,11 +13804,28 @@ class $IndexDataTable extends IndexData
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('symbol')) {
       context.handle(_symbolMeta,
           symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
     } else if (isInserting) {
       context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('index_type')) {
+      context.handle(_indexTypeMeta,
+          indexType.isAcceptableOrUnknown(data['index_type']!, _indexTypeMeta));
+    } else if (isInserting) {
+      context.missing(_indexTypeMeta);
     }
     if (data.containsKey('period')) {
       context.handle(_periodMeta,
@@ -13795,20 +13866,40 @@ class $IndexDataTable extends IndexData
     if (data.containsKey('volume')) {
       context.handle(_volumeMeta,
           volume.isAcceptableOrUnknown(data['volume']!, _volumeMeta));
-    } else if (isInserting) {
-      context.missing(_volumeMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    }
+    if (data.containsKey('prev_close')) {
+      context.handle(_prevCloseMeta,
+          prevClose.isAcceptableOrUnknown(data['prev_close']!, _prevCloseMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {symbol, period, tradeDate};
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {symbol, period, tradeDate},
+      ];
   @override
   IndexDataData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return IndexDataData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       symbol: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      indexType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}index_type'])!,
       period: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}period'])!,
       tradeDate: attachedDatabase.typeMapping
@@ -13822,7 +13913,13 @@ class $IndexDataTable extends IndexData
       low: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}low'])!,
       volume: attachedDatabase.typeMapping
-          .read(DriftSqlType.double, data['${effectivePrefix}volume'])!,
+          .read(DriftSqlType.double, data['${effectivePrefix}volume']),
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount']),
+      prevClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}prev_close']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
     );
   }
 
@@ -13833,47 +13930,81 @@ class $IndexDataTable extends IndexData
 }
 
 class IndexDataData extends DataClass implements Insertable<IndexDataData> {
+  final int id;
   final String symbol;
+  final String marketCode;
+  final String indexType;
   final String period;
   final String tradeDate;
   final double open;
   final double close;
   final double high;
   final double low;
-  final double volume;
+  final double? volume;
+  final double? amount;
+  final double? prevClose;
+  final DateTime createdAt;
   const IndexDataData(
-      {required this.symbol,
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.indexType,
       required this.period,
       required this.tradeDate,
       required this.open,
       required this.close,
       required this.high,
       required this.low,
-      required this.volume});
+      this.volume,
+      this.amount,
+      this.prevClose,
+      required this.createdAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
     map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['index_type'] = Variable<String>(indexType);
     map['period'] = Variable<String>(period);
     map['trade_date'] = Variable<String>(tradeDate);
     map['open'] = Variable<double>(open);
     map['close'] = Variable<double>(close);
     map['high'] = Variable<double>(high);
     map['low'] = Variable<double>(low);
-    map['volume'] = Variable<double>(volume);
+    if (!nullToAbsent || volume != null) {
+      map['volume'] = Variable<double>(volume);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<double>(amount);
+    }
+    if (!nullToAbsent || prevClose != null) {
+      map['prev_close'] = Variable<double>(prevClose);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
 
   IndexDataCompanion toCompanion(bool nullToAbsent) {
     return IndexDataCompanion(
+      id: Value(id),
       symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      indexType: Value(indexType),
       period: Value(period),
       tradeDate: Value(tradeDate),
       open: Value(open),
       close: Value(close),
       high: Value(high),
       low: Value(low),
-      volume: Value(volume),
+      volume:
+          volume == null && nullToAbsent ? const Value.absent() : Value(volume),
+      amount:
+          amount == null && nullToAbsent ? const Value.absent() : Value(amount),
+      prevClose: prevClose == null && nullToAbsent
+          ? const Value.absent()
+          : Value(prevClose),
+      createdAt: Value(createdAt),
     );
   }
 
@@ -13881,53 +14012,81 @@ class IndexDataData extends DataClass implements Insertable<IndexDataData> {
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return IndexDataData(
+      id: serializer.fromJson<int>(json['id']),
       symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      indexType: serializer.fromJson<String>(json['indexType']),
       period: serializer.fromJson<String>(json['period']),
       tradeDate: serializer.fromJson<String>(json['tradeDate']),
       open: serializer.fromJson<double>(json['open']),
       close: serializer.fromJson<double>(json['close']),
       high: serializer.fromJson<double>(json['high']),
       low: serializer.fromJson<double>(json['low']),
-      volume: serializer.fromJson<double>(json['volume']),
+      volume: serializer.fromJson<double?>(json['volume']),
+      amount: serializer.fromJson<double?>(json['amount']),
+      prevClose: serializer.fromJson<double?>(json['prevClose']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
       'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'indexType': serializer.toJson<String>(indexType),
       'period': serializer.toJson<String>(period),
       'tradeDate': serializer.toJson<String>(tradeDate),
       'open': serializer.toJson<double>(open),
       'close': serializer.toJson<double>(close),
       'high': serializer.toJson<double>(high),
       'low': serializer.toJson<double>(low),
-      'volume': serializer.toJson<double>(volume),
+      'volume': serializer.toJson<double?>(volume),
+      'amount': serializer.toJson<double?>(amount),
+      'prevClose': serializer.toJson<double?>(prevClose),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
 
   IndexDataData copyWith(
-          {String? symbol,
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? indexType,
           String? period,
           String? tradeDate,
           double? open,
           double? close,
           double? high,
           double? low,
-          double? volume}) =>
+          Value<double?> volume = const Value.absent(),
+          Value<double?> amount = const Value.absent(),
+          Value<double?> prevClose = const Value.absent(),
+          DateTime? createdAt}) =>
       IndexDataData(
+        id: id ?? this.id,
         symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        indexType: indexType ?? this.indexType,
         period: period ?? this.period,
         tradeDate: tradeDate ?? this.tradeDate,
         open: open ?? this.open,
         close: close ?? this.close,
         high: high ?? this.high,
         low: low ?? this.low,
-        volume: volume ?? this.volume,
+        volume: volume.present ? volume.value : this.volume,
+        amount: amount.present ? amount.value : this.amount,
+        prevClose: prevClose.present ? prevClose.value : this.prevClose,
+        createdAt: createdAt ?? this.createdAt,
       );
   IndexDataData copyWithCompanion(IndexDataCompanion data) {
     return IndexDataData(
+      id: data.id.present ? data.id.value : this.id,
       symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      indexType: data.indexType.present ? data.indexType.value : this.indexType,
       period: data.period.present ? data.period.value : this.period,
       tradeDate: data.tradeDate.present ? data.tradeDate.value : this.tradeDate,
       open: data.open.present ? data.open.value : this.open,
@@ -13935,53 +14094,76 @@ class IndexDataData extends DataClass implements Insertable<IndexDataData> {
       high: data.high.present ? data.high.value : this.high,
       low: data.low.present ? data.low.value : this.low,
       volume: data.volume.present ? data.volume.value : this.volume,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      prevClose: data.prevClose.present ? data.prevClose.value : this.prevClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
 
   @override
   String toString() {
     return (StringBuffer('IndexDataData(')
+          ..write('id: $id, ')
           ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('indexType: $indexType, ')
           ..write('period: $period, ')
           ..write('tradeDate: $tradeDate, ')
           ..write('open: $open, ')
           ..write('close: $close, ')
           ..write('high: $high, ')
           ..write('low: $low, ')
-          ..write('volume: $volume')
+          ..write('volume: $volume, ')
+          ..write('amount: $amount, ')
+          ..write('prevClose: $prevClose, ')
+          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(symbol, period, tradeDate, open, close, high, low, volume);
+  int get hashCode => Object.hash(id, symbol, marketCode, indexType, period,
+      tradeDate, open, close, high, low, volume, amount, prevClose, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is IndexDataData &&
+          other.id == this.id &&
           other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.indexType == this.indexType &&
           other.period == this.period &&
           other.tradeDate == this.tradeDate &&
           other.open == this.open &&
           other.close == this.close &&
           other.high == this.high &&
           other.low == this.low &&
-          other.volume == this.volume);
+          other.volume == this.volume &&
+          other.amount == this.amount &&
+          other.prevClose == this.prevClose &&
+          other.createdAt == this.createdAt);
 }
 
 class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
+  final Value<int> id;
   final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> indexType;
   final Value<String> period;
   final Value<String> tradeDate;
   final Value<double> open;
   final Value<double> close;
   final Value<double> high;
   final Value<double> low;
-  final Value<double> volume;
-  final Value<int> rowid;
+  final Value<double?> volume;
+  final Value<double?> amount;
+  final Value<double?> prevClose;
+  final Value<DateTime> createdAt;
   const IndexDataCompanion({
+    this.id = const Value.absent(),
     this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.indexType = const Value.absent(),
     this.period = const Value.absent(),
     this.tradeDate = const Value.absent(),
     this.open = const Value.absent(),
@@ -13989,28 +14171,39 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
     this.high = const Value.absent(),
     this.low = const Value.absent(),
     this.volume = const Value.absent(),
-    this.rowid = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.prevClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
   });
   IndexDataCompanion.insert({
+    this.id = const Value.absent(),
     required String symbol,
+    required String marketCode,
+    required String indexType,
     required String period,
     required String tradeDate,
     required double open,
     required double close,
     required double high,
     required double low,
-    required double volume,
-    this.rowid = const Value.absent(),
+    this.volume = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.prevClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
   })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        indexType = Value(indexType),
         period = Value(period),
         tradeDate = Value(tradeDate),
         open = Value(open),
         close = Value(close),
         high = Value(high),
-        low = Value(low),
-        volume = Value(volume);
+        low = Value(low);
   static Insertable<IndexDataData> custom({
+    Expression<int>? id,
     Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? indexType,
     Expression<String>? period,
     Expression<String>? tradeDate,
     Expression<double>? open,
@@ -14018,10 +14211,15 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
     Expression<double>? high,
     Expression<double>? low,
     Expression<double>? volume,
-    Expression<int>? rowid,
+    Expression<double>? amount,
+    Expression<double>? prevClose,
+    Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (indexType != null) 'index_type': indexType,
       if (period != null) 'period': period,
       if (tradeDate != null) 'trade_date': tradeDate,
       if (open != null) 'open': open,
@@ -14029,22 +14227,32 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
       if (high != null) 'high': high,
       if (low != null) 'low': low,
       if (volume != null) 'volume': volume,
-      if (rowid != null) 'rowid': rowid,
+      if (amount != null) 'amount': amount,
+      if (prevClose != null) 'prev_close': prevClose,
+      if (createdAt != null) 'created_at': createdAt,
     });
   }
 
   IndexDataCompanion copyWith(
-      {Value<String>? symbol,
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? indexType,
       Value<String>? period,
       Value<String>? tradeDate,
       Value<double>? open,
       Value<double>? close,
       Value<double>? high,
       Value<double>? low,
-      Value<double>? volume,
-      Value<int>? rowid}) {
+      Value<double?>? volume,
+      Value<double?>? amount,
+      Value<double?>? prevClose,
+      Value<DateTime>? createdAt}) {
     return IndexDataCompanion(
+      id: id ?? this.id,
       symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      indexType: indexType ?? this.indexType,
       period: period ?? this.period,
       tradeDate: tradeDate ?? this.tradeDate,
       open: open ?? this.open,
@@ -14052,15 +14260,26 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
       high: high ?? this.high,
       low: low ?? this.low,
       volume: volume ?? this.volume,
-      rowid: rowid ?? this.rowid,
+      amount: amount ?? this.amount,
+      prevClose: prevClose ?? this.prevClose,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
     if (symbol.present) {
       map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (indexType.present) {
+      map['index_type'] = Variable<String>(indexType.value);
     }
     if (period.present) {
       map['period'] = Variable<String>(period.value);
@@ -14083,8 +14302,14 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
     if (volume.present) {
       map['volume'] = Variable<double>(volume.value);
     }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (prevClose.present) {
+      map['prev_close'] = Variable<double>(prevClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
     }
     return map;
   }
@@ -14092,7 +14317,10 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
   @override
   String toString() {
     return (StringBuffer('IndexDataCompanion(')
+          ..write('id: $id, ')
           ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('indexType: $indexType, ')
           ..write('period: $period, ')
           ..write('tradeDate: $tradeDate, ')
           ..write('open: $open, ')
@@ -14100,7 +14328,9 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
           ..write('high: $high, ')
           ..write('low: $low, ')
           ..write('volume: $volume, ')
-          ..write('rowid: $rowid')
+          ..write('amount: $amount, ')
+          ..write('prevClose: $prevClose, ')
+          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
@@ -23064,26 +23294,36 @@ typedef $$HolidaysTableProcessedTableManager = ProcessedTableManager<
     Holiday,
     PrefetchHooks Function()>;
 typedef $$IndexDataTableCreateCompanionBuilder = IndexDataCompanion Function({
+  Value<int> id,
   required String symbol,
+  required String marketCode,
+  required String indexType,
   required String period,
   required String tradeDate,
   required double open,
   required double close,
   required double high,
   required double low,
-  required double volume,
-  Value<int> rowid,
+  Value<double?> volume,
+  Value<double?> amount,
+  Value<double?> prevClose,
+  Value<DateTime> createdAt,
 });
 typedef $$IndexDataTableUpdateCompanionBuilder = IndexDataCompanion Function({
+  Value<int> id,
   Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> indexType,
   Value<String> period,
   Value<String> tradeDate,
   Value<double> open,
   Value<double> close,
   Value<double> high,
   Value<double> low,
-  Value<double> volume,
-  Value<int> rowid,
+  Value<double?> volume,
+  Value<double?> amount,
+  Value<double?> prevClose,
+  Value<DateTime> createdAt,
 });
 
 class $$IndexDataTableFilterComposer
@@ -23095,8 +23335,17 @@ class $$IndexDataTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
   ColumnFilters<String> get symbol => $composableBuilder(
       column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get indexType => $composableBuilder(
+      column: $table.indexType, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get period => $composableBuilder(
       column: $table.period, builder: (column) => ColumnFilters(column));
@@ -23118,6 +23367,15 @@ class $$IndexDataTableFilterComposer
 
   ColumnFilters<double> get volume => $composableBuilder(
       column: $table.volume, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get prevClose => $composableBuilder(
+      column: $table.prevClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$IndexDataTableOrderingComposer
@@ -23129,8 +23387,17 @@ class $$IndexDataTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get symbol => $composableBuilder(
       column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get indexType => $composableBuilder(
+      column: $table.indexType, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get period => $composableBuilder(
       column: $table.period, builder: (column) => ColumnOrderings(column));
@@ -23152,6 +23419,15 @@ class $$IndexDataTableOrderingComposer
 
   ColumnOrderings<double> get volume => $composableBuilder(
       column: $table.volume, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get prevClose => $composableBuilder(
+      column: $table.prevClose, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$IndexDataTableAnnotationComposer
@@ -23163,8 +23439,17 @@ class $$IndexDataTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumn<String> get symbol =>
       $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get indexType =>
+      $composableBuilder(column: $table.indexType, builder: (column) => column);
 
   GeneratedColumn<String> get period =>
       $composableBuilder(column: $table.period, builder: (column) => column);
@@ -23186,6 +23471,15 @@ class $$IndexDataTableAnnotationComposer
 
   GeneratedColumn<double> get volume =>
       $composableBuilder(column: $table.volume, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<double> get prevClose =>
+      $composableBuilder(column: $table.prevClose, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
 
 class $$IndexDataTableTableManager extends RootTableManager<
@@ -23214,18 +23508,26 @@ class $$IndexDataTableTableManager extends RootTableManager<
           createComputedFieldComposer: () =>
               $$IndexDataTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
             Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> indexType = const Value.absent(),
             Value<String> period = const Value.absent(),
             Value<String> tradeDate = const Value.absent(),
             Value<double> open = const Value.absent(),
             Value<double> close = const Value.absent(),
             Value<double> high = const Value.absent(),
             Value<double> low = const Value.absent(),
-            Value<double> volume = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
+            Value<double?> volume = const Value.absent(),
+            Value<double?> amount = const Value.absent(),
+            Value<double?> prevClose = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
           }) =>
               IndexDataCompanion(
+            id: id,
             symbol: symbol,
+            marketCode: marketCode,
+            indexType: indexType,
             period: period,
             tradeDate: tradeDate,
             open: open,
@@ -23233,21 +23535,31 @@ class $$IndexDataTableTableManager extends RootTableManager<
             high: high,
             low: low,
             volume: volume,
-            rowid: rowid,
+            amount: amount,
+            prevClose: prevClose,
+            createdAt: createdAt,
           ),
           createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
             required String symbol,
+            required String marketCode,
+            required String indexType,
             required String period,
             required String tradeDate,
             required double open,
             required double close,
             required double high,
             required double low,
-            required double volume,
-            Value<int> rowid = const Value.absent(),
+            Value<double?> volume = const Value.absent(),
+            Value<double?> amount = const Value.absent(),
+            Value<double?> prevClose = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
           }) =>
               IndexDataCompanion.insert(
+            id: id,
             symbol: symbol,
+            marketCode: marketCode,
+            indexType: indexType,
             period: period,
             tradeDate: tradeDate,
             open: open,
@@ -23255,7 +23567,9 @@ class $$IndexDataTableTableManager extends RootTableManager<
             high: high,
             low: low,
             volume: volume,
-            rowid: rowid,
+            amount: amount,
+            prevClose: prevClose,
+            createdAt: createdAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

@@ -57,24 +57,32 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
+          print('🚀 [Migration] onCreate: 创建所有表');
           await m.createAll();
           await _initializeHolidays();
+          print('✅ [Migration] onCreate: 完成');
         },
         onUpgrade: (Migrator m, int from, int to) async {
+          print('🚀 [Migration] onUpgrade: from=$from, to=$to');
           if (from < 2) {
+            print('🔧 [Migration] 创建 stockFilterResults 和 dailyStockStats');
             await m.createTable(stockFilterResults);
             await m.createTable(dailyStockStats);
           }
           if (from < 3) {
+            print('🔧 [Migration] 执行 _migrateImportData');
             await _migrateImportData(m);
           }
           if (from < 4) {
+            print('🔧 [Migration] 创建 holidays');
             await m.createTable(holidays);
             await _initializeHolidays();
           }
           if (from < 5) {
+            print('🔧 [Migration] 创建 indexData');
             await m.createTable(indexData);
           }
+          print('✅ [Migration] onUpgrade: 完成');
         },
       );
 
@@ -110,51 +118,10 @@ LazyDatabase _openConnection() {
     final dbPath = p.join(dbFolder.path, 'stock_data.db');
     final file = File(dbPath);
 
-    print('📦 数据库路径: $dbPath');
-    print('📦 数据库是否存在: ${file.existsSync()}');
-
-    if (!file.existsSync() || file.lengthSync() == 0) {
-      if (file.existsSync() && file.lengthSync() == 0) {
-        print('⚠️ 数据库文件为空，删除并重新复制...');
-        await file.delete();
-      } else {
-        print('数据库文件不存在，从本地路径复制...');
-      }
-
-      // 优先使用本地stock_data.db（包含完整的K线数据）
-      final possiblePaths = [
-        p.join(
-            Directory.current.path, 'lib', 'data', 'database', 'stock_data.db'),
-        p.join(Directory.current.path, 'lib', 'data', 'database',
-            'kline_trainer.db'),
-      ];
-
-      bool copied = false;
-      for (final path in possiblePaths) {
-        final sourceFile = File(path);
-        if (sourceFile.existsSync() && sourceFile.lengthSync() > 1000000) {
-          print('✅ 从本地路径复制: $path (${sourceFile.lengthSync()} bytes)');
-          await sourceFile.copy(file.path);
-          copied = true;
-          break;
-        }
-      }
-
-      if (!copied) {
-        print('⚠️ 本地数据库无效，尝试从assets复制...');
-        try {
-          final ByteData data =
-              await rootBundle.load('assets/data/stock_data/stock_data.db');
-          final List<int> bytes =
-              data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-          await file.writeAsBytes(bytes);
-          print('✅ 从assets复制成功');
-        } catch (e) {
-          print('❌ 从assets复制失败: $e');
-        }
-      }
-    } else {
-      print('✅ 数据库文件已存在，直接使用');
+    print('📦 [DB] 数据库路径: $dbPath');
+    print('📦 [DB] 数据库是否存在: ${file.existsSync()}');
+    if (file.existsSync()) {
+      print('📦 [DB] 数据库文件大小: ${file.lengthSync()} bytes');
     }
 
     try {
