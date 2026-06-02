@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:path_provider/path_provider.dart';
 import '../database/app_database.dart';
 import '../database/database_service.dart';
 
 /// 数据导入服务
-/// 从assets数据库导入所有必要的数据表到应用数据库
+/// 使用SQLite ATTACH命令高效复制数据表，处理表结构差异
 class IndexDataImportService {
   static final IndexDataImportService _instance =
       IndexDataImportService._internal();
@@ -23,15 +24,17 @@ class IndexDataImportService {
 
     try {
       final db = DatabaseService.instance.db as AppDatabase;
-      
-      // 检查kline_data是否为空（主要数据）
-      final klineCount = await (db.select(db.klineData)..limit(1)).get().then((rows) => rows.length);
+
+      final klineCount = await (db.select(db.klineData)..limit(1))
+          .get()
+          .then((rows) => rows.length);
       if (klineCount == 0) return true;
-      
-      // 检查index_data是否为空
-      final indexCount = await (db.select(db.indexData)..limit(1)).get().then((rows) => rows.length);
+
+      final indexCount = await (db.select(db.indexData)..limit(1))
+          .get()
+          .then((rows) => rows.length);
       if (indexCount == 0) return true;
-      
+
       return false;
     } catch (e) {
       print('❌ [IndexDataImportService] 检查数据失败: $e');
@@ -39,7 +42,7 @@ class IndexDataImportService {
     }
   }
 
-  /// 从assets导入所有数据表
+  /// 从assets导入所有数据表（使用ATTACH高效复制）
   Future<void> importFromAssets() async {
     if (_hasImported) {
       print('✅ [IndexDataImportService] 数据已导入过，跳过');
@@ -59,143 +62,101 @@ class IndexDataImportService {
       final tempFile = File(tempDbPath);
       await tempFile.writeAsBytes(bytes);
 
+      print('📦 [IndexDataImportService] 临时数据库已创建: $tempDbPath');
+      print('📦 [IndexDataImportService] 临时数据库大小: ${bytes.length} bytes');
+
       final tempDb = sqlite3.open(tempDbPath);
+
       final db = DatabaseService.instance.db as AppDatabase;
+      final appDbPath = await _getAppDatabasePath();
+      print('📦 [IndexDataImportService] 应用数据库路径: $appDbPath');
 
-      await _importMarkets(tempDb, db);
-      await _importSymbols(tempDb, db);
-      await _importKlineData(tempDb, db);
-      await _importIndexData(tempDb, db);
+      final appDb = sqlite3.open(appDbPath);
 
-      tempDb.dispose();
-      await tempFile.delete();
+      try {
+        appDb.execute('ATTACH DATABASE "$tempDbPath" AS source');
+
+        print('📊 [IndexDataImportService] 开始复制markets表...');
+        appDb.execute('''
+          INSERT OR REPLACE INTO markets (id, code, name, description, currency, enabled, sort_order, created_at, updated_at)
+          SELECT id, code, name, '' as description, currency, enabled, sort_order, created_at, updated_at
+          FROM source.markets
+        ''');
+        final marketsCount =
+            appDb.select('SELECT COUNT(*) FROM markets').first[0];
+        print('✅ [IndexDataImportService] markets表复制完成: $marketsCount 条');
+
+        print('📊 [IndexDataImportService] 开始复制symbols表...');
+        appDb.execute('''
+          INSERT OR REPLACE INTO symbols (id, symbol, name, market_code, industry, sector, last_price, change, lot_size, min_tick, enabled, created_at, updated_at)
+          SELECT id, symbol, name, market_code, 
+                 '' as industry, 
+                 '' as sector,
+                 0.0 as last_price,
+                 0.0 as change,
+                 100 as lot_size,
+                 0.01 as min_tick,
+                 enabled,
+                 COALESCE(created_at, CURRENT_TIMESTAMP) as created_at,
+                 COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
+          FROM source.symbols
+        ''');
+        final symbolsCount =
+            appDb.select('SELECT COUNT(*) FROM symbols').first[0];
+        print('✅ [IndexDataImportService] symbols表复制完成: $symbolsCount 条');
+
+        print('📊 [IndexDataImportService] 开始复制kline_data表（大数据量）...');
+        final klineSourceCount =
+            tempDb.select('SELECT COUNT(*) FROM kline_data').first[0];
+        print('📊 [IndexDataImportService] 源数据量: $klineSourceCount 条');
+
+        appDb.execute('''
+          INSERT OR REPLACE INTO kline_data (symbol, market_code, period, trade_date, open, close, high, low, volume, amount, turnover_rate, pe, pb)
+          SELECT symbol, market_code, period, trade_date, open, close, high, low, volume, amount,
+                 COALESCE(turnover_rate, 0.0) as turnover_rate,
+                 COALESCE(pe, 0.0) as pe,
+                 COALESCE(pb, 0.0) as pb
+          FROM source.kline_data
+        ''');
+        final klineCount =
+            appDb.select('SELECT COUNT(*) FROM kline_data').first[0];
+        print('✅ [IndexDataImportService] kline_data表复制完成: $klineCount 条');
+
+        print('📊 [IndexDataImportService] 开始复制index_data表...');
+        appDb.execute('''
+          INSERT OR REPLACE INTO index_data (symbol, market_code, index_type, period, trade_date, open, close, high, low, volume, amount, prev_close)
+          SELECT symbol, 
+                 COALESCE(market_code, '') as market_code,
+                 COALESCE(index_type, '') as index_type,
+                 period, trade_date, open, close, high, low,
+                 COALESCE(volume, 0.0) as volume,
+                 COALESCE(amount, 0.0) as amount,
+                 COALESCE(prev_close, 0.0) as prev_close
+          FROM source.index_data
+        ''');
+        final indexCount =
+            appDb.select('SELECT COUNT(*) FROM index_data').first[0];
+        print('✅ [IndexDataImportService] index_data表复制完成: $indexCount 条');
+
+        appDb.execute('DETACH DATABASE source');
+
+        print('✅ [IndexDataImportService] 所有数据导入完成');
+      } finally {
+        appDb.dispose();
+        tempDb.dispose();
+        await tempFile.delete();
+      }
 
       _hasImported = true;
-      print('✅ [IndexDataImportService] 所有数据导入完成');
-    } catch (e) {
+    } catch (e, stackTrace) {
       print('❌ [IndexDataImportService] 导入失败: $e');
+      print('❌ [IndexDataImportService] 堆栈: $stackTrace');
       rethrow;
     }
   }
 
-  Future<void> _importMarkets(Database tempDb, AppDatabase db) async {
-    final result = tempDb.select('SELECT * FROM markets');
-    print('📊 [IndexDataImportService] 发现 ${result.length} 条markets数据');
-    
-    int count = 0;
-    for (final row in result) {
-      await db.into(db.markets).insertOnConflictUpdate(
-            MarketsCompanion.insert(
-              code: row['code'] as String,
-              name: row['name'] as String,
-              description: Value((row['description'] ?? '') as String),
-              currency: row['currency'] as String,
-              enabled: Value((row['enabled'] as int?) == 1),
-              sortOrder: Value((row['sort_order'] as int?) ?? 1),
-            ),
-          );
-      count++;
-    }
-    print('✅ [IndexDataImportService] markets表导入完成，共 $count 条');
-  }
-
-  Future<void> _importSymbols(Database tempDb, AppDatabase db) async {
-    final result = tempDb.select('SELECT * FROM symbols');
-    print('📊 [IndexDataImportService] 发现 ${result.length} 条symbols数据');
-    
-    int count = 0;
-    for (final row in result) {
-      await db.into(db.symbols).insertOnConflictUpdate(
-            SymbolsCompanion.insert(
-              symbol: row['symbol'] as String,
-              name: row['name'] as String,
-              marketCode: row['market_code'] as String,
-              industry: Value((row['industry'] ?? '') as String),
-              sector: Value((row['sector'] ?? '') as String),
-              lastPrice: Value((row['last_price'] as double?) ?? 0.0),
-              change: Value((row['change'] as double?) ?? 0.0),
-              lotSize: Value((row['lot_size'] as int?) ?? 100),
-              minTick: Value((row['min_tick'] as double?) ?? 0.01),
-              enabled: Value((row['enabled'] as int?) == 1),
-            ),
-          );
-      count++;
-      if (count % 1000 == 0) {
-        print('🔄 [IndexDataImportService] symbols已处理 $count 条');
-      }
-    }
-    print('✅ [IndexDataImportService] symbols表导入完成，共 $count 条');
-  }
-
-  Future<void> _importKlineData(Database tempDb, AppDatabase db) async {
-    final result = tempDb.select('SELECT * FROM kline_data');
-    print('📊 [IndexDataImportService] 发现 ${result.length} 条kline_data数据');
-    
-    int count = 0;
-    for (final row in result) {
-      DateTime tradeDate;
-      try {
-        if (row['trade_date'] is String) {
-          tradeDate = DateTime.parse(row['trade_date'] as String);
-        } else {
-          tradeDate = DateTime.now();
-        }
-      } catch (e) {
-        tradeDate = DateTime.now();
-      }
-      
-      await db.into(db.klineData).insertOnConflictUpdate(
-            KlineDataCompanion.insert(
-              symbol: row['symbol'] as String,
-              marketCode: (row['market_code'] ?? '') as String,
-              period: row['period'] as String,
-              tradeDate: tradeDate,
-              open: (row['open'] as double?) ?? 0.0,
-              close: (row['close'] as double?) ?? 0.0,
-              high: (row['high'] as double?) ?? 0.0,
-              low: (row['low'] as double?) ?? 0.0,
-              volume: (row['volume'] as double?) ?? 0.0,
-              amount: (row['amount'] as double?) ?? 0.0,
-              turnoverRate: Value((row['turnover_rate'] as double?) ?? 0.0),
-              pe: Value((row['pe'] as double?) ?? 0.0),
-              pb: Value((row['pb'] as double?) ?? 0.0),
-            ),
-          );
-      count++;
-      if (count % 10000 == 0) {
-        print('🔄 [IndexDataImportService] kline_data已处理 $count 条');
-      }
-    }
-    print('✅ [IndexDataImportService] kline_data表导入完成，共 $count 条');
-  }
-
-  Future<void> _importIndexData(Database tempDb, AppDatabase db) async {
-    final result = tempDb.select('SELECT * FROM index_data');
-    print('📊 [IndexDataImportService] 发现 ${result.length} 条index_data数据');
-    
-    int count = 0;
-    for (final row in result) {
-      await db.into(db.indexData).insertOnConflictUpdate(
-            IndexDataCompanion.insert(
-              symbol: row['symbol'] as String,
-              marketCode: (row['market_code'] ?? '') as String,
-              indexType: (row['index_type'] ?? '') as String,
-              period: row['period'] as String,
-              tradeDate: row['trade_date'] as String,
-              open: (row['open'] as double?) ?? 0.0,
-              close: (row['close'] as double?) ?? 0.0,
-              high: (row['high'] as double?) ?? 0.0,
-              low: (row['low'] as double?) ?? 0.0,
-              volume: Value((row['volume'] as double?) ?? 0.0),
-              amount: Value((row['amount'] as double?) ?? 0.0),
-              prevClose: Value((row['prev_close'] as double?) ?? 0.0),
-            ),
-          );
-      count++;
-      if (count % 1000 == 0) {
-        print('🔄 [IndexDataImportService] index_data已处理 $count 条');
-      }
-    }
-    print('✅ [IndexDataImportService] index_data表导入完成，共 $count 条');
+  Future<String> _getAppDatabasePath() async {
+    final dbFolder = await getApplicationDocumentsDirectory();
+    return '${dbFolder.path}/stock_data.db';
   }
 }

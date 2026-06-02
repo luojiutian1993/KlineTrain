@@ -11,7 +11,7 @@ void main(List<String> args) async {
   final projectRoot = Directory.current.path;
   final localDbPath = '$projectRoot/lib/data/database/stock_data.db';
   final assetsDbPath = '$projectRoot/assets/data/stock_data/stock_data.db';
-  
+
   print('\n📁 项目根目录: $projectRoot');
   print('📁 本地数据库: $localDbPath');
   print('📁 assets数据库: $assetsDbPath');
@@ -41,7 +41,7 @@ void main(List<String> args) async {
   // 比较两个数据库
   if (localSize == assetsSize) {
     print('✅ 本地数据库与assets数据库大小相同');
-    
+
     // 检查index_data表数据
     await _checkIndexData(localDbPath, '本地数据库');
     await _checkIndexData(assetsDbPath, 'assets数据库');
@@ -74,7 +74,8 @@ String _formatSize(int bytes) {
 /// 检查index_data表数据
 Future<void> _checkIndexData(String dbPath, String name) async {
   try {
-    final result = await Process.run('sqlite3', [dbPath, 'SELECT COUNT(*) FROM index_data;']);
+    final result = await Process.run(
+        'sqlite3', [dbPath, 'SELECT COUNT(*) FROM index_data;']);
     if (result.exitCode == 0) {
       final count = int.tryParse(result.stdout.toString().trim()) ?? 0;
       print('   $name index_data记录数: $count');
@@ -92,14 +93,14 @@ Future<void> _copyDatabase(String source, String destination) async {
     print('📤 正在复制数据库...');
     final sourceFile = File(source);
     final destFile = File(destination);
-    
+
     // 备份目标文件
     if (destFile.existsSync()) {
       final backupPath = '$destination.bak';
       await destFile.copy(backupPath);
       print('   📋 已备份到: $backupPath');
     }
-    
+
     await sourceFile.copy(destination);
     print('   ✅ 复制成功');
   } catch (e) {

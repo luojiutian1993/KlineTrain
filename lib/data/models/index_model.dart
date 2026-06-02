@@ -35,8 +35,11 @@ class IndexModel {
       high: (json['high'] ?? 0).toDouble(),
       low: (json['low'] ?? 0).toDouble(),
       volume: (json['volume'] ?? 0).toDouble(),
-      amount: json['amount'] != null ? (json['amount'] as num).toDouble() : null,
-      prevClose: json['prev_close'] != null ? (json['prev_close'] as num).toDouble() : null,
+      amount:
+          json['amount'] != null ? (json['amount'] as num).toDouble() : null,
+      prevClose: json['prev_close'] != null
+          ? (json['prev_close'] as num).toDouble()
+          : null,
       symbol: json['symbol'] ?? '',
       period: json['period'] ?? 'day',
       marketCode: json['market_code'] ?? '',

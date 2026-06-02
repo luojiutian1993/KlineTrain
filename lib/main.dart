@@ -59,7 +59,7 @@ Future<void> _initializeIndexData() async {
     final importService = IndexDataImportService.instance;
     final needs = await importService.needsImport();
     print('📥 [Main] needsImport: $needs');
-    
+
     if (needs) {
       print('📥 [Main] 数据为空，开始导入...');
       appLogger.i('数据为空，开始导入...');

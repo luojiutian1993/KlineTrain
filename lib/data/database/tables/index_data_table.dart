@@ -18,6 +18,6 @@ class IndexData extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-    {symbol, period, tradeDate}
-  ];
+        {symbol, period, tradeDate}
+      ];
 }
