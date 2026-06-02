@@ -142,6 +142,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
         (finalCapital - state.initialBalance) / state.initialBalance * 100;
     final winCount = _calculateWinCount(state);
 
+    _showTrainingCompleteToast(state);
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -190,6 +192,28 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             child: const Text('查看复盘'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showTrainingCompleteToast(BattleState state) {
+    final hasLiquidationRecord = state.tradePoints
+        .any((point) => point.label.contains('清算') && !point.isBuy);
+
+    String message;
+    if (hasLiquidationRecord) {
+      message = '训练周期结束，已自动清算持仓';
+    } else if (state.positionQuantity == 0) {
+      message = '训练周期结束，您已提前清仓';
+    } else {
+      message = '训练周期结束';
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
       ),
     );
   }

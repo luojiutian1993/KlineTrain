@@ -921,6 +921,12 @@ class Battle extends _$Battle {
       return;
     }
 
+    if (state.currentDayIndex == state.trainingEndIndex &&
+        state.phase == TrainingPhase.closing) {
+      _handleTrainingEnd();
+      return;
+    }
+
     if (state.isTrainingComplete) {
       print(
           '🔵 [BattleProvider] 训练已完成，不再推进: currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
@@ -935,6 +941,87 @@ class Battle extends _$Battle {
         setPhase(TrainingPhase.opening);
       }
     }
+  }
+
+  void _handleTrainingEnd() async {
+    print('🔵 [BattleProvider] 开始处理训练结束，持仓数量: ${state.positionQuantity}');
+    if (state.positionQuantity > 0) {
+      await _executeAutoLiquidation();
+      print('🔵 [BattleProvider] 清算完成，当前交易点数: ${state.tradePoints.length}');
+    } else {
+      print('🔵 [BattleProvider] 没有持仓，跳过清算');
+    }
+    print('🔵 [BattleProvider] 训练完成，触发最终状态更新');
+    state = state.copyWith(
+      phase: TrainingPhase.closing,
+      isFinalized: true,
+    );
+  }
+
+  Future<void> _executeAutoLiquidation() async {
+    final klineData = state.allKlineData;
+    final liquidationIndex = state.trainingEndIndex;
+
+    print(
+        '🔵 [BattleProvider] 开始自动清算，清算索引: $liquidationIndex, 总K线数: ${klineData.length}');
+
+    if (liquidationIndex < 0 || liquidationIndex >= klineData.length) {
+      print('⚠️ [BattleProvider] 清算日索引无效: $liquidationIndex');
+      return;
+    }
+
+    final liquidationPrice = klineData[liquidationIndex].close;
+    print('🔵 [BattleProvider] 清算价格: $liquidationPrice');
+
+    await _liquidateAllPositions(liquidationPrice, liquidationIndex);
+
+    print(
+        '✅ [BattleProvider] 自动清算完成: 收盘价=$liquidationPrice, 索引=$liquidationIndex');
+  }
+
+  Future<void> _liquidateAllPositions(double price, int index) async {
+    final quantity = state.positionQuantity;
+    if (quantity <= 0) return;
+
+    final sellRevenue = price * quantity;
+    final profit = sellRevenue - state.positionCost;
+
+    print(
+        '🔵 [BattleProvider] 准备清算: 数量=$quantity, 成本=${state.positionCost}, 营收=$sellRevenue, 利润=$profit');
+
+    // 先更新财务数据
+    state = state.copyWith(
+      accountBalance: state.accountBalance + sellRevenue,
+      positionQuantity: 0,
+      positionCost: 0,
+      totalProfitLoss: state.totalProfitLoss + profit,
+    );
+
+    final liquidationTrade = TradePoint(
+      index: index,
+      price: price,
+      isBuy: false,
+      label: '${AppStrings.tradeSellLabel}清算',
+      date: state.allKlineData[index].dateTime,
+      tradeId: state.tradePoints.length,
+      quantity: quantity.toInt(),
+    );
+
+    // 更新交易记录
+    final newTradePoints = [...state.tradePoints, liquidationTrade];
+    state = state.copyWith(
+      tradePoints: newTradePoints,
+    );
+
+    // 调整可见范围，确保最后一天（清算日）可见
+    final newVisibleStartIndex = max(0, index - state.visibleKlineCount + 1);
+    state = state.copyWith(
+      visibleStartIndex: newVisibleStartIndex,
+    );
+
+    print(
+        '✅ [BattleProvider] 清算交易记录已添加: 价格=$price, 数量=$quantity, 利润=$profit, 总交易数=${newTradePoints.length}');
+    print('✅ [BattleProvider] 可见起始索引调整为: $newVisibleStartIndex, 当前天索引: $index');
   }
 
   void previousDay() {

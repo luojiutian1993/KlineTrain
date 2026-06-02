@@ -59,6 +59,7 @@ class BattleState {
   final String selectedBottomIndicator;
 
   final bool isLoading;
+  final bool isFinalized;
 
   const BattleState({
     this.currentSymbol = AppConstants.klineSymbol,
@@ -104,6 +105,7 @@ class BattleState {
     this.selectedTopIndicator = '成交量',
     this.selectedBottomIndicator = 'MACD',
     this.isLoading = false,
+    this.isFinalized = false,
   });
 
   BattleState copyWith({
@@ -150,6 +152,7 @@ class BattleState {
     String? selectedTopIndicator,
     String? selectedBottomIndicator,
     bool? isLoading,
+    bool? isFinalized,
   }) {
     return BattleState(
       currentSymbol: currentSymbol ?? this.currentSymbol,
@@ -197,6 +200,7 @@ class BattleState {
       selectedBottomIndicator:
           selectedBottomIndicator ?? this.selectedBottomIndicator,
       isLoading: isLoading ?? this.isLoading,
+      isFinalized: isFinalized ?? this.isFinalized,
     );
   }
 
@@ -241,7 +245,7 @@ class BattleState {
   }
 
   bool get isTrainingComplete {
-    return currentDayIndex >= trainingEndIndex;
+    return isFinalized;
   }
 
   int get currentTrainingDay {
