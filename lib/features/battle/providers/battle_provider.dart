@@ -22,6 +22,7 @@ import 'package:kline_trainer/data/models/stock_filter_result_model.dart';
 import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
+import 'package:kline_trainer/features/battle/services/performance_monitor_service.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
@@ -150,19 +151,28 @@ class Battle extends _$Battle {
       );
       final computed = cache.indicators;
 
-      // 确保visibleStartIndex有效
+      // B5-v5 修复：换股时重新生成训练起始日期，确保振幅日期随股票变化
+      // 问题根源：所有股票使用相同的 startDayIndex=100，导致振幅日期固定为 2025-08-11
+      // 解决方案：换股时随机选择新的训练起始位置
+      final actualStartDayIndex = _generateRandomStartIndex(klineData);
+      print('🔍 [BattleProvider] 换股随机起始索引: $actualStartDayIndex');
+
+      // 确保visibleStartIndex有效（使用随机起始索引）
       final visibleStartIndex =
-          (startDayIndex - BattleConfig.defaultVisibleKlineCount + 1)
-              .clamp(0, startDayIndex);
+          (actualStartDayIndex - BattleConfig.defaultVisibleKlineCount + 1)
+              .clamp(0, actualStartDayIndex);
 
       print(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
 
-      // B2 修复：上证指数按需加载（不再显式预加载）
-      // _fetchShanghaiAmplitude 内部会按需加载数据，_needsReload 每次返回 true 确保数据新鲜
-      // 移除显式 preload 调用，减少每次换股 I/O（~100-300ms）
+      // B5-v2+B2-v2 修复：恢复上证指数预加载
+      // 预加载数据到 _dataCache，确保 calculateAmplitude 能找到 prevData 和 todayData
+      // _needsReload 改为"被包含时不重载"避免重复全量加载
+      await _preloadShanghaiIndexData(klineData);
+
+      // 使用随机起始索引计算振幅
       final shanghaiAmplitude =
-          await _fetchShanghaiAmplitude(klineData, startDayIndex);
+          await _fetchShanghaiAmplitude(klineData, actualStartDayIndex);
 
       state = state.copyWith(
         currentSymbol: currentSymbol,
@@ -184,12 +194,9 @@ class Battle extends _$Battle {
         precomputedMa5: computed['ma5'] as List<double>,
         precomputedMa10: computed['ma10'] as List<double>,
         precomputedMa30: computed['ma30'] as List<double>,
-        currentDayIndex: startDayIndex >= 0
-            ? startDayIndex.clamp(0, klineData.length - 1)
-            : 0,
-        initialStartIndex: startDayIndex >= 0
-            ? startDayIndex.clamp(0, klineData.length - 1)
-            : 0,
+        // B5-v5 修复：使用随机起始索引，确保换股时训练起始位置变化
+        currentDayIndex: actualStartDayIndex.clamp(0, klineData.length - 1),
+        initialStartIndex: actualStartDayIndex.clamp(0, klineData.length - 1),
         visibleStartIndex: visibleStartIndex,
         trainingDays: trainingDays,
         phase: TrainingPhase.opening,
@@ -390,6 +397,10 @@ class Battle extends _$Battle {
     if (state.isLoading) return;
     state = state.copyWith(isLoading: true, errorMessage: null);
 
+    // 启动性能监控
+    final perfMonitor = PerformanceMonitorService.instance;
+    perfMonitor.startOperation('switchStock');
+
     try {
       switch (state.entryScenario) {
         case BattleEntryScenario.directEntry:
@@ -407,6 +418,12 @@ class Battle extends _$Battle {
         isLoading: false,
         errorMessage: '换股失败：$e',
       );
+    } finally {
+      // 结束性能监控并记录
+      perfMonitor.endOperation('switchStock', metadata: {
+        'symbol': state.currentSymbol,
+        'scenario': state.entryScenario.name,
+      });
     }
   }
 
@@ -500,6 +517,11 @@ class Battle extends _$Battle {
       {int retryDepth = 0}) async {
     // B3 修复：设置 loading 状态，UI 显示"换股中..."
     state = state.copyWith(isLoading: true, errorMessage: null);
+
+    // B6 修复：换股时清理旧股票的缓存，避免内存累积导致卡顿
+    if (state.currentSymbol.isNotEmpty) {
+      _indexCacheManager.clearCacheBySymbol(state.currentSymbol);
+    }
 
     if (retryDepth >= 3) {
       print('🔴 [BattleProvider] _resetAndLoadNewStock: 连续 3 次加载失败,停止');
@@ -1267,6 +1289,28 @@ class Battle extends _$Battle {
     );
   }
 
+  /// 生成随机训练起始索引（换股时使用）
+  /// 确保有足够的历史数据和训练空间
+  int _generateRandomStartIndex(List<KlineModel> data) {
+    if (data.isEmpty) return 0;
+
+    final minRequiredDays =
+        BattleConfig.defaultHistoryDays + BattleConfig.defaultTrainingDays;
+    if (data.length < minRequiredDays) {
+      return data.length ~/ 2;
+    }
+
+    // 在有效范围内随机选择起始索引
+    final minIndex = BattleConfig.defaultHistoryDays;
+    final maxIndex = data.length - BattleConfig.defaultTrainingDays;
+
+    // 使用固定种子生成可预测的随机数，基于当前时间
+    final seed = DateTime.now().millisecondsSinceEpoch;
+    final random = Random(seed);
+
+    return minIndex + random.nextInt(maxIndex - minIndex + 1);
+  }
+
   int _findStartDayIndex(List<KlineModel> data, DateTime? targetDate) {
     if (data.isEmpty) return -1;
 
@@ -1322,12 +1366,14 @@ class Battle extends _$Battle {
       phase: TrainingPhase.closing,
       visibleStartIndex: max(0, newIndex - state.visibleKlineCount + 1),
     );
-    _updateShanghaiAmplitude();
+    // 异步更新上证振幅
+    Future.microtask(() => _updateShanghaiAmplitude());
   }
 
   void setPhase(TrainingPhase phase) {
     state = state.copyWith(phase: phase);
-    _updateShanghaiAmplitude();
+    // 异步更新上证振幅
+    Future.microtask(() => _updateShanghaiAmplitude());
   }
 
   void handleNextStep() {
@@ -1920,13 +1966,12 @@ class Battle extends _$Battle {
     final phase = state.phase;
 
     try {
-      // B5 修复：加入 dataVersion (当前股票) 防止旧缓存复用
-      final amplitude = await _indexCacheManager.calculateAmplitude(
-        '000001.XSHG',
+      // B5-v3 修复：使用 getShanghaiIndexAmplitude 并传入 dataVersion
+      // 确保股票切换时缓存正确失效
+      final amplitude = await _indexCacheManager.getShanghaiIndexAmplitude(
         currentDate,
-        period: 'day',
         phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
-        dataVersion: state.currentSymbol, // B5 修复：股票切换时强制重新计算
+        dataVersion: state.currentSymbol, // 股票切换时强制重新计算
       );
       return amplitude;
     } catch (e) {
@@ -1935,9 +1980,13 @@ class Battle extends _$Battle {
     }
   }
 
-  void _updateShanghaiAmplitude() async {
+  Future<void> _updateShanghaiAmplitude() async {
+    print(
+        '🔍 [BattleProvider] _updateShanghaiAmplitude 开始, currentDayIndex=${state.currentDayIndex}');
     final amplitude = await _fetchShanghaiAmplitude(
         state.allKlineData, state.currentDayIndex);
+    print(
+        '🔍 [BattleProvider] _updateShanghaiAmplitude 完成, amplitude=$amplitude%');
     state = state.copyWith(shanghaiAmplitude: amplitude);
   }
 

@@ -83,7 +83,8 @@ class IndicatorCacheService {
 
     final existing = get(cacheKey);
     if (existing != null) {
-      print('🔵 [IndicatorCacheService] 缓存命中: $cacheKey (数据长度: ${existing.dataLength})');
+      print(
+          '🔵 [IndicatorCacheService] 缓存命中: $cacheKey (数据长度: ${existing.dataLength})');
       return existing;
     }
 

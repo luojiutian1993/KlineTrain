@@ -36,8 +36,8 @@ class IndexRepository {
     );
   }
 
-  Future<double?> getShanghaiIndexAmplitude(DateTime date, {String phase = 'closing'}) {
-    return _cacheManager.getShanghaiIndexAmplitude(date, phase: phase);
+  Future<double?> getShanghaiIndexAmplitude(DateTime date, {String phase = 'closing', String? dataVersion}) {
+    return _cacheManager.getShanghaiIndexAmplitude(date, phase: phase, dataVersion: dataVersion);
   }
 
   bool isIndexSymbol(String symbol) {

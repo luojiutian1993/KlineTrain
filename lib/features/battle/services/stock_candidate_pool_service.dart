@@ -24,13 +24,15 @@ enum _PoolSource {
 }
 
 /// 股票候选池服务(单例)
-/// 负责管理"换股"功能的股票候选池,容量下限 5 只,耗尽时自动补齐
+/// 负责管理"换股"功能的股票候选池,支持预加载和智能缓存
 ///
 /// 设计要点:
 /// - 单例模式:跨页面/Provider 共享,与项目现有 DatabaseService.instance 一致
-/// - 容量下限:通过 minSize 常量定义(默认 5)
+/// - 容量下限:通过 minSize 常量定义(默认 15)
+/// - 预加载机制:池容量低于 thresholdSize 时自动触发预加载
 /// - 不连续重复:pickNext 时通过 excludeSymbol 过滤
 /// - 数据失效支持:markInvalid 标记后由调用方决定补齐时机
+/// - 两级缓存:活跃池(当前可用) + 预加载池(后备)
 class StockCandidatePoolService {
   StockCandidatePoolService._internal();
 
@@ -39,11 +41,20 @@ class StockCandidatePoolService {
 
   static StockCandidatePoolService get instance => _instance;
 
-  /// 候选池容量下限
-  static const int minSize = 10;
+  /// 候选池容量下限（提升至15以减少数据库查询频率）
+  static const int minSize = 15;
 
-  /// 内部候选池
+  /// 预加载阈值：当活跃池低于此值时触发预加载
+  static const int thresholdSize = 8;
+
+  /// 预加载批量大小
+  static const int preloadBatchSize = 10;
+
+  /// 内部候选池（活跃池）
   final List<CandidateStock> _pool = [];
+
+  /// 预加载池（后备缓存）
+  final List<CandidateStock> _preloadPool = [];
 
   /// 上次构建方式(用于补齐时复用相同查询)
   _PoolSource? _lastSource;
@@ -54,17 +65,22 @@ class StockCandidatePoolService {
   /// 场景2 的查询参数
   BattleStockFilterCriteria? _lastFilterCriteria;
 
-  /// 当前池大小
-  int get currentSize => _pool.length;
+  /// 当前池大小（活跃池 + 预加载池）
+  int get currentSize => _pool.length + _preloadPool.length;
+
+  /// 活跃池大小
+  int get activeSize => _pool.length;
 
   /// 标记指定股票为失效(从池中移除,但不立即补齐)
   void markInvalid(String symbol) {
     _pool.removeWhere((c) => c.symbol == symbol);
+    _preloadPool.removeWhere((c) => c.symbol == symbol);
   }
 
   /// 清空候选池(场景切换时调用)
   void clear() {
     _pool.clear();
+    _preloadPool.clear();
     _lastSource = null;
     _lastMinKlineDays = null;
     _lastFilterCriteria = null;
@@ -128,11 +144,19 @@ class StockCandidatePoolService {
 
   /// 从候选池中取下一只股票
   /// - excludeSymbol 不为空时,从候选中过滤掉该 symbol
-  /// - 候选池可用数 < 1 时,自动调用 _refill 补齐
+  /// - 候选池可用数 < thresholdSize 时,自动触发预加载
   /// - 候选池确实为空且无法补齐时,返回 null
   Future<CandidateStock?> pickNext({String? excludeSymbol}) async {
     // 第一次过滤
     var candidates = _pool.where((c) => c.symbol != excludeSymbol).toList();
+
+    // 如果活跃池不足，先从预加载池补充
+    if (candidates.isEmpty && _preloadPool.isNotEmpty) {
+      _pool.addAll(_preloadPool);
+      _preloadPool.clear();
+      candidates = _pool.where((c) => c.symbol != excludeSymbol).toList();
+      appLogger.i('StockCandidatePool: 从预加载池补充到活跃池');
+    }
 
     // 候选不足时尝试补齐
     if (candidates.isEmpty && _lastSource != null) {
@@ -147,7 +171,48 @@ class StockCandidatePoolService {
     candidates.shuffle();
     final pick = candidates.first;
     _pool.removeWhere((c) => c.symbol == pick.symbol);
+
+    // 异步触发预加载：当活跃池低于阈值时
+    _triggerPreloadIfNeeded();
+
     return pick;
+  }
+
+  /// 异步触发预加载（当活跃池低于阈值时）
+  void _triggerPreloadIfNeeded() {
+    if (_pool.length < thresholdSize &&
+        _preloadPool.isEmpty &&
+        _lastSource != null) {
+      _preloadInBackground();
+    }
+  }
+
+  /// 后台预加载，不阻塞主线程
+  Future<void> _preloadInBackground() async {
+    try {
+      if (_lastSource == _PoolSource.random && _lastMinKlineDays != null) {
+        final dbService = DatabaseService.instance;
+        final stockMaps =
+            await dbService.klineDao.getRandomSymbolsWithMinKlineData(
+          minDays: _lastMinKlineDays!,
+          count: preloadBatchSize,
+        );
+        for (final row in stockMaps) {
+          final symbol = row['symbol'] ?? '';
+          final marketCode = row['marketCode'] ?? '';
+          if (symbol.isEmpty) continue;
+          // 避免重复添加
+          if (!_pool.any((c) => c.symbol == symbol) &&
+              !_preloadPool.any((c) => c.symbol == symbol)) {
+            _preloadPool
+                .add(CandidateStock(symbol: symbol, marketCode: marketCode));
+          }
+        }
+        appLogger.i('StockCandidatePool: 预加载完成，预加载池大小=${_preloadPool.length}');
+      }
+    } catch (e) {
+      appLogger.e('StockCandidatePool: 后台预加载异常', error: e);
+    }
   }
 
   /// 补齐候选池
