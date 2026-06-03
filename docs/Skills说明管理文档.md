@@ -1,6 +1,6 @@
 # K线训练营App - Skills 说明管理文档
 
-> **文档版本**: v1.5  
+> **文档版本**: v1.6  
 > **最后更新**: 2026-05-20  
 > **维护者**: 开发团队  
 > **描述**: 本项目所有 skills 能力说明文档，用于快速查询和管理各技能的功能、用途和调用方式。
@@ -724,6 +724,7 @@ docs/
 | v1.3 | 2026-05-20 | 在 skills-lock.json 中添加5个 feature 开发类技能的本地配置：feature-requirements-clarification、feature-tech-design、feature-task-planning、feature-implementation、feature-evolution | DevOps Engineer |
 | v1.4 | 2026-05-20 | 添加 e2e-testing-automation 技能，用于端到端测试自动化 | DevOps Engineer |
 | v1.5 | 2026-05-20 | 添加 database-administrator 技能，用于数据库管理 | DevOps Engineer |
+| v1.6 | 2026-05-20 | 添加 fix 技能（Facebook React）和 update-docs 技能（Vercel Next.js），新增代码质量和文档技能分类 | DevOps Engineer |
 
 ---
 

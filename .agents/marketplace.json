@@ -129,6 +129,16 @@
       "skills": [
         "./skills/database-administrator-skill"
       ]
+    },
+    {
+      "name": "code-quality",
+      "description": "Code quality and documentation skills",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/fix",
+        "./skills/update-docs"
+      ]
     }
   ]
 }

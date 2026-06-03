@@ -108,6 +108,18 @@
       "sourceType": "github",
       "skillPath": "database-administrator-skill/SKILL.md",
       "computedHash": ""
+    },
+    "fix": {
+      "source": "facebook/react",
+      "sourceType": "github",
+      "skillPath": "fix/SKILL.md",
+      "computedHash": ""
+    },
+    "update-docs": {
+      "source": "vercel/next.js",
+      "sourceType": "github",
+      "skillPath": "update-docs/SKILL.md",
+      "computedHash": ""
     }
   }
 }

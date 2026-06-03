@@ -144,6 +144,8 @@ class Battle extends _$Battle {
       print(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
 
+      await _preloadShanghaiIndexData(klineData);
+
       final shanghaiAmplitude =
           await _fetchShanghaiAmplitude(klineData, startDayIndex);
 
@@ -1527,6 +1529,30 @@ class Battle extends _$Battle {
     final amplitude = await _fetchShanghaiAmplitude(
         state.allKlineData, state.currentDayIndex);
     state = state.copyWith(shanghaiAmplitude: amplitude);
+  }
+
+  Future<void> _preloadShanghaiIndexData(List<KlineModel> klineData) async {
+    if (klineData.isEmpty) return;
+
+    print('📊 [BattleProvider] 开始预加载上证指数数据...');
+
+    final startDate = klineData.first.dateTime;
+    final endDate = klineData.last.dateTime;
+
+    await _indexCacheManager.preloadIndexData(
+      '000001.XSHG',
+      'day',
+      startDate,
+      endDate,
+      onProgress: (loaded, total) {
+        if (loaded == total) {
+          print('📊 [BattleProvider] 上证指数预加载完成: $loaded/$total 条');
+        }
+      },
+    );
+
+    print(
+        '📊 [BattleProvider] 上证指数预加载统计: ${_indexCacheManager.getCacheStats()}');
   }
 }
 

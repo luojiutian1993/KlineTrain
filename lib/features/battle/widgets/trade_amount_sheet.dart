@@ -46,15 +46,18 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
     final price = double.tryParse(_priceController.text) ?? widget.currentPrice;
 
     if (widget.title == '买入') {
-      final maxBuyQty = PositionCalculator.calculateMaxBuyQuantity(state.accountBalance, price);
+      final maxBuyQty = PositionCalculator.calculateMaxBuyQuantity(
+          state.accountBalance, price);
       if (_positions.isNotEmpty) {
-        return PositionCalculator.calculateQuantity(maxBuyQty, _positions.first.ratio);
+        return PositionCalculator.calculateQuantity(
+            maxBuyQty, _positions.first.ratio);
       }
       return maxBuyQty;
     } else {
       final maxSellQty = state.positionQuantity;
       if (_positions.isNotEmpty) {
-        return PositionCalculator.calculateQuantity(maxSellQty, _positions.first.ratio);
+        return PositionCalculator.calculateQuantity(
+            maxSellQty, _positions.first.ratio);
       }
       return maxSellQty;
     }
@@ -81,7 +84,8 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
     final price = double.tryParse(_priceController.text) ?? widget.currentPrice;
 
     if (widget.title == '买入') {
-      maxQty = PositionCalculator.calculateMaxBuyQuantity(state.accountBalance, price);
+      maxQty = PositionCalculator.calculateMaxBuyQuantity(
+          state.accountBalance, price);
     } else {
       maxQty = state.positionQuantity;
     }
@@ -118,7 +122,8 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
 
           // 资产信息
@@ -274,14 +279,16 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
           backgroundColor: Colors.blue[100],
           padding: const EdgeInsets.symmetric(vertical: 6),
         ),
-        child: const Text('编辑', style: TextStyle(fontSize: 10, color: Colors.blue)),
+        child: const Text('编辑',
+            style: TextStyle(fontSize: 10, color: Colors.blue)),
       ),
     );
   }
 
   Widget _buildBuyableQuantity(double accountBalance) {
     final price = double.tryParse(_priceController.text) ?? widget.currentPrice;
-    final buyableQty = PositionCalculator.calculateMaxBuyQuantity(accountBalance, price);
+    final buyableQty =
+        PositionCalculator.calculateMaxBuyQuantity(accountBalance, price);
     return Text('${buyableQty}股',
         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold));
   }
