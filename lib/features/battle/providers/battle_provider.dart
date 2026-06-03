@@ -35,6 +35,7 @@ class Battle extends _$Battle {
   late final DataSufficiencyChecker _sufficiencyChecker;
   late final StockSelector _stockSelector;
   late final IndexDataCacheManager _indexCacheManager;
+  late final IndicatorCacheService _indicatorCacheService;
 
   @override
   BattleState build() {
@@ -54,6 +55,7 @@ class Battle extends _$Battle {
       dbService: DatabaseService.instance,
     );
     _indexCacheManager = IndexDataCacheManager();
+    _indicatorCacheService = IndicatorCacheService();
   }
 
   Future<void> initializeWithSymbol({
@@ -138,8 +140,15 @@ class Battle extends _$Battle {
           ? availableTrainingDays.clamp(1, BattleConfig.defaultTrainingDays)
           : 1;
 
-      // 预计算所有指标数据（与 K 线数据一一对应）
-      final computed = _precomputeIndicators(klineData);
+      // B4 修复：使用指标缓存，避免重复计算
+      // 先查缓存，命中则跳过计算；未命中则计算并缓存
+      final cache = await _indicatorCacheService.getOrCompute(
+        symbol: currentSymbol,
+        marketCode: marketCode ?? '',
+        data: klineData,
+        computeFn: _precomputeIndicators,
+      );
+      final computed = cache.indicators;
 
       // 确保visibleStartIndex有效
       final visibleStartIndex =
@@ -149,8 +158,9 @@ class Battle extends _$Battle {
       print(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
 
-      await _preloadShanghaiIndexData(klineData);
-
+      // B2 修复：上证指数按需加载（不再显式预加载）
+      // _fetchShanghaiAmplitude 内部会按需加载数据，_needsReload 每次返回 true 确保数据新鲜
+      // 移除显式 preload 调用，减少每次换股 I/O（~100-300ms）
       final shanghaiAmplitude =
           await _fetchShanghaiAmplitude(klineData, startDayIndex);
 
@@ -454,6 +464,23 @@ class Battle extends _$Battle {
     await _resetAndLoadNewStock(next);
   }
 
+  /// B3 修复：检查指定股票是否有足够的 K 线数据
+  /// 仅查询数据，不更新 UI 状态
+  Future<bool> _checkDataAvailable(String symbol, String marketCode) async {
+    try {
+      final klineRepo = KlineRepository();
+      final data = await klineRepo.fetchKlineDataFromDbWithDateRange(
+        symbol: symbol,
+        period: 'day',
+        startTime: DateTime(2015, 1, 1), // 任意起始时间，只需确认有数据
+        endTime: DateTime.now(),
+      );
+      return data.isNotEmpty;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /// 按选股条件重新筛选(供场景2换股耗尽时使用)
   Future<List<StockFilterResultModel>> _refilterByCriteria(
       BattleStockFilterCriteria criteria) async {
@@ -471,6 +498,9 @@ class Battle extends _$Battle {
   /// 失败时自动从候选池移除该股票,并递归尝试下一只(深度限制 3)
   Future<void> _resetAndLoadNewStock(CandidateStock next,
       {int retryDepth = 0}) async {
+    // B3 修复：设置 loading 状态，UI 显示"换股中..."
+    state = state.copyWith(isLoading: true, errorMessage: null);
+
     if (retryDepth >= 3) {
       print('🔴 [BattleProvider] _resetAndLoadNewStock: 连续 3 次加载失败,停止');
       StockCandidatePoolService.instance.markInvalid(next.symbol);
@@ -483,6 +513,27 @@ class Battle extends _$Battle {
     }
 
     final pool = StockCandidatePoolService.instance;
+
+    // B3 修复：先验证数据可用性，再切换 UI
+    // 避免 UI 先显示新股票但数据加载失败，造成短暂"无数据"闪烁
+    final hasData = await _checkDataAvailable(next.symbol, next.marketCode);
+    if (!hasData) {
+      print(
+          '🔴 [BattleProvider] _resetAndLoadNewStock: ${next.symbol} 数据不可用,自动跳过');
+      pool.markInvalid(next.symbol);
+      final nextStock = await pool.pickNext(excludeSymbol: state.currentSymbol);
+      if (nextStock == null) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: '暂无可训练股票',
+        );
+        return;
+      }
+      await _resetAndLoadNewStock(nextStock, retryDepth: retryDepth + 1);
+      return;
+    }
+
+    // 数据可用，先切换 UI 状态
     state = state.copyWith(
       currentSymbol: next.symbol,
       currentSymbolName: next.symbolName ?? next.symbol,
@@ -1869,11 +1920,13 @@ class Battle extends _$Battle {
     final phase = state.phase;
 
     try {
+      // B5 修复：加入 dataVersion (当前股票) 防止旧缓存复用
       final amplitude = await _indexCacheManager.calculateAmplitude(
         '000001.XSHG',
         currentDate,
         period: 'day',
         phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
+        dataVersion: state.currentSymbol, // B5 修复：股票切换时强制重新计算
       );
       return amplitude;
     } catch (e) {

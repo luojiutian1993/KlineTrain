@@ -31,8 +31,22 @@ class IndicatorCache {
 }
 
 class IndicatorCacheService {
-  static const int maxCacheSize = 50;
+  static const int maxCacheSize = 200; // B4 修复：从 50 提升到 200，容纳多次换股
   final Map<String, IndicatorCache> _cache = LinkedHashMap();
+
+  /// B4 修复：增强的 cache key，包含 symbol + marketCode + dataHash
+  /// 避免同一 symbol 不同 marketCode 或不同日期范围碰撞
+  String generateCacheKey(String symbol, String marketCode, String dataHash) {
+    return '${symbol}_${marketCode}_$dataHash';
+  }
+
+  /// B4 修复：从 K 线数据生成数据版本 hash
+  /// 用于判断两次加载的数据是否相同（相同则复用缓存）
+  String generateDataHash(List<KlineModel> data) {
+    if (data.isEmpty) return 'empty';
+    // 使用首尾日期和数据长度作为 hash，快速判断数据版本
+    return '${data.first.dateTime.millisecondsSinceEpoch}_${data.last.dateTime.millisecondsSinceEpoch}_${data.length}';
+  }
 
   void put(IndicatorCache cache) {
     _cache.remove(cache.cacheKey);
@@ -50,13 +64,50 @@ class IndicatorCacheService {
     return cached;
   }
 
-  IndicatorCache? findMatch(String symbol, int visibleKlineCount) {
-    final key = _generateCacheKey(symbol, visibleKlineCount);
+  /// B4 修复：查找匹配的缓存（支持 symbol + marketCode + dataHash）
+  IndicatorCache? findMatch(String symbol, String marketCode, String dataHash) {
+    final key = generateCacheKey(symbol, marketCode, dataHash);
     return get(key);
   }
 
+  /// B4 修复：统一 get-or-compute 接口
+  /// 先查缓存，命中则直接返回；未命中则调用 computeFn 计算并缓存
+  Future<IndicatorCache> getOrCompute({
+    required String symbol,
+    required String marketCode,
+    required List<KlineModel> data,
+    required Map<String, dynamic> Function(List<KlineModel>) computeFn,
+  }) async {
+    final dataHash = generateDataHash(data);
+    final cacheKey = generateCacheKey(symbol, marketCode, dataHash);
+
+    final existing = get(cacheKey);
+    if (existing != null) {
+      print('🔵 [IndicatorCacheService] 缓存命中: $cacheKey (数据长度: ${existing.dataLength})');
+      return existing;
+    }
+
+    print('🔵 [IndicatorCacheService] 缓存未命中，计算中: $cacheKey');
+    final startTime = DateTime.now();
+    final indicators = computeFn(data);
+    final elapsed = DateTime.now().difference(startTime).inMilliseconds;
+
+    final cache = IndicatorCache(
+      cacheKey: cacheKey,
+      dataLength: data.length,
+      startDate: data.first.dateTime,
+      endDate: data.last.dateTime,
+      klineData: data,
+      indicators: indicators,
+      createdAt: DateTime.now(),
+    );
+    put(cache);
+    print('🔵 [IndicatorCacheService] 计算完成并缓存: $cacheKey (耗时: ${elapsed}ms)');
+    return cache;
+  }
+
   void clearBySymbol(String symbol) {
-    _cache.removeWhere((key, _) => key.startsWith(symbol));
+    _cache.removeWhere((key, _) => key.startsWith('$symbol'));
   }
 
   void clearAll() {
@@ -69,10 +120,6 @@ class IndicatorCacheService {
       'maxSize': maxCacheSize,
       'symbols': _cache.keys.map((k) => k.split('_').first).toSet().toList(),
     };
-  }
-
-  String _generateCacheKey(String symbol, int visibleKlineCount) {
-    return '${symbol}_$visibleKlineCount';
   }
 
   void _evictIfNeeded() {

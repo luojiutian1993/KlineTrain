@@ -75,12 +75,16 @@ class IndexDataCacheManager {
     }
   }
 
+  /// B5 修复：简化 _needsReload，每次换股都重新加载
+  /// 原逻辑缺陷：新股票的日期范围被旧股票包含时，不重新加载，导致振幅复用旧缓存
+  /// 代价：每次换股多一次 I/O（~100ms），换取数据正确性
   bool _needsReload(DateTime newStart, DateTime newEnd) {
     if (_loadedStartDate == null || _loadedEndDate == null) {
       return true;
     }
-    return newStart.isBefore(_loadedStartDate!) ||
-        newEnd.isAfter(_loadedEndDate!);
+    // B5 修复：不仅检查"超出范围"，每次换股都重新加载
+    // 确保指数数据范围与股票日期范围完全一致，避免旧缓存污染
+    return true;
   }
 
   void _cacheData(IndexModel data) {
@@ -96,9 +100,13 @@ class IndexDataCacheManager {
     DateTime date, {
     String period = 'day',
     String phase = 'closing',
+    String? dataVersion, // B5 修复：可选的数据版本标识，防止旧缓存被复用
   }) async {
     final dateStr = _formatDate(date);
-    final cacheKey = '$symbol|$period|$dateStr|$phase';
+    // B5 修复：在 cache key 中加入 dataVersion，防止旧数据被复用
+    final cacheKey = dataVersion != null
+        ? '$symbol|$period|$dateStr|$phase|$dataVersion'
+        : '$symbol|$period|$dateStr|$phase';
 
     if (_amplitudeCache.containsKey(cacheKey)) {
       final cached = _amplitudeCache.get(cacheKey);

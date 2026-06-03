@@ -40,7 +40,7 @@ class StockCandidatePoolService {
   static StockCandidatePoolService get instance => _instance;
 
   /// 候选池容量下限
-  static const int minSize = 5;
+  static const int minSize = 10;
 
   /// 内部候选池
   final List<CandidateStock> _pool = [];
@@ -71,7 +71,7 @@ class StockCandidatePoolService {
   }
 
   /// 场景1/3:构建随机候选池
-  /// 从数据库筛选有足够K线数据的股票,容量至少为 size
+  /// 从数据库随机筛选有足够K线数据的股票,容量至少为 size
   Future<List<CandidateStock>> buildRandomPool({int size = minSize}) async {
     _pool.clear();
     _lastSource = _PoolSource.random;
@@ -79,16 +79,18 @@ class StockCandidatePoolService {
 
     try {
       final dbService = DatabaseService.instance;
+      // 使用数据库层随机抽样(ORDER BY RANDOM LIMIT N),避免 ORDER BY symbol 导致候选池固定
       final stockMaps =
-          await dbService.klineDao.getSymbolsWithMinKlineData(minDays: 210);
+          await dbService.klineDao.getRandomSymbolsWithMinKlineData(
+        minDays: 210,
+        count: size,
+      );
       if (stockMaps.isEmpty) {
         appLogger.w('StockCandidatePool: 数据库无符合条件股票');
         return _pool.toList();
       }
 
-      final maxSize = stockMaps.length < size ? stockMaps.length : size;
-      for (var i = 0; i < maxSize; i++) {
-        final row = stockMaps[i];
+      for (final row in stockMaps) {
         final symbol = row['symbol'] ?? '';
         final marketCode = row['marketCode'] ?? '';
         if (symbol.isEmpty) continue;

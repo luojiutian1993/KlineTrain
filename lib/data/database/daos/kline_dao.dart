@@ -397,6 +397,47 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     return stockList;
   }
 
+  /// 随机获取有足够 K 线数据的股票列表
+  /// 用于候选池构建 - 从数据库层面保证随机性
+  ///
+  /// [minDays]: 最少需要的日线数据天数（默认210天）
+  /// [count]: 返回数量（默认10）
+  ///
+  /// 使用 ORDER BY RANDOM() LIMIT N 在数据库层随机抽样
+  Future<List<Map<String, String>>> getRandomSymbolsWithMinKlineData({
+    int minDays = 210,
+    int count = 10,
+  }) async {
+    print('🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 开始查询, minDays=$minDays, count=$count');
+
+    final query = customSelect(
+      '''
+      SELECT DISTINCT symbol, market_code
+      FROM kline_data
+      WHERE period = 'day'
+      GROUP BY symbol, market_code
+      HAVING COUNT(*) >= ?
+      ORDER BY RANDOM()
+      LIMIT ?
+      ''',
+      variables: [Variable.withInt(minDays), Variable.withInt(count)],
+      readsFrom: {klineData},
+    );
+
+    final results = await query.get();
+    print('🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
+
+    final stockList = results.map((row) {
+      final data = row.data;
+      return {
+        'symbol': data['symbol']?.toString() ?? '',
+        'marketCode': data['market_code']?.toString() ?? '',
+      };
+    }).toList();
+
+    return stockList;
+  }
+
   String _extractMarketPrefix(String symbol) {
     if (symbol.startsWith('SH') && symbol.length > 2) {
       return 'SH';
