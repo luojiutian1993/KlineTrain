@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
+import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/widgets/stock_info_bar.dart';
 import 'package:kline_trainer/features/battle/widgets/control_buttons.dart';
@@ -19,6 +22,13 @@ class BattleScreen extends ConsumerStatefulWidget {
   final bool isReplayMode;
   final int? replaySessionId;
 
+  // 换股功能新增
+  final BattleEntryMode? entryMode;
+  final String? filterCondition;
+  final DateTime? filterTimeRangeStart;
+  final DateTime? filterTimeRangeEnd;
+  final List<String>? filterSubMarkets;
+
   const BattleScreen({
     super.key,
     this.initialSymbol,
@@ -27,6 +37,11 @@ class BattleScreen extends ConsumerStatefulWidget {
     this.initialTrainingStartDate,
     this.isReplayMode = false,
     this.replaySessionId,
+    this.entryMode,
+    this.filterCondition,
+    this.filterTimeRangeStart,
+    this.filterTimeRangeEnd,
+    this.filterSubMarkets,
   });
 
   @override
@@ -41,6 +56,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initialize();
+      // 监听 errorMessage 变化,弹 SnackBar 提示
+      ref.listenManual<BattleState>(
+        battleProvider,
+        (prev, next) {
+          final msg = next.errorMessage;
+          if (msg != null && msg.isNotEmpty && (prev?.errorMessage != msg)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(msg),
+                duration: const Duration(seconds: 3),
+                action: SnackBarAction(
+                  label: '关闭',
+                  onPressed: () {},
+                ),
+              ),
+            );
+            // 清空 errorMessage 避免重复弹
+            Future.microtask(() {
+              ref.read(battleProvider.notifier).clearErrorMessage();
+            });
+          }
+        },
+      );
     });
   }
 
@@ -49,6 +87,20 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
     if (widget.replaySessionId != null) {
       notifier.loadReplayMode(widget.replaySessionId!);
+    } else if (widget.entryMode == BattleEntryMode.filteredEntry &&
+        widget.filterCondition != null) {
+      // 场景2:首页带选股条件进入
+      notifier.initializeWithFilter(
+        conditionName: widget.filterCondition!,
+        timeRangeStart: widget.filterTimeRangeStart,
+        timeRangeEnd: widget.filterTimeRangeEnd,
+        subMarkets: widget.filterSubMarkets,
+        preferredSymbol: widget.initialSymbol,
+        trainingStartDate: widget.initialTrainingStartDate,
+      );
+    } else if (widget.entryMode == BattleEntryMode.newTrainingFromReplay) {
+      // 场景3:复盘页"换股"开启新训练
+      notifier.initializeNewTrainingFromReplay();
     } else if (widget.initialSymbol != null &&
         widget.initialSymbol!.isNotEmpty) {
       notifier.initializeWithSymbol(
@@ -344,7 +396,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
               flex: 2,
               child: _buildButton('换股', () {
                 _hasShownTrainingCompleteDialog = false;
-                ref.read(battleProvider.notifier).initializeRandom();
+                ref.read(battleProvider.notifier).switchStock();
               }, AppTheme.surface, AppTheme.muted)),
           const SizedBox(width: 4),
           Expanded(

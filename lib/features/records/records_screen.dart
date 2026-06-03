@@ -104,6 +104,15 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
     );
   }
 
+  /// 换股:从复盘页开启全新训练(场景3)
+  void _handleNewTraining(TrainingSession session) {
+    final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+    final url = '/main?tab=1&mode=newtraining'
+        '&entryMode=newTrainingFromReplay&condition=random&_t=$timestamp';
+    print('🔵 [_handleNewTraining] 跳转URL: $url');
+    context.go(url);
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -127,6 +136,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
                       onDetail: () => _handleDetail(session.id),
                       onReplay: () => _handleReplay(session),
                       onRetrain: () => _handleRetrain(session),
+                      onSwitch: () => _handleNewTraining(session),
                     );
                   },
                 ),
@@ -140,6 +150,7 @@ class _RecordCard extends StatelessWidget {
   final VoidCallback onDetail;
   final VoidCallback onReplay;
   final VoidCallback onRetrain;
+  final VoidCallback onSwitch;
 
   const _RecordCard({
     required this.session,
@@ -147,6 +158,7 @@ class _RecordCard extends StatelessWidget {
     required this.onDetail,
     required this.onReplay,
     required this.onRetrain,
+    required this.onSwitch,
   });
 
   String _formatDateRange(DateTime? start, DateTime? end) {
@@ -245,6 +257,14 @@ class _RecordCard extends StatelessWidget {
                   label: '重训',
                   color: AppTheme.red,
                   onTap: onRetrain,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _ActionButton(
+                  label: '换股',
+                  color: AppTheme.accent,
+                  onTap: onSwitch,
                 ),
               ),
             ],

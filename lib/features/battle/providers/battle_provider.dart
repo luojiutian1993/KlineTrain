@@ -17,6 +17,11 @@ import 'package:kline_trainer/data/services/trading_day_calculator.dart';
 import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/stock_selector.dart';
 import 'package:kline_trainer/data/repositories/index_data_cache_manager.dart';
+import 'package:kline_trainer/data/repositories/stock_filter_repository.dart';
+import 'package:kline_trainer/data/models/stock_filter_result_model.dart';
+import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
+import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
+import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
@@ -195,16 +200,367 @@ class Battle extends _$Battle {
     }
   }
 
+  /// 场景2入口:从首页带选股条件进入实战
+  Future<void> initializeWithFilter({
+    required String conditionName,
+    DateTime? timeRangeStart,
+    DateTime? timeRangeEnd,
+    List<String>? subMarkets,
+    String? preferredSymbol,
+    DateTime? trainingStartDate,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+
+    try {
+      final condition = StockFilterCondition.fromString(conditionName);
+      final criteria = BattleStockFilterCriteria(
+        condition: condition,
+        timeRange: (timeRangeStart != null && timeRangeEnd != null)
+            ? StockTimeRange.custom(timeRangeStart, timeRangeEnd)
+            : null,
+        subMarkets: subMarkets,
+      );
+
+      print(
+          '🔵 [BattleProvider] initializeWithFilter: condition=${condition.name}');
+
+      // 标记场景
+      state = state.copyWith(
+        entryScenario: BattleEntryScenario.filteredEntry,
+        filterCriteria: criteria,
+      );
+
+      // 调用 StockFilterRepository 筛选
+      final filterRepo = StockFilterRepository();
+      final result = await filterRepo.filterStocks(
+        condition: condition,
+        startDate: timeRangeStart,
+        endDate: timeRangeEnd,
+        subMarketCodes: subMarkets,
+        trainingStartDate: trainingStartDate,
+      );
+
+      if (result.items.isEmpty) {
+        print('🔴 [BattleProvider] initializeWithFilter: 筛选结果为空');
+        state = state.copyWith(
+          isLoading: false,
+          hasAvailableData: false,
+          errorMessage: '当前条件下无符合条件股票',
+        );
+        return;
+      }
+
+      // 构建候选池
+      final pool = StockCandidatePoolService.instance;
+      await pool.buildFromFilterResult(
+        items: result.items,
+        criteria: criteria,
+      );
+
+      // 优先加载 preferredSymbol,否则从池中随机选
+      CandidateStock? picked;
+      if (preferredSymbol != null) {
+        // 从筛选结果中查找 preferredSymbol
+        try {
+          final match = result.items.firstWhere(
+            (r) => r.symbol == preferredSymbol,
+          );
+          picked = CandidateStock(
+            symbol: match.symbol,
+            marketCode: match.marketCode,
+            symbolName: match.symbolName,
+          );
+        } catch (_) {
+          // 未找到,改为从池中随机选
+        }
+      }
+      picked ??= await pool.pickNext();
+
+      if (picked == null) {
+        state = state.copyWith(
+          isLoading: false,
+          hasAvailableData: false,
+          errorMessage: '当前条件下无符合条件股票',
+        );
+        return;
+      }
+
+      await initializeWithSymbol(
+        symbol: picked.symbol,
+        name: picked.symbolName,
+        marketCode: picked.marketCode,
+        startDate: trainingStartDate,
+      );
+    } catch (e, stackTrace) {
+      print('🔴 [BattleProvider] initializeWithFilter 异常: $e');
+      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      state = state.copyWith(
+        isLoading: false,
+        hasAvailableData: false,
+        errorMessage: AppStrings.loadFailedRetry,
+      );
+    }
+  }
+
+  /// 场景3入口:从复盘页"换股"开启新训练
+  /// 按默认条件(随机)重新筛选,清空历史训练状态
+  Future<void> initializeNewTrainingFromReplay() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+
+    try {
+      print('🔵 [BattleProvider] initializeNewTrainingFromReplay: 开始新训练');
+
+      // 清空历史训练状态
+      state = state.copyWith(
+        entryScenario: BattleEntryScenario.newTrainingFromReplay,
+        filterCriteria: null, // 场景3不携带选股条件
+        isReplayMode: false,
+        tradePoints: const [],
+        positionQuantity: 0.0,
+        positionCost: 0.0,
+        totalProfitLoss: 0.0,
+        accountBalance: state.initialBalance,
+        isFinalized: false,
+      );
+
+      // 清空旧候选池,重建随机池
+      final pool = StockCandidatePoolService.instance;
+      await pool.buildRandomPool(size: StockCandidatePoolService.minSize);
+
+      if (pool.currentSize == 0) {
+        print('🔴 [BattleProvider] initializeNewTrainingFromReplay: 候选池为空');
+        state = state.copyWith(
+          isLoading: false,
+          hasAvailableData: false,
+          errorMessage: AppStrings.noDataInDatabase,
+        );
+        return;
+      }
+
+      final picked = await pool.pickNext();
+      if (picked == null) {
+        state = state.copyWith(
+          isLoading: false,
+          hasAvailableData: false,
+          errorMessage: AppStrings.noDataInDatabase,
+        );
+        return;
+      }
+
+      await initializeWithSymbol(
+        symbol: picked.symbol,
+        name: picked.symbolName,
+        marketCode: picked.marketCode,
+      );
+      print(
+          '🔵 [BattleProvider] initializeNewTrainingFromReplay: 新训练开始 ${picked.symbol}');
+    } catch (e, stackTrace) {
+      print('🔴 [BattleProvider] initializeNewTrainingFromReplay 异常: $e');
+      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      state = state.copyWith(
+        isLoading: false,
+        hasAvailableData: false,
+        errorMessage: AppStrings.loadFailedRetry,
+      );
+    }
+  }
+
+  /// 清空错误信息(供 UI 弹 SnackBar 后调用,避免重复弹)
+  void clearErrorMessage() {
+    if (state.errorMessage != null) {
+      state = state.copyWith(errorMessage: null);
+    }
+  }
+
+  /// "换股"统一入口
+  /// 根据当前 entryScenario 走不同分支:
+  /// - directEntry / newTrainingFromReplay: 使用随机候选池
+  /// - filteredEntry: 使用选股条件候选池
+  Future<void> switchStock() async {
+    if (state.isLoading) return;
+    state = state.copyWith(isLoading: true, errorMessage: null);
+
+    try {
+      switch (state.entryScenario) {
+        case BattleEntryScenario.directEntry:
+        case BattleEntryScenario.newTrainingFromReplay:
+          await _switchFromRandomPool();
+          break;
+        case BattleEntryScenario.filteredEntry:
+          await _switchFromFilteredPool();
+          break;
+      }
+    } catch (e, stackTrace) {
+      print('🔴 [BattleProvider] switchStock 异常: $e');
+      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: '换股失败：$e',
+      );
+    }
+  }
+
+  /// 场景1/3:从随机候选池换股
+  Future<void> _switchFromRandomPool() async {
+    final pool = StockCandidatePoolService.instance;
+    final next = await pool.pickNext(excludeSymbol: state.currentSymbol);
+    if (next == null) {
+      state = state.copyWith(
+        isLoading: false,
+        hasAvailableData: false,
+        errorMessage: '暂无可训练股票',
+      );
+      return;
+    }
+    await _resetAndLoadNewStock(next);
+  }
+
+  /// 场景2:从选股条件候选池换股
+  /// 严格按原 filterCriteria 重新筛选,不允许降级
+  Future<void> _switchFromFilteredPool() async {
+    final criteria = state.filterCriteria;
+    if (criteria == null) {
+      // 防御性:不允许静默降级
+      throw StateError(
+          '场景2换股缺少 filterCriteria,不允许降级为随机。当前 entryScenario=${state.entryScenario}');
+    }
+
+    final pool = StockCandidatePoolService.instance;
+    var next = await pool.pickNext(excludeSymbol: state.currentSymbol);
+
+    if (next == null) {
+      // 候选池耗尽,尝试重新筛选
+      print('🔵 [BattleProvider] 场景2换股:候选池耗尽,重新筛选');
+      final fresh = await _refilterByCriteria(criteria);
+      if (fresh.isEmpty) {
+        // AC-012:无结果时保留当前股票 + 提示用户
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: '当前条件下暂无更多可换股票,请调整选股条件',
+        );
+        return;
+      }
+      await pool.buildFromFilterResult(items: fresh, criteria: criteria);
+      next = await pool.pickNext(excludeSymbol: state.currentSymbol);
+      if (next == null) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: '当前条件下暂无更多可换股票',
+        );
+        return;
+      }
+    }
+
+    await _resetAndLoadNewStock(next);
+  }
+
+  /// 按选股条件重新筛选(供场景2换股耗尽时使用)
+  Future<List<StockFilterResultModel>> _refilterByCriteria(
+      BattleStockFilterCriteria criteria) async {
+    final filterRepo = StockFilterRepository();
+    final result = await filterRepo.filterStocks(
+      condition: criteria.condition,
+      startDate: criteria.timeRange?.startDate,
+      endDate: criteria.timeRange?.endDate,
+      subMarketCodes: criteria.subMarkets,
+    );
+    return result.items;
+  }
+
+  /// 重置交易状态并加载新股票
+  /// 失败时自动从候选池移除该股票,并递归尝试下一只(深度限制 3)
+  Future<void> _resetAndLoadNewStock(CandidateStock next,
+      {int retryDepth = 0}) async {
+    if (retryDepth >= 3) {
+      print('🔴 [BattleProvider] _resetAndLoadNewStock: 连续 3 次加载失败,停止');
+      StockCandidatePoolService.instance.markInvalid(next.symbol);
+      state = state.copyWith(
+        isLoading: false,
+        hasAvailableData: false,
+        errorMessage: '暂无可训练股票',
+      );
+      return;
+    }
+
+    final pool = StockCandidatePoolService.instance;
+    state = state.copyWith(
+      currentSymbol: next.symbol,
+      currentSymbolName: next.symbolName ?? next.symbol,
+      currentMarketCode: next.marketCode,
+      tradePoints: const [],
+      positionQuantity: 0.0,
+      positionCost: 0.0,
+      totalProfitLoss: 0.0,
+      accountBalance: state.initialBalance,
+      isFinalized: false,
+      isReplayMode: false,
+    );
+
+    try {
+      await initializeWithSymbol(
+        symbol: next.symbol,
+        name: next.symbolName,
+        marketCode: next.marketCode,
+      );
+      // 检查数据是否有效
+      if (!state.hasAvailableData) {
+        print(
+            '🔴 [BattleProvider] _resetAndLoadNewStock: ${next.symbol} 数据失效,自动跳过');
+        pool.markInvalid(next.symbol);
+        // 递归选下一只
+        final nextStock =
+            await pool.pickNext(excludeSymbol: state.currentSymbol);
+        if (nextStock == null) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage: '暂无可训练股票',
+          );
+          return;
+        }
+        await _resetAndLoadNewStock(nextStock, retryDepth: retryDepth + 1);
+      }
+    } catch (e) {
+      print('🔴 [BattleProvider] _resetAndLoadNewStock 异常: $e');
+      pool.markInvalid(next.symbol);
+      final nextStock = await pool.pickNext(excludeSymbol: state.currentSymbol);
+      if (nextStock == null) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: '暂无可训练股票',
+        );
+        return;
+      }
+      await _resetAndLoadNewStock(nextStock, retryDepth: retryDepth + 1);
+    }
+  }
+
   Future<void> initializeRandom() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
       print('🔵 [BattleProvider] initializeRandom: 开始随机选股');
-      final candidate = await _findQualifiedStock();
-      print(
-          '🔵 [BattleProvider] initializeRandom: 选股结果: ${candidate?.symbol ?? 'null'}');
 
+      // 设置场景标识
+      state = state.copyWith(entryScenario: BattleEntryScenario.directEntry);
+
+      // 先构建候选池(容量下限 5)
+      final pool = StockCandidatePoolService.instance;
+      await pool.buildRandomPool(size: StockCandidatePoolService.minSize);
+
+      if (pool.currentSize == 0) {
+        print('🔴 [BattleProvider] initializeRandom: 候选池为空,无符合条件股票');
+        state = state.copyWith(
+          isLoading: false,
+          hasAvailableData: false,
+          errorMessage: AppStrings.noDataInDatabase,
+        );
+        return;
+      }
+
+      // 从候选池中取第一只(随机)
+      final candidate = await pool.pickNext();
       if (candidate == null) {
+        print('🔴 [BattleProvider] initializeRandom: pickNext 返回 null');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -214,10 +570,11 @@ class Battle extends _$Battle {
       }
 
       print(
-          '🔵 [BattleProvider] initializeRandom: 开始初始化股票 ${candidate.symbol}');
+          '🔵 [BattleProvider] initializeRandom: 选股结果: ${candidate.symbol} (候选池剩余 ${pool.currentSize})');
+
       await initializeWithSymbol(
         symbol: candidate.symbol,
-        name: candidate.symbol,
+        name: candidate.symbolName,
         marketCode: candidate.marketCode,
       );
       print('🔵 [BattleProvider] initializeRandom: 初始化完成');

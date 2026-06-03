@@ -498,13 +498,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       '🔵🔵🔵   - stock.marketCode: ${stock.marketCode}');
                                   appLogger.d(
                                       '🔵🔵🔵   - _trainingStartDate: $dateStr');
-                                  appLogger.d(
-                                      '🔵🔵🔵 [1.首页跳转] 跳转URL: /main?tab=1&symbol=${stock.symbol}&name=${Uri.encodeComponent(stock.symbolName)}&market=${stock.marketCode}&date=$dateStr');
+
+                                  // 换股功能:拼入选股条件参数
+                                  final condition =
+                                      ref.read(selectedConditionProvider);
+                                  final timeRange =
+                                      ref.read(stockFilterProvider).timeRange;
+                                  final subMarkets = ref
+                                      .read(stockFilterProvider)
+                                      .selectedMarkets;
+                                  final conditionName =
+                                      condition?.name ?? 'random';
+                                  final timeStart =
+                                      timeRange?.startDate?.toIso8601String() ??
+                                          '';
+                                  final timeEnd =
+                                      timeRange?.endDate?.toIso8601String() ??
+                                          '';
+                                  final subMarketsStr = subMarkets.join(',');
+                                  final filterParams =
+                                      '&entryMode=filteredEntry&condition=$conditionName'
+                                      '&timeRangeStart=$timeStart&timeRangeEnd=$timeEnd&subMarkets=$subMarketsStr';
+
+                                  final url =
+                                      '/main?tab=1&symbol=${stock.symbol}&name=${Uri.encodeComponent(stock.symbolName)}&market=${stock.marketCode}&date=$dateStr$filterParams';
+                                  appLogger.d('🔵🔵🔵 [1.首页跳转] 跳转URL: $url');
 
                                   appLogger.d('🔵🔵🔵 [1.首页跳转] 开始跳转...');
-                                  context.go(
-                                    '/main?tab=1&symbol=${stock.symbol}&name=${Uri.encodeComponent(stock.symbolName)}&market=${stock.marketCode}&date=$dateStr',
-                                  );
+                                  context.go(url);
                                   appLogger
                                       .d('🔵🔵🔵 [1.首页跳转] context.go() 执行完成');
                                 }

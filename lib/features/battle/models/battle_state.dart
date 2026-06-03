@@ -1,11 +1,25 @@
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
+import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 import 'package:kline_trainer/shared/constants/api_endpoints.dart';
 
 enum TrainingPhase {
   opening,
   closing,
+}
+
+/// 候选池状态统计
+class CandidateStockPoolStats {
+  final int currentSize;
+  final int minSize;
+  final bool isDepleted;
+
+  const CandidateStockPoolStats({
+    required this.currentSize,
+    required this.minSize,
+    this.isDepleted = false,
+  });
 }
 
 class BattleState {
@@ -20,6 +34,11 @@ class BattleState {
   final bool isReplayMode;
   final bool hasAvailableData;
   final String? errorMessage;
+
+  // 换股功能:场景与选股条件(本次新增)
+  final BattleEntryScenario entryScenario;
+  final BattleStockFilterCriteria? filterCriteria;
+  final CandidateStockPoolStats? poolStats;
 
   final double accountBalance;
   final double initialBalance;
@@ -74,6 +93,10 @@ class BattleState {
     this.isReplayMode = false,
     this.hasAvailableData = true,
     this.errorMessage,
+    // 换股功能:场景与选股条件
+    this.entryScenario = BattleEntryScenario.directEntry,
+    this.filterCriteria,
+    this.poolStats,
     this.accountBalance = AppConstants.defaultInitialBalance,
     this.initialBalance = AppConstants.defaultInitialBalance,
     this.positionQuantity = 0.0,
@@ -122,6 +145,10 @@ class BattleState {
     bool? isReplayMode,
     bool? hasAvailableData,
     String? errorMessage,
+    // 换股功能
+    BattleEntryScenario? entryScenario,
+    BattleStockFilterCriteria? filterCriteria,
+    CandidateStockPoolStats? poolStats,
     double? accountBalance,
     double? initialBalance,
     double? positionQuantity,
@@ -169,6 +196,10 @@ class BattleState {
       isReplayMode: isReplayMode ?? this.isReplayMode,
       hasAvailableData: hasAvailableData ?? this.hasAvailableData,
       errorMessage: errorMessage,
+      // 换股功能
+      entryScenario: entryScenario ?? this.entryScenario,
+      filterCriteria: filterCriteria ?? this.filterCriteria,
+      poolStats: poolStats ?? this.poolStats,
       accountBalance: accountBalance ?? this.accountBalance,
       initialBalance: initialBalance ?? this.initialBalance,
       positionQuantity: positionQuantity ?? this.positionQuantity,

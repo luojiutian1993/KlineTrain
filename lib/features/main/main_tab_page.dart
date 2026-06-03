@@ -71,12 +71,13 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
     print('🟡   - oldWidget.battleParams: ${oldWidget.battleParams?.symbol}');
     print('🟡   - widget.battleParams: ${widget.battleParams?.symbol}');
     if (widget.battleParams != null) {
-      final shouldSwitchToBattle =
-          widget.battleParams?.symbol != oldWidget.battleParams?.symbol ||
-              widget.battleParams?.trainingStartDate !=
-                  oldWidget.battleParams?.trainingStartDate ||
-              widget.battleParams?.sessionId != oldWidget.battleParams?.sessionId ||
-              widget.battleParams?.isReplayMode != oldWidget.battleParams?.isReplayMode;
+      final shouldSwitchToBattle = widget.battleParams?.symbol !=
+              oldWidget.battleParams?.symbol ||
+          widget.battleParams?.trainingStartDate !=
+              oldWidget.battleParams?.trainingStartDate ||
+          widget.battleParams?.sessionId != oldWidget.battleParams?.sessionId ||
+          widget.battleParams?.isReplayMode !=
+              oldWidget.battleParams?.isReplayMode;
       if (shouldSwitchToBattle && _currentIndex != 1) {
         print('🟡 [MainTabPage] battleParams变化且当前不是1，强制切换到1');
         setState(() {
@@ -88,15 +89,22 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
 
   Widget _buildBattlePage() {
     if (widget.battleParams != null) {
+      final params = widget.battleParams!;
       return BattleScreen(
         key: ValueKey(
-            'battle_${widget.battleParams!.symbol}_${widget.battleParams!.trainingStartDate?.millisecondsSinceEpoch ?? 0}_${widget.battleParams!.sessionId ?? 0}_${widget.battleParams!.isReplayMode ? 'replay' : 'normal'}'),
-        initialSymbol: widget.battleParams?.symbol,
-        initialName: widget.battleParams?.name,
-        initialMarketCode: widget.battleParams?.market,
-        initialTrainingStartDate: widget.battleParams?.trainingStartDate,
-        isReplayMode: widget.battleParams?.isReplayMode ?? false,
-        replaySessionId: widget.battleParams?.sessionId,
+            'battle_${params.symbol}_${params.trainingStartDate?.millisecondsSinceEpoch ?? 0}_${params.sessionId ?? 0}_${params.isReplayMode ? 'replay' : 'normal'}_${params.entryMode.name}'),
+        initialSymbol: params.symbol.isNotEmpty ? params.symbol : null,
+        initialName: params.name,
+        initialMarketCode: params.market,
+        initialTrainingStartDate: params.trainingStartDate,
+        isReplayMode: params.isReplayMode,
+        replaySessionId: params.sessionId,
+        // 换股功能新增字段
+        entryMode: params.entryMode,
+        filterCondition: params.condition,
+        filterTimeRangeStart: params.timeRangeStart,
+        filterTimeRangeEnd: params.timeRangeEnd,
+        filterSubMarkets: params.subMarkets,
       );
     }
     return const BattleScreen();

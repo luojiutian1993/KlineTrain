@@ -22,6 +22,27 @@ import 'package:kline_trainer/features/records/record_detail_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// 实战页面入口模式
+enum BattleEntryMode {
+  /// 场景1:应用启动直接进入
+  directEntry,
+
+  /// 场景2:首页带选股条件进入
+  filteredEntry,
+
+  /// 场景3:复盘页"换股"开启新训练
+  newTrainingFromReplay;
+
+  /// 从字符串解析,非法值降级为 directEntry
+  static BattleEntryMode fromString(String? value) {
+    if (value == null) return BattleEntryMode.directEntry;
+    for (final mode in BattleEntryMode.values) {
+      if (mode.name == value) return mode;
+    }
+    return BattleEntryMode.directEntry;
+  }
+}
+
 class BattleScreenParams {
   final String symbol;
   final String name;
@@ -30,13 +51,25 @@ class BattleScreenParams {
   final bool isReplayMode;
   final int? sessionId;
 
-  BattleScreenParams({
+  // 换股功能新增字段
+  final BattleEntryMode entryMode;
+  final String? condition;
+  final DateTime? timeRangeStart;
+  final DateTime? timeRangeEnd;
+  final List<String>? subMarkets;
+
+  const BattleScreenParams({
     required this.symbol,
     required this.name,
     required this.market,
     this.trainingStartDate,
     this.isReplayMode = false,
     this.sessionId,
+    this.entryMode = BattleEntryMode.directEntry,
+    this.condition,
+    this.timeRangeStart,
+    this.timeRangeEnd,
+    this.subMarkets,
   });
 }
 
@@ -85,8 +118,28 @@ class AppRoutes {
               sessionIdStr.isNotEmpty ? int.tryParse(sessionIdStr) : null;
           final bool isReplayMode = mode == 'replay';
 
+          // 换股功能:解析入口模式与选股条件
+          final entryMode = BattleEntryMode.fromString(
+              state.uri.queryParameters['entryMode']);
+          final condition = state.uri.queryParameters['condition'];
+          final timeRangeStartStr =
+              state.uri.queryParameters['timeRangeStart'] ?? '';
+          final timeRangeEndStr =
+              state.uri.queryParameters['timeRangeEnd'] ?? '';
+          final DateTime? timeRangeStart = timeRangeStartStr.isNotEmpty
+              ? DateTime.tryParse(timeRangeStartStr)
+              : null;
+          final DateTime? timeRangeEnd = timeRangeEndStr.isNotEmpty
+              ? DateTime.tryParse(timeRangeEndStr)
+              : null;
+          final subMarketsStr = state.uri.queryParameters['subMarkets'];
+          final List<String>? subMarkets =
+              (subMarketsStr != null && subMarketsStr.isNotEmpty)
+                  ? subMarketsStr.split(',').toList()
+                  : null;
+
           print(
-              '🟢 [路由 /main] tab=$tabIndex, mode=$mode, sessionId=$sessionId, symbol=$symbol');
+              '🟢 [路由 /main] tab=$tabIndex, mode=$mode, sessionId=$sessionId, symbol=$symbol, entryMode=${entryMode.name}');
 
           if (tabIndex == 1 && symbol.isNotEmpty) {
             print('🟢 [路由 /main] 创建MainTabPage with battleParams');
@@ -97,6 +150,12 @@ class AppRoutes {
               trainingStartDate: trainingStartDate,
               isReplayMode: isReplayMode,
               sessionId: sessionId,
+              // 换股功能
+              entryMode: entryMode,
+              condition: condition,
+              timeRangeStart: timeRangeStart,
+              timeRangeEnd: timeRangeEnd,
+              subMarkets: subMarkets,
             );
             final stableKey =
                 'main_${symbol}_${sessionId ?? 0}_${isReplayMode ? 'replay' : 'normal'}';
