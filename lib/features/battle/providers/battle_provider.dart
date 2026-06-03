@@ -1,15 +1,14 @@
 import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:intl/intl.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
-import 'package:kline_trainer/data/database/daos/holiday_dao.dart';
 import 'package:kline_trainer/data/repositories/kline_repository.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
-import 'package:kline_trainer/features/battle/trading_calculator.dart';
 import 'package:kline_trainer/features/battle/services/training_config_service.dart';
 import 'package:kline_trainer/features/battle/services/indicator_cache_service.dart';
 import 'package:kline_trainer/data/utils/indicator_calculator.dart';
@@ -23,9 +22,12 @@ import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
 import 'package:kline_trainer/features/battle/services/performance_monitor_service.dart';
-import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
+import 'battle_data_processor.dart';
+import 'battle_view_controller.dart';
+import 'battle_trading_service.dart';
+import 'battle_navigation.dart';
 
 part 'battle_provider.g.dart';
 
@@ -37,6 +39,7 @@ class Battle extends _$Battle {
   late final StockSelector _stockSelector;
   late final IndexDataCacheManager _indexCacheManager;
   late final IndicatorCacheService _indicatorCacheService;
+  late final BattleDataProcessor _dataProcessor;
 
   @override
   BattleState build() {
@@ -57,6 +60,7 @@ class Battle extends _$Battle {
     );
     _indexCacheManager = IndexDataCacheManager();
     _indicatorCacheService = IndicatorCacheService();
+    _dataProcessor = BattleDataProcessor();
   }
 
   Future<void> initializeWithSymbol({
@@ -71,7 +75,7 @@ class Battle extends _$Battle {
       print(
           '🔵 [BattleProvider] initializeWithSymbol: symbol=$symbol, startDate=$startDate');
 
-      var klineData = await _loadKlineData(symbol, startDate);
+      var klineData = await _dataProcessor.loadKlineData(symbol, startDate);
       var currentSymbol = symbol;
       var currentStartDate = startDate;
 
@@ -131,7 +135,8 @@ class Battle extends _$Battle {
         return;
       }
 
-      final startDayIndex = _findStartDayIndex(klineData, currentStartDate);
+      final startDayIndex =
+          _dataProcessor.findStartDayIndex(klineData, currentStartDate);
       print(
           '🔵 [BattleProvider] initializeWithSymbol: startDayIndex=$startDayIndex');
 
@@ -147,14 +152,15 @@ class Battle extends _$Battle {
         symbol: currentSymbol,
         marketCode: marketCode ?? '',
         data: klineData,
-        computeFn: _precomputeIndicators,
+        computeFn: _dataProcessor.precomputeIndicators,
       );
       final computed = cache.indicators;
 
       // B5-v5 修复：换股时重新生成训练起始日期，确保振幅日期随股票变化
       // 问题根源：所有股票使用相同的 startDayIndex=100，导致振幅日期固定为 2025-08-11
       // 解决方案：换股时随机选择新的训练起始位置
-      final actualStartDayIndex = _generateRandomStartIndex(klineData);
+      final actualStartDayIndex =
+          _dataProcessor.generateRandomStartIndex(klineData);
       print('🔍 [BattleProvider] 换股随机起始索引: $actualStartDayIndex');
 
       // 确保visibleStartIndex有效（使用随机起始索引）
@@ -744,7 +750,7 @@ class Battle extends _$Battle {
 
       print('🔵 [loadReplayMode] 最终 tradePoints count=${tradePoints.length}');
 
-      final computed = _precomputeIndicators(klineData);
+      final computed = _dataProcessor.precomputeIndicators(klineData);
 
       final trainingEndIndex = klineData.length - 1;
 
@@ -1714,6 +1720,19 @@ class Battle extends _$Battle {
     state = const BattleState();
   }
 
+  // 通用显示数据获取方法
+  List<T> _getDisplayData<T>(List<T> source) {
+    if (state.allKlineData.isEmpty || source.isEmpty) return [];
+    final endIndex =
+        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
+    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
+    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
+    return source
+        .skip(startIndex)
+        .take(min(state.visibleKlineCount, endIndex - startIndex))
+        .toList();
+  }
+
   List<KlineData> get displayKlineData {
     if (state.allKlineData.isEmpty) return [];
 
@@ -1760,201 +1779,21 @@ class Battle extends _$Battle {
         .toList();
   }
 
-  List<MacdData> get displayMacdData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedMacd
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<VolumeData> get displayVolumes {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedVolumes
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get ma5Data {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedMa5
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get ma10Data {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedMa10
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get ma30Data {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedMa30
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<KdjData> get displayKdjData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedKdj
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get displayRsiData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedRsi
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<BollData> get displayBollData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedBoll
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<DmiData> get displayDmiData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedDmi
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get displayCciData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedCci
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get displayWrData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedWr
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get displayObvData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedObv
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<DmaData> get displayDmaData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedDma
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
-
-  List<double> get displayBbiData {
-    if (state.allKlineData.isEmpty) return [];
-
-    final endIndex =
-        (state.currentDayIndex + 1).clamp(0, state.allKlineData.length);
-    final maxStart = (endIndex - state.visibleKlineCount).clamp(0, endIndex);
-    final startIndex = state.visibleStartIndex.clamp(0, maxStart);
-
-    return state.precomputedBbi
-        .skip(startIndex)
-        .take(min(state.visibleKlineCount, endIndex - startIndex))
-        .toList();
-  }
+  List<MacdData> get displayMacdData => _getDisplayData(state.precomputedMacd);
+  List<VolumeData> get displayVolumes =>
+      _getDisplayData(state.precomputedVolumes);
+  List<double> get ma5Data => _getDisplayData(state.precomputedMa5);
+  List<double> get ma10Data => _getDisplayData(state.precomputedMa10);
+  List<double> get ma30Data => _getDisplayData(state.precomputedMa30);
+  List<KdjData> get displayKdjData => _getDisplayData(state.precomputedKdj);
+  List<double> get displayRsiData => _getDisplayData(state.precomputedRsi);
+  List<BollData> get displayBollData => _getDisplayData(state.precomputedBoll);
+  List<DmiData> get displayDmiData => _getDisplayData(state.precomputedDmi);
+  List<double> get displayCciData => _getDisplayData(state.precomputedCci);
+  List<double> get displayWrData => _getDisplayData(state.precomputedWr);
+  List<double> get displayObvData => _getDisplayData(state.precomputedObv);
+  List<DmaData> get displayDmaData => _getDisplayData(state.precomputedDma);
+  List<double> get displayBbiData => _getDisplayData(state.precomputedBbi);
 
   Future<double?> _fetchShanghaiAmplitude(
       List<KlineModel> klineData, int dayIndex) async {
