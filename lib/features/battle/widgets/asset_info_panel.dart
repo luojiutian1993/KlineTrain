@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
 import 'package:kline_trainer/features/battle/trading_calculator.dart';
 import 'package:kline_trainer/shared/constants/app_colors.dart';
+import 'package:kline_trainer/theme/app_theme.dart';
 
 class AssetInfoPanel extends ConsumerWidget {
   const AssetInfoPanel({super.key});
@@ -44,10 +46,9 @@ class AssetInfoPanel extends ConsumerWidget {
     final availableAssets = totalAssets - marketValue;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: const BoxDecoration(
-        border:
-            Border(top: BorderSide(color: AppColors.borderGray, width: 0.5)),
+        border: Border(top: BorderSide(color: AppTheme.border, width: 0.5)),
       ),
       child: Column(
         children: [
@@ -62,58 +63,76 @@ class AssetInfoPanel extends ConsumerWidget {
               Expanded(flex: 2, child: _HeaderCell('总盈亏')),
             ],
           ),
-          const SizedBox(height: 3),
-          // 第二行：具体数据行
+          const SizedBox(height: 4),
+          // 第二行：主数据行
           Row(
             children: [
               Expanded(
-                  flex: 2, child: _DataCell(marketValue.toStringAsFixed(2))),
+                  flex: 2,
+                  child: _DataCell(marketValue.toStringAsFixed(2),
+                      level: _Level.primary)),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${dayProfit >= 0 ? '+' : ''}${dayProfit.toStringAsFixed(2)}',
                   color: dayProfit >= 0 ? Colors.red : Colors.green,
+                  level: _Level.primary,
                 ),
               ),
               Expanded(
-                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
+                  flex: 2,
+                  child: _DataCell('${positionQuantity.toInt()}',
+                      level: _Level.primary)),
               Expanded(
-                  flex: 2, child: _DataCell(avgCostPrice.toStringAsFixed(2))),
+                  flex: 2,
+                  child: _DataCell(avgCostPrice.toStringAsFixed(2),
+                      level: _Level.primary)),
               Expanded(
-                  flex: 2, child: _DataCell(totalAssets.toStringAsFixed(2))),
+                  flex: 2,
+                  child: _DataCell(totalAssets.toStringAsFixed(2),
+                      level: _Level.primary)),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${totalProfitLoss >= 0 ? '+' : ''}${totalProfitLoss.toStringAsFixed(2)}',
                   color: totalProfitLoss >= 0 ? Colors.red : Colors.green,
+                  level: _Level.primary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          // 第三行：补充数据行
+          const SizedBox(height: 4),
+          // 第三行：副数据行
           Row(
             children: [
-              const Expanded(flex: 2, child: _DataCell('--')),
+              const Expanded(
+                  flex: 2, child: _DataCell('--', level: _Level.secondary)),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${dayProfitRate >= 0 ? '+' : ''}${dayProfitRate.toStringAsFixed(2)}%',
                   color: dayProfitRate >= 0 ? Colors.red : Colors.green,
+                  level: _Level.secondary,
                 ),
               ),
               Expanded(
-                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
-              Expanded(
-                  flex: 2, child: _DataCell(currentPrice.toStringAsFixed(2))),
+                  flex: 2,
+                  child: _DataCell('${positionQuantity.toInt()}',
+                      level: _Level.secondary)),
               Expanded(
                   flex: 2,
-                  child: _DataCell(availableAssets.toStringAsFixed(2))),
+                  child: _DataCell(currentPrice.toStringAsFixed(2),
+                      level: _Level.secondary)),
+              Expanded(
+                  flex: 2,
+                  child: _DataCell(availableAssets.toStringAsFixed(2),
+                      level: _Level.secondary)),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${totalProfitRate >= 0 ? '+' : ''}${totalProfitRate.toStringAsFixed(2)}%',
                   color: totalProfitRate >= 0 ? Colors.red : Colors.green,
+                  level: _Level.secondary,
                 ),
               ),
             ],
@@ -124,6 +143,8 @@ class AssetInfoPanel extends ConsumerWidget {
   }
 }
 
+enum _Level { primary, secondary }
+
 class _HeaderCell extends StatelessWidget {
   final String text;
 
@@ -133,7 +154,7 @@ class _HeaderCell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(fontSize: 9, color: Colors.grey),
+      style: BattleTypography.assetHeader,
       textAlign: TextAlign.center,
     );
   }
@@ -142,18 +163,23 @@ class _HeaderCell extends StatelessWidget {
 class _DataCell extends StatelessWidget {
   final String text;
   final Color? color;
+  final _Level level;
 
-  const _DataCell(this.text, {this.color});
+  const _DataCell(this.text, {this.color, this.level = _Level.primary});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 10,
-        color: color ?? Colors.black,
+    final base = level == _Level.primary
+        ? BattleTypography.assetPrimary
+        : BattleTypography.assetSecondary;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: base.copyWith(color: color ?? AppTheme.fgStrong),
+        textAlign: TextAlign.center,
+        maxLines: 1,
       ),
-      textAlign: TextAlign.center,
     );
   }
 }

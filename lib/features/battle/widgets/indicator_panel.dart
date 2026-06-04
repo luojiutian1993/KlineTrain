@@ -4,8 +4,10 @@ import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
+import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 import 'package:kline_trainer/features/battle/widgets/unified_indicator_chart.dart';
+import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 class IndicatorPanel extends ConsumerWidget {
@@ -47,8 +49,7 @@ class IndicatorPanel extends ConsumerWidget {
     final notifier = ref.read(battleProvider.notifier);
     return Container(
       decoration: BoxDecoration(
-        border:
-            Border(bottom: BorderSide(color: Colors.grey[200]!, width: 0.5)),
+        border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.5)),
       ),
       child: Column(
         children: [
@@ -67,21 +68,23 @@ class IndicatorPanel extends ConsumerWidget {
       children: [
         Container(
           width: 70,
-          height: 28,
+          height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(4),
+            color: AppTheme.surface,
+            border: Border.all(color: AppTheme.border, width: 0.5),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: DropdownButton<String>(
             value: selectedIndicator,
             isExpanded: true,
             underline: const SizedBox(),
-            style: const TextStyle(fontSize: 10, color: Colors.black),
+            style:
+                BattleTypography.indicator.copyWith(color: AppTheme.fgStrong),
             items: BattleConfig.indicators.map((indicator) {
               return DropdownMenuItem(
                 value: indicator,
-                child: Text(indicator, style: const TextStyle(fontSize: 10)),
+                child: Text(indicator, style: BattleTypography.indicator),
               );
             }).toList(),
             onChanged: (value) {
@@ -100,7 +103,7 @@ class IndicatorPanel extends ConsumerWidget {
             },
           ),
         ),
-        const Icon(Icons.expand_more, size: 14, color: Colors.grey),
+        const Icon(Icons.expand_more, size: 16, color: AppTheme.fgMuted),
         const SizedBox(width: 8),
       ],
     );
@@ -114,8 +117,12 @@ class IndicatorPanel extends ConsumerWidget {
       children: info.map((item) {
         return Row(
           children: [
-            Text(item.label, style: TextStyle(fontSize: 9, color: item.color)),
-            Text(item.value, style: TextStyle(fontSize: 9, color: item.color)),
+            Text(item.label,
+                style:
+                    BattleTypography.indicatorInfo.copyWith(color: item.color)),
+            Text(item.value,
+                style:
+                    BattleTypography.indicatorInfo.copyWith(color: item.color)),
           ],
         );
       }).toList(),

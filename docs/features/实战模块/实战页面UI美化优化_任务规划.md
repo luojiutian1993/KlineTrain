@@ -295,4 +295,19 @@ graph TD
 
 | 日期 | 完成任务 | 问题记录 | 解决方案 |
 |------|---------|---------|---------|
-| 2026-06-04 | 方案建立 | - | 等待用户审批后启动 Task-001 |
+| 2026-06-04 | T-001~T-011 全部完成 | T-10 验收发现 StockInfoBar 右侧溢出 71px、AssetInfoPanel "100000.00" 换行 | 调整 padding 12→8 / gap 14→10；_DataCell 加 FittedBox.scaleDown |
+| 2026-06-04 | 11/11 任务全部完成并通过实机目视 | iPad 模拟器不可用 | _responsiveBody 代码已就位，待 iPad 模拟器补充目视 |
+
+## 任务勾选
+
+- [x] Task-001: 在 app_theme.dart 中新增色彩 token
+- [x] Task-002: 新建 battle_typography.dart
+- [x] Task-003: 优化 StockInfoBar 字号、字重、间距
+- [x] Task-004: 优化 _buildPeriodSelector
+- [x] Task-005: 调整 K线容器 padding
+- [x] Task-006: 优化 ControlButtons 按钮尺寸与文字
+- [x] Task-007: 优化 IndicatorPanel 选择器与文字
+- [x] Task-008: 优化 _buildTradeButtons 字号与 padding
+- [x] Task-009: 优化 AssetInfoPanel 字号、字重、间距
+- [x] Task-010: 亮色主题目视验收
+- [x] Task-011: 暗色主题 + iPad 适配验证

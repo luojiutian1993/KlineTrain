@@ -30,7 +30,7 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
         : null;
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         border:
             Border(bottom: BorderSide(color: Colors.grey[200]!, width: 0.5)),

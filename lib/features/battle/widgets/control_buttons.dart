@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
+import 'package:kline_trainer/theme/app_theme.dart';
 
 class ControlButtons extends ConsumerWidget {
   const ControlButtons({super.key});
@@ -92,24 +94,27 @@ class ControlButtons extends ConsumerWidget {
     required VoidCallback onPressed,
   }) {
     return SizedBox(
-      width: 44,
-      height: 28,
+      width: 48,
+      height: 30,
       child: TextButton(
         style: TextButton.styleFrom(
           padding: EdgeInsets.zero,
-          backgroundColor: Colors.grey[200],
+          backgroundColor: AppTheme.surface,
+          foregroundColor: AppTheme.fgStrong,
+          side: BorderSide(color: AppTheme.border, width: 0.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(6),
           ),
         ),
         onPressed: onPressed,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 14),
+            Icon(icon, size: 16),
             Text(
               label,
-              style: const TextStyle(fontSize: 8),
+              style:
+                  BattleTypography.control.copyWith(color: AppTheme.fgMedium),
             ),
           ],
         ),

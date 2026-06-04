@@ -5,6 +5,7 @@ import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart'
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
+import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
 import 'package:kline_trainer/features/battle/widgets/stock_info_bar.dart';
 import 'package:kline_trainer/features/battle/widgets/control_buttons.dart';
 import 'package:kline_trainer/features/battle/widgets/asset_info_panel.dart';
@@ -189,19 +190,35 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            const StockInfoBar(),
-            _buildPeriodSelector(state),
-            Expanded(flex: 1, child: KlineChartContainer()),
-            const ControlButtons(),
-            const Expanded(flex: 1, child: IndicatorPanel()),
-            _buildTradeButtons(),
-            const AssetInfoPanel(),
-          ],
+        child: _responsiveBody(
+          Column(
+            children: [
+              const StockInfoBar(),
+              _buildPeriodSelector(state),
+              Expanded(flex: 1, child: KlineChartContainer()),
+              const ControlButtons(),
+              const Expanded(flex: 1, child: IndicatorPanel()),
+              _buildTradeButtons(),
+              const AssetInfoPanel(),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// iPad 等大屏下限制内容最大宽度并居中，避免拉伸错位
+  Widget _responsiveBody(Widget child) {
+    final shortest = MediaQuery.of(context).size.shortestSide;
+    if (shortest >= 600) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: child,
+        ),
+      );
+    }
+    return child;
   }
 
   void _showTrainingCompleteDialog() {
@@ -324,7 +341,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
   Widget _buildPeriodSelector(BattleState state) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: AppTheme.border, width: 0.5))),
@@ -334,17 +351,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             value: state.selectedPeriod,
             items: ['日K', '周K', '月K', '季K', '年K']
                 .map((p) => DropdownMenuItem(
-                    value: p,
-                    child: Text(p, style: const TextStyle(fontSize: 11))))
+                    value: p, child: Text(p, style: BattleTypography.period)))
                 .toList(),
             onChanged: (v) {
               if (v != null) ref.read(battleProvider.notifier).updatePeriod(v);
             },
             underline: const SizedBox(),
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.accent),
+            style: BattleTypography.period,
           ),
           const Spacer(),
           _buildMaDisplays(state),
@@ -373,7 +386,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Text('$label:${value > 0 ? value.toStringAsFixed(2) : '--'}',
-            style: TextStyle(fontSize: 10, color: color)));
+            style: BattleTypography.ma.copyWith(color: color)));
   }
 
   Widget _buildKlineChart(BattleState state) {
@@ -404,7 +417,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     final shouldDisableActions = isComplete || isReplay;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
           border: Border(top: BorderSide(color: AppTheme.border, width: 0.5))),
       child: Row(
@@ -467,8 +480,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
           backgroundColor: bgColor,
           foregroundColor: textColor,
           side: BorderSide(color: AppTheme.border),
-          padding: const EdgeInsets.symmetric(vertical: 6)),
-      child: Text(label, style: const TextStyle(fontSize: 10)),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+          )),
+      child: Text(label, style: BattleTypography.trade),
     );
   }
 
@@ -480,13 +496,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         color: isComplete ? Colors.green.withOpacity(0.1) : AppTheme.bg,
-        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppTheme.border, width: 0.5),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         '${state.currentTrainingDay}/${state.trainingDays}',
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
+        style: BattleTypography.progress.copyWith(
           color: isComplete ? Colors.green : AppTheme.accent,
         ),
       ),

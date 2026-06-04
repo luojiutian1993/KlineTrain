@@ -12,6 +12,20 @@ class AppTheme {
   static const Color red = Color.fromARGB(255, 180, 60, 50);
   static const Color primary = Color.fromARGB(255, 66, 133, 244);
 
+  // 实战页面 UI 美化优化（2026-06-04）新增的语义化 token
+  // 强对比文本（标题、价格），对比度 ~14.5:1
+  static const Color fgStrong = Color(0xFF1F1D1B);
+  // 中对比文本（副数据、补充信息），对比度 ~8:1
+  static const Color fgMedium = Color(0xFF595552);
+  // 弱对比文本（标签、说明），对比度 ~4.6:1（WCAG AA）
+  static const Color fgMuted = Color(0xFF7A7672);
+  // 行情上涨（中国市场：红涨）
+  static const Color upRed = Color(0xFFD64545);
+  // 行情下跌（中国市场：绿跌）
+  static const Color downGreen = Color(0xFF2E9E5A);
+  // 警示（边界提示、提示气泡）
+  static const Color warnAmber = Color(0xFFCC8A1F);
+
   static ThemeData get lightTheme {
     return ThemeData(
       primaryColor: accent,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 
@@ -33,7 +34,7 @@ class StockInfoBar extends ConsumerWidget {
     final isUp = change >= 0;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.5)),
       ),
@@ -46,31 +47,30 @@ class StockInfoBar extends ConsumerWidget {
                 state.currentSymbolName.isNotEmpty
                     ? state.currentSymbolName
                     : state.currentSymbol,
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style: BattleTypography.stockName,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Text(
                 state.currentSymbol,
-                style: TextStyle(fontSize: 10, color: AppTheme.muted),
+                style: BattleTypography.stockCode,
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildPriceSection(
                   basePrice, priceLabel, change, changePercent, isUp),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildHighLowSection(currentData, state.phase),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildOpenTurnoverSection(currentData, state.phase),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildCirculationMarketSection(),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildShanghaiIndexSection(shanghaiAmplitude),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildVolumeAmountSection(currentData, state.phase),
             ],
           ),
@@ -90,35 +90,27 @@ class StockInfoBar extends ConsumerWidget {
           children: [
             Text(
               price > 0 ? price.toStringAsFixed(2) : '--',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
+              style: BattleTypography.displayPrice.copyWith(color: color),
             ),
             const SizedBox(width: 4),
-            Text(label, style: TextStyle(fontSize: 10, color: AppTheme.muted)),
+            Text(label, style: BattleTypography.label),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 6),
         Row(
           children: [
             Text(
               change != double.infinity
                   ? '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}'
                   : '--',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
+              style: BattleTypography.change.copyWith(color: color),
             ),
             const SizedBox(width: 4),
             Text(
               changePercent != double.infinity
                   ? '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(2)}%'
                   : '--',
-              style: TextStyle(fontSize: 10, color: color),
+              style: BattleTypography.changePct.copyWith(color: color),
             ),
           ],
         ),
@@ -136,7 +128,7 @@ class StockInfoBar extends ConsumerWidget {
               ? '--'
               : (currentData?.high.toStringAsFixed(2) ?? '--'),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         _buildInfoItem(
           '低',
           phase == TrainingPhase.opening
@@ -153,7 +145,7 @@ class StockInfoBar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildInfoItem('开', currentData?.open.toStringAsFixed(2) ?? '--'),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         _buildInfoItem(
           '换',
           phase == TrainingPhase.opening
@@ -169,7 +161,7 @@ class StockInfoBar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildInfoItem('流通', '7.33亿'),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         _buildInfoItem('市值', '--'),
       ],
     );
@@ -186,14 +178,13 @@ class StockInfoBar extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Text('上证', style: TextStyle(fontSize: 10, color: AppTheme.muted)),
+            Text('上证', style: BattleTypography.label),
             const SizedBox(width: 4),
             Text(
               value,
-              style: TextStyle(
-                fontSize: 11,
+              style: BattleTypography.dataSm.copyWith(
                 color: color,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -228,7 +219,7 @@ class StockInfoBar extends ConsumerWidget {
                   ? _formatVolume(currentData.volume)
                   : '--'),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         _buildInfoItem(
           '额',
           phase == TrainingPhase.opening
@@ -244,9 +235,9 @@ class StockInfoBar extends ConsumerWidget {
   Widget _buildInfoItem(String label, String value) {
     return Row(
       children: [
-        Text(label, style: TextStyle(fontSize: 10, color: AppTheme.muted)),
+        Text(label, style: BattleTypography.label),
         const SizedBox(width: 4),
-        Text(value, style: const TextStyle(fontSize: 11)),
+        Text(value, style: BattleTypography.dataSm),
       ],
     );
   }
