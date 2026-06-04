@@ -12,7 +12,6 @@ import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/services/training_config_service.dart';
 import 'package:kline_trainer/features/battle/services/indicator_cache_service.dart';
-import 'package:kline_trainer/data/utils/indicator_calculator.dart';
 import 'package:kline_trainer/data/services/trading_day_calculator.dart';
 import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/stock_selector.dart';
@@ -29,6 +28,8 @@ import 'battle_data_processor.dart';
 import 'battle_view_controller.dart';
 import 'battle_trading_service.dart';
 import 'battle_navigation.dart';
+import 'battle_initializer.dart';
+import 'battle_replay_service.dart';
 
 part 'battle_provider.g.dart';
 
@@ -41,6 +42,11 @@ class Battle extends _$Battle {
   late final IndexDataCacheManager _indexCacheManager;
   late final IndicatorCacheService _indicatorCacheService;
   late final BattleDataProcessor _dataProcessor;
+  late final BattleViewController _viewController;
+  late final BattleTradingService _tradingService;
+  late final BattleNavigation _navigation;
+  late final BattleInitializer _initializer;
+  late final BattleReplayService _replayService;
 
   @override
   BattleState build() {
@@ -62,6 +68,11 @@ class Battle extends _$Battle {
     _indexCacheManager = IndexDataCacheManager();
     _indicatorCacheService = IndicatorCacheService();
     _dataProcessor = BattleDataProcessor();
+    _viewController = BattleViewController();
+    _tradingService = BattleTradingService();
+    _navigation = BattleNavigation();
+    _initializer = BattleInitializer();
+    _replayService = BattleReplayService();
   }
 
   Future<void> initializeWithSymbol({
@@ -136,16 +147,17 @@ class Battle extends _$Battle {
         return;
       }
 
-      final startDayIndex =
-          _dataProcessor.findStartDayIndex(klineData, currentStartDate);
+      // 委托给 BattleInitializer 计算初始索引
+      final initialIndices = _initializer.computeInitialIndices(
+        klineData: klineData,
+        defaultTrainingDays: totalRequiredDays,
+        defaultHistoryDays: BattleConfig.defaultHistoryDays,
+        visibleKlineCount: BattleConfig.defaultVisibleKlineCount,
+      );
+      final startDayIndex = initialIndices.currentDayIndex;
+      final trainingDays = initialIndices.trainingDays;
       print(
           '🔵 [BattleProvider] initializeWithSymbol: startDayIndex=$startDayIndex');
-
-      // 计算实际可用的训练天数
-      final availableTrainingDays = klineData.length - startDayIndex;
-      final trainingDays = availableTrainingDays > 0
-          ? availableTrainingDays.clamp(1, BattleConfig.defaultTrainingDays)
-          : 1;
 
       // B4 修复：使用指标缓存，避免重复计算
       // 先查缓存，命中则跳过计算；未命中则计算并缓存
@@ -334,17 +346,22 @@ class Battle extends _$Battle {
     try {
       print('🔵 [BattleProvider] initializeNewTrainingFromReplay: 开始新训练');
 
-      // 清空历史训练状态
+      // 委托给 BattleInitializer 计算新训练重置状态
+      final reset = _initializer.computeNewTrainingReset(
+        scenario: BattleEntryScenario.newTrainingFromReplay,
+        initialBalance: state.initialBalance,
+      );
       state = state.copyWith(
-        entryScenario: BattleEntryScenario.newTrainingFromReplay,
-        filterCriteria: null, // 场景3不携带选股条件
-        isReplayMode: false,
-        tradePoints: const [],
-        positionQuantity: 0.0,
-        positionCost: 0.0,
-        totalProfitLoss: 0.0,
-        accountBalance: state.initialBalance,
-        isFinalized: false,
+        entryScenario: reset.entryScenario,
+        filterCriteria:
+            reset.shouldClearFilterCriteria ? null : state.filterCriteria,
+        isReplayMode: reset.isReplayMode,
+        tradePoints: reset.tradePoints.cast(),
+        positionQuantity: reset.positionQuantity,
+        positionCost: reset.positionCost,
+        totalProfitLoss: reset.totalProfitLoss,
+        accountBalance: reset.accountBalance,
+        isFinalized: reset.isFinalized,
       );
 
       // 清空旧候选池,重建随机池
@@ -401,7 +418,8 @@ class Battle extends _$Battle {
   /// - directEntry / newTrainingFromReplay: 使用随机候选池
   /// - filteredEntry: 使用选股条件候选池
   Future<void> switchStock() async {
-    if (state.isLoading) return;
+    // 委托给 BattleInitializer 判断是否可以换股
+    if (!_initializer.shouldSwitchStock(isLoading: state.isLoading)) return;
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     // 启动性能监控
@@ -409,14 +427,13 @@ class Battle extends _$Battle {
     perfMonitor.startOperation('switchStock');
 
     try {
-      switch (state.entryScenario) {
-        case BattleEntryScenario.directEntry:
-        case BattleEntryScenario.newTrainingFromReplay:
-          await _switchFromRandomPool();
-          break;
-        case BattleEntryScenario.filteredEntry:
-          await _switchFromFilteredPool();
-          break;
+      // 委托给 BattleInitializer 判断走哪个池
+      if (_initializer.shouldSwitchFromFilteredPool(
+        scenario: state.entryScenario,
+      )) {
+        await _switchFromFilteredPool();
+      } else {
+        await _switchFromRandomPool();
       }
     } catch (e, stackTrace) {
       print('🔴 [BattleProvider] switchStock 异常: $e');
@@ -670,6 +687,11 @@ class Battle extends _$Battle {
   }
 
   Future<void> loadReplayMode(int sessionId) async {
+    // 委托给 BattleReplayService 判断是否应进入复盘模式
+    if (!_replayService.shouldEnterReplayMode(sessionId: sessionId)) {
+      print('🔴 [loadReplayMode] 无效的 sessionId: $sessionId');
+      return;
+    }
     state = state.copyWith(isLoading: true, isReplayMode: true);
 
     try {
@@ -830,10 +852,15 @@ class Battle extends _$Battle {
     const defaultUserId = 1;
 
     final finalCapital = state.accountBalance + state.positionValue;
-    final profitRate = state.initialBalance > 0
-        ? (state.totalProfitLoss / state.initialBalance) * 100
-        : 0.0;
-    final winCount = _calculateWinCount();
+
+    // 委托给 BattleReplayService 计算训练汇总
+    final summary = _replayService.computeFinalSummaryUpdate(
+      initialBalance: state.initialBalance,
+      finalBalance: finalCapital,
+      trades: state.tradePoints,
+    );
+    final profitRate = summary.profitRate * 100;
+    final winCount = summary.winCount;
     final winRate = state.tradePoints.isEmpty
         ? 0.0
         : winCount / state.tradePoints.length * 100;
@@ -943,30 +970,10 @@ class Battle extends _$Battle {
     return sessionId;
   }
 
-  int _calculateWinCount() {
-    final buyPoints = state.tradePoints.where((p) => p.isBuy).toList();
-    final sellPoints = state.tradePoints.where((p) => !p.isBuy).toList();
-
-    if (sellPoints.isEmpty) return 0;
-
-    int winCount = 0;
-    int buyIndex = 0;
-
-    for (final sell in sellPoints) {
-      if (buyIndex < buyPoints.length) {
-        final buy = buyPoints[buyIndex];
-        if (sell.price > buy.price) {
-          winCount++;
-        }
-        buyIndex++;
-      }
-    }
-
-    return winCount;
-  }
-
   Future<void> loadRetrainMode(int sessionId) async {
-    state = state.copyWith(isReplayMode: false);
+    // 委托给 BattleInitializer 计算 retrain 模式更新
+    final retrainUpdate = _initializer.computeRetrainModeUpdate();
+    state = state.copyWith(isReplayMode: retrainUpdate.isReplayMode);
 
     final dbService = DatabaseService.instance;
     final session = await dbService.trainingDao.getSession(sessionId);
@@ -981,478 +988,18 @@ class Battle extends _$Battle {
     }
   }
 
-  Future<_CandidateStock?> _findQualifiedStock() async {
-    final dbService = DatabaseService.instance;
-    final stockMaps =
-        await dbService.klineDao.getSymbolsWithMinKlineData(minDays: 210);
-
-    if (stockMaps.isEmpty) {
-      return null;
-    }
-
-    final random = Random();
-    final shuffled = List.of(stockMaps)..shuffle(random);
-
-    for (int i = 0; i < shuffled.length && i < 3; i++) {
-      final candidate = shuffled[i];
-      final symbol = candidate['symbol'] ?? '';
-      final marketCode = candidate['marketCode'] ?? '';
-
-      final klineData = await dbService.klineDao.getKlineData(
-        symbol,
-        'day',
-        limit: 220,
-      );
-
-      if (klineData.length >= 210) {
-        return _CandidateStock(symbol: symbol, marketCode: marketCode);
-      }
-    }
-
-    return null;
-  }
-
-  /// 预计算所有指标数据，确保与 K 线数据一一对应
-  Map<String, dynamic> _precomputeIndicators(List<KlineModel> data) {
-    final volumes = data
-        .map((d) => VolumeData(volume: d.volume, isUp: d.close >= d.open))
-        .toList();
-
-    final closes = data.map((d) => d.close).toList();
-    final ma5 = _computeFullMA(closes, 5);
-    final ma10 = _computeFullMA(closes, 10);
-    final ma30 = _computeFullMA(closes, 30);
-
-    // 计算 MACD（完整数组，长度与 data 一致）
-    final macdResult = IndicatorCalculator.calculateMACD(data);
-    final macdData = List.generate(data.length, (i) {
-      return MacdData(
-        macd: macdResult.macd[i],
-        diff: macdResult.dif[i],
-        dea: macdResult.dea[i],
-      );
-    });
-
-    // 计算 KDJ（完整数组，长度与 data 一致）
-    final kdjResult = IndicatorCalculator.calculateKDJ(data);
-    final kdjData = List.generate(data.length, (i) {
-      return KdjData(
-        k: kdjResult.k[i],
-        d: kdjResult.d[i],
-        j: kdjResult.j[i],
-      );
-    });
-
-    // 计算 RSI（完整数组，长度与 data 一致）
-    final rsiResult = IndicatorCalculator.calculateRSI(data);
-    final rsiData = rsiResult.values;
-
-    // 计算 BOLL（完整数组，长度与 data 一致）
-    final bollResult = IndicatorCalculator.calculateBoll(data);
-    final bollData = List.generate(data.length, (i) {
-      return BollData(
-        mb: bollResult.mb[i],
-        up: bollResult.up[i],
-        dn: bollResult.dn[i],
-      );
-    });
-
-    // 计算 DMI（完整数组，长度与 data 一致）
-    final dmiResult = IndicatorCalculator.calculateDMI(data);
-    final dmiData = List.generate(data.length, (i) {
-      return DmiData(
-        plusDi: dmiResult.plusDI[i],
-        minusDi: dmiResult.minusDI[i],
-        adx: dmiResult.adx[i],
-      );
-    });
-
-    // 计算 CCI（完整数组，长度与 data 一致）
-    final cciResult = IndicatorCalculator.calculateCCI(data);
-    final cciData = cciResult.values;
-
-    // 计算 WR（完整数组，长度与 data 一致）
-    final wrResult = IndicatorCalculator.calculateWR(data);
-    final wrData = wrResult.values;
-
-    // 计算 OBV（完整数组，长度与 data 一致）
-    final obvResult = IndicatorCalculator.calculateOBV(data);
-    final obvData = obvResult.values;
-
-    // 计算 DMA（完整数组，长度与 data 一致）
-    final dmaResult = IndicatorCalculator.calculateDMA(data);
-    final dmaData = List.generate(data.length, (i) {
-      return DmaData(
-        dma: dmaResult.dma[i],
-        ama: dmaResult.ama[i],
-      );
-    });
-
-    // 计算 BBI（完整数组，长度与 data 一致）
-    final bbiResult = IndicatorCalculator.calculateBBI(data);
-    final bbiData = bbiResult.values;
-
-    return {
-      'volumes': volumes,
-      'macd': macdData,
-      'kdj': kdjData,
-      'rsi': rsiData,
-      'boll': bollData,
-      'dmi': dmiData,
-      'cci': cciData,
-      'wr': wrData,
-      'obv': obvData,
-      'dma': dmaData,
-      'bbi': bbiData,
-      'ma5': ma5,
-      'ma10': ma10,
-      'ma30': ma30,
-    };
-  }
-
-  /// 计算完整的 MA 数组，长度与数据一致
-  List<double> _computeFullMA(List<double> data, int period) {
-    final result = List<double>.filled(data.length, 0);
-    for (int i = 0; i < data.length; i++) {
-      int start = max(0, i - period + 1);
-      double sum = 0;
-      for (int j = start; j <= i; j++) {
-        sum += data[j];
-      }
-      result[i] = sum / (i - start + 1);
-    }
-    return result;
-  }
-
-  Future<List<KlineModel>> _loadKlineData(
-    String symbol,
-    DateTime? startDate,
-  ) async {
-    final configService = TrainingConfigService(DatabaseService.instance);
-
-    final trainingDays = await configService.getTrainingDays();
-    final preloadDays = await configService.getPreloadDays();
-    final indicatorPreloadDays = await configService.getIndicatorPreloadDays();
-    final totalRequiredDays = await configService.getRequiredTradingDays();
-
-    // 多查询 20 天，保证满足前端需求的天数
-    final bufferDays = 20;
-
-    DateTime dataStartTime;
-    final dataEndTime = DateTime.now();
-
-    // 估算日历天数：工作日 * 1.5（考虑周末和节假日）
-    // 然后加上缓冲天数
-    final estimatedCalendarDays = (totalRequiredDays * 1.5).ceil() + bufferDays;
-
-    if (startDate != null) {
-      // 从训练起始日期往前推算：预加载 + 指标前置 + 缓冲
-      final totalPreloadDays = preloadDays + indicatorPreloadDays;
-      final preloadCalendarDays = (totalPreloadDays * 1.5).ceil() + bufferDays;
-      dataStartTime = startDate.subtract(Duration(days: preloadCalendarDays));
-    } else {
-      dataStartTime =
-          dataEndTime.subtract(Duration(days: estimatedCalendarDays));
-    }
-
-    print('🔵 [BattleProvider] 数据加载计算:');
-    print('  - 训练天数（工作日）: $trainingDays');
-    print('  - 预加载天数（工作日）: $preloadDays');
-    print('  - 指标前置天数（工作日）: $indicatorPreloadDays');
-    print('  - 总交易日: $totalRequiredDays');
-    print('  - 缓冲天数: $bufferDays');
-    print('  - 估算日历天: $estimatedCalendarDays');
-    print('  - 数据加载范围: $dataStartTime ~ $dataEndTime');
-
-    List<KlineModel> data = await _repository.fetchKlineDataFromDbWithDateRange(
-      symbol: symbol,
-      period: 'day',
-      startTime: dataStartTime,
-      endTime: dataEndTime,
-    );
-
-    if (data.isEmpty) {
-      print('🔴 [BattleProvider] 没有找到K线数据，尝试获取所有数据');
-      data = await _repository.fetchKlineDataFromDb(
-        symbol: symbol,
-        period: 'day',
-        limit: 10000,
-      );
-
-      if (data.isNotEmpty) {
-        final firstDate =
-            DateTime.fromMillisecondsSinceEpoch(data.first.timestamp);
-        final availableDays = dataEndTime.difference(firstDate).inDays;
-        print(
-            '⚠️ [BattleProvider] 数据加载范围不足，可用: $availableDays 天，估算需求: $estimatedCalendarDays 天');
-      }
-    }
-
-    return data;
-  }
-
-  Future<Map<String, dynamic>?> _loadDataForRange({
-    required String symbol,
-    required int visibleKlineCount,
-    required DateTime visibleStart,
-    required DateTime visibleEnd,
-  }) async {
-    final cacheService = IndicatorCacheService();
-    final configService = TrainingConfigService(DatabaseService.instance);
-
-    final cacheKey = '$symbol\_$visibleKlineCount';
-    final cached = cacheService.get(cacheKey);
-
-    if (cached != null &&
-        !visibleStart.isBefore(cached.startDate) &&
-        !visibleEnd.isAfter(cached.endDate)) {
-      print('🔵 [BattleProvider] 缓存命中: $cacheKey');
-      return {
-        'klineData': cached.klineData,
-        'indicators': cached.indicators,
-      };
-    }
-
-    final indicatorPreloadDays = await configService.getIndicatorPreloadDays();
-    final dataStart =
-        visibleStart.subtract(Duration(days: indicatorPreloadDays));
-
-    print('🔵 [BattleProvider] 按需加载: $dataStart ~ $visibleEnd');
-
-    final extendedData = await _repository.fetchKlineDataFromDbWithDateRange(
-      symbol: symbol,
-      period: 'day',
-      startTime: dataStart,
-      endTime: visibleEnd,
-    );
-
-    if (extendedData.isEmpty) {
-      return null;
-    }
-
-    final indicators = _precomputeAllIndicators(extendedData);
-
-    final cache = IndicatorCache(
-      cacheKey: cacheKey,
-      dataLength: extendedData.length,
-      startDate: dataStart,
-      endDate: visibleEnd,
-      klineData: extendedData,
-      indicators: indicators,
-      createdAt: DateTime.now(),
-    );
-    cacheService.put(cache);
-
-    return {
-      'klineData': extendedData,
-      'indicators': indicators,
-    };
-  }
-
-  Map<String, dynamic> _precomputeAllIndicators(List<KlineModel> data) {
-    if (data.isEmpty) {
-      return {
-        'volumes': <VolumeData>[],
-        'ma5': <double>[],
-        'ma10': <double>[],
-        'ma30': <double>[],
-        'macd': <MacdData>[],
-        'kdj': <KdjData>[],
-        'rsi': <double>[],
-        'boll': <BollData>[],
-        'dmi': <DmiData>[],
-        'cci': <double>[],
-        'wr': <double>[],
-        'obv': <double>[],
-        'dma': <DmaData>[],
-        'bbi': <double>[],
-      };
-    }
-
-    final closes = data.map((d) => d.close).toList();
-    final volumes = data
-        .map((d) => VolumeData(volume: d.volume, isUp: d.close >= d.open))
-        .toList();
-
-    final ma5 = IndicatorCalculator.calculateSMA(closes, 5);
-    final ma10 = IndicatorCalculator.calculateSMA(closes, 10);
-    final ma30 = IndicatorCalculator.calculateSMA(closes, 30);
-
-    final macdResult = IndicatorCalculator.calculateMACD(data);
-    final macdData = <MacdData>[];
-    for (int i = 0; i < macdResult.macd.length; i++) {
-      macdData.add(MacdData(
-        macd: macdResult.macd[i],
-        diff: i < macdResult.dif.length ? macdResult.dif[i] : 0,
-        dea: i < macdResult.dea.length ? macdResult.dea[i] : 0,
-      ));
-    }
-
-    final kdjResult = IndicatorCalculator.calculateKDJ(data);
-    final kdjData = <KdjData>[];
-    for (int i = 0; i < kdjResult.k.length; i++) {
-      kdjData.add(KdjData(
-        k: kdjResult.k[i],
-        d: kdjResult.d[i],
-        j: kdjResult.j[i],
-      ));
-    }
-
-    final rsiResult = IndicatorCalculator.calculateRSI(data);
-    final bollResult = IndicatorCalculator.calculateBoll(data);
-    final bollData = <BollData>[];
-    for (int i = 0; i < bollResult.mb.length; i++) {
-      bollData.add(BollData(
-        mb: bollResult.mb[i],
-        up: bollResult.up[i],
-        dn: bollResult.dn[i],
-      ));
-    }
-
-    final dmiResult = IndicatorCalculator.calculateDMI(data);
-    final dmiData = <DmiData>[];
-    for (int i = 0; i < dmiResult.plusDI.length; i++) {
-      dmiData.add(DmiData(
-        plusDi: dmiResult.plusDI[i],
-        minusDi: dmiResult.minusDI[i],
-        adx: dmiResult.adx[i],
-      ));
-    }
-
-    final cciResult = IndicatorCalculator.calculateCCI(data);
-    final wrResult = IndicatorCalculator.calculateWR(data);
-    final obvResult = IndicatorCalculator.calculateOBV(data);
-
-    final dmaResult = IndicatorCalculator.calculateDMA(data);
-    final dmaData = <DmaData>[];
-    for (int i = 0; i < dmaResult.dma.length; i++) {
-      dmaData.add(DmaData(
-        dma: dmaResult.dma[i],
-        ama: dmaResult.ama[i],
-      ));
-    }
-
-    final bbiResult = IndicatorCalculator.calculateBBI(data);
-
-    print(
-        '🔵 [BattleProvider] 预计算指标: ma5[0..4]=[${ma5.take(5).toList()}], macd[0..4]=[${macdData.take(5).map((m) => m.macd).toList()}]');
-
-    return {
-      'volumes': volumes,
-      'ma5': ma5,
-      'ma10': ma10,
-      'ma30': ma30,
-      'macd': macdData,
-      'kdj': kdjData,
-      'rsi': rsiResult.values,
-      'boll': bollData,
-      'dmi': dmiData,
-      'cci': cciResult.values,
-      'wr': wrResult.values,
-      'obv': obvResult.values,
-      'dma': dmaData,
-      'bbi': bbiResult.values,
-    };
-  }
-
-  String _generateCacheKey(String symbol, int visibleKlineCount) {
-    return '${symbol}_$visibleKlineCount';
-  }
-
-  bool _coversRange(
-    IndicatorCache cache,
-    DateTime requestStart,
-    DateTime requestEnd,
-  ) {
-    return !requestStart.isBefore(cache.startDate) &&
-        !requestEnd.isAfter(cache.endDate);
-  }
-
-  void _applyCachedData(IndicatorCache cache) {
-    state = state.copyWith(
-      allKlineData: cache.klineData,
-      precomputedMa5: (cache.indicators['ma5'] as List<double>?) ?? [],
-      precomputedMa10: (cache.indicators['ma10'] as List<double>?) ?? [],
-      precomputedMa30: (cache.indicators['ma30'] as List<double>?) ?? [],
-    );
-  }
-
-  /// 生成随机训练起始索引（换股时使用）
-  /// 确保有足够的历史数据和训练空间
-  int _generateRandomStartIndex(List<KlineModel> data) {
-    if (data.isEmpty) return 0;
-
-    final minRequiredDays =
-        BattleConfig.defaultHistoryDays + BattleConfig.defaultTrainingDays;
-    if (data.length < minRequiredDays) {
-      return data.length ~/ 2;
-    }
-
-    // 在有效范围内随机选择起始索引
-    final minIndex = BattleConfig.defaultHistoryDays;
-    final maxIndex = data.length - BattleConfig.defaultTrainingDays;
-
-    // 使用固定种子生成可预测的随机数，基于当前时间
-    final seed = DateTime.now().millisecondsSinceEpoch;
-    final random = Random(seed);
-
-    return minIndex + random.nextInt(maxIndex - minIndex + 1);
-  }
-
-  int _findStartDayIndex(List<KlineModel> data, DateTime? targetDate) {
-    if (data.isEmpty) return -1;
-
-    if (targetDate == null) {
-      // 如果没有指定日期，从数据的合适位置开始（确保有足够的历史数据和训练空间）
-      final minRequiredDays =
-          BattleConfig.defaultHistoryDays + BattleConfig.defaultTrainingDays;
-      if (data.length >= minRequiredDays) {
-        return BattleConfig.defaultHistoryDays;
-      } else if (data.length > BattleConfig.defaultHistoryDays) {
-        return BattleConfig.defaultHistoryDays;
-      } else {
-        return data.length ~/ 2; // 数据不够时从中间开始
-      }
-    }
-
-    // 查找目标日期
-    for (int i = 0; i < data.length; i++) {
-      final klineDate = DateTime.fromMillisecondsSinceEpoch(data[i].timestamp);
-      if (klineDate.year == targetDate.year &&
-          klineDate.month == targetDate.month &&
-          klineDate.day == targetDate.day) {
-        return i;
-      }
-    }
-
-    // 如果找不到精确日期，找第一个大于目标日期的
-    for (int i = 0; i < data.length; i++) {
-      final klineDate = DateTime.fromMillisecondsSinceEpoch(data[i].timestamp);
-      if (klineDate.isAfter(targetDate) ||
-          klineDate.isAtSameMomentAs(targetDate)) {
-        return i;
-      }
-    }
-
-    return data.isNotEmpty ? data.length - 1 : -1;
-  }
-
   void nextDay() {
-    if (state.currentDayIndex >= state.trainingEndIndex) {
+    final (newIndex, newStart, canProceed) = _navigation.nextDay(state);
+    if (!canProceed) {
       print(
           '🔵 [BattleProvider] 到达训练终点，不再推进: currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
       return;
     }
 
-    if (state.currentDayIndex >= state.allKlineData.length - 1) {
-      return;
-    }
-
-    final newIndex = state.currentDayIndex + 1;
     state = state.copyWith(
       currentDayIndex: newIndex,
       phase: TrainingPhase.closing,
-      visibleStartIndex: max(0, newIndex - state.visibleKlineCount + 1),
+      visibleStartIndex: newStart,
     );
     // 异步更新上证振幅
     Future.microtask(() => _updateShanghaiAmplitude());
@@ -1466,42 +1013,38 @@ class Battle extends _$Battle {
 
   void handleNextStep() {
     if (state.isReplayMode) {
-      if (state.phase == TrainingPhase.opening) {
+      final (setClosing, nextDayAndOpen) =
+          _navigation.handleReplayNextStep(state);
+      if (setClosing) {
         setPhase(TrainingPhase.closing);
-      } else {
-        if (state.currentDayIndex < state.allKlineData.length - 1) {
-          nextDay();
-          setPhase(TrainingPhase.opening);
-        }
-      }
-      return;
-    }
-
-    if (state.currentDayIndex == state.trainingEndIndex &&
-        state.phase == TrainingPhase.closing) {
-      _handleTrainingEnd();
-      return;
-    }
-
-    if (state.isTrainingComplete) {
-      print(
-          '🔵 [BattleProvider] 训练已完成，不再推进: currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
-      return;
-    }
-
-    if (state.phase == TrainingPhase.opening) {
-      setPhase(TrainingPhase.closing);
-    } else {
-      if (state.currentDayIndex < state.allKlineData.length - 1) {
+      } else if (nextDayAndOpen) {
         nextDay();
         setPhase(TrainingPhase.opening);
       }
+      return;
+    }
+
+    final (handleEnd, nextDayFlag, setClosing) =
+        _navigation.handleNextStep(state);
+    if (handleEnd) {
+      _handleTrainingEnd();
+      return;
+    }
+    if (setClosing) {
+      setPhase(TrainingPhase.closing);
+    } else if (nextDayFlag) {
+      nextDay();
+      setPhase(TrainingPhase.opening);
     }
   }
 
   void _handleTrainingEnd() async {
     print('🔵 [BattleProvider] 开始处理训练结束，持仓数量: ${state.positionQuantity}');
-    if (state.positionQuantity > 0) {
+    // 委托给 BattleReplayService 判断是否需要自动清算
+    if (_replayService.shouldAutoLiquidate(
+      hasPosition: state.positionQuantity > 0,
+      isFinalized: true,
+    )) {
       await _executeAutoLiquidation();
       print('🔵 [BattleProvider] 清算完成，当前交易点数: ${state.tradePoints.length}');
     } else {
@@ -1539,17 +1082,30 @@ class Battle extends _$Battle {
     final quantity = state.positionQuantity;
     if (quantity <= 0) return;
 
+    // 委托给 BattleReplayService 计算清算结果
+    final liquidationTimestamp = index < state.allKlineData.length
+        ? state.allKlineData[index].timestamp
+        : 0;
+    final result = _replayService.computeLiquidationResult(
+      positionQuantity: quantity,
+      positionCost: state.positionCost,
+      lastClosePrice: price,
+      accountBalance: state.accountBalance,
+      currentDayIndex: index,
+      currentDayTimestamp: liquidationTimestamp,
+    );
+
     final sellRevenue = price * quantity;
-    final profit = sellRevenue - state.positionCost;
+    final profit = result.profitLoss;
 
     print(
         '🔵 [BattleProvider] 准备清算: 数量=$quantity, 成本=${state.positionCost}, 营收=$sellRevenue, 利润=$profit');
 
-    // 先更新财务数据
+    // 应用 BattleReplayService 的清算结果
     state = state.copyWith(
-      accountBalance: state.accountBalance + sellRevenue,
-      positionQuantity: 0,
-      positionCost: 0,
+      accountBalance: result.newAccountBalance,
+      positionQuantity: result.newPositionQuantity,
+      positionCost: result.newPositionCost,
       totalProfitLoss: state.totalProfitLoss + profit,
     );
 
@@ -1581,210 +1137,130 @@ class Battle extends _$Battle {
   }
 
   void previousDay() {
-    if (state.currentDayIndex <= state.historyDays) {
-      return;
-    }
-
-    final newIndex = state.currentDayIndex - 1;
+    final (newIndex, newStart, canProceed) = _navigation.previousDay(state);
+    if (!canProceed) return;
     state = state.copyWith(
       currentDayIndex: newIndex,
       phase: TrainingPhase.opening,
-      visibleStartIndex: max(0, newIndex - state.visibleKlineCount + 1),
+      visibleStartIndex: newStart,
     );
     _updateShanghaiAmplitude();
   }
 
   Future<void> buy(double price, double quantity) async {
-    if (state.isReplayMode) return;
-    if (quantity <= 0) return;
+    final result = _tradingService.buy(state, price, quantity);
+    if (!result.$1) return;
 
-    // 验证是否有足够余额
-    final cost = price * quantity;
-    if (cost > state.accountBalance) {
-      print(
-          '🔴 [BattleProvider] buy: 余额不足，需要 $cost，可用 ${state.accountBalance}');
-      return;
-    }
-
-    // 直接使用用户指定的数量，不再重新计算
-    final newTradePoint = TradePoint(
-      index: state.currentDayIndex,
-      price: price,
-      isBuy: true,
-      label:
-          '${AppStrings.tradeBuyLabel}${state.tradePoints.where((t) => t.isBuy).length + 1}',
-      date: state.currentKline?.dateTime ?? DateTime.now(),
-      tradeId: state.tradePoints.length,
-      quantity: quantity.toInt(),
-    );
-
-    // 计算新的持仓总成本
-    final newPositionCost = state.positionCost + cost;
-    final newPositionQuantity = state.positionQuantity + quantity;
-
-    print('🔵 [BattleProvider] buy: 价格=$price, 数量=$quantity, 成本=$cost');
     print(
-        '🔵 [BattleProvider] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost');
+        '🔵 [BattleProvider] buy: 价格=$price, 数量=$quantity, 成本=${price * quantity}');
+    print('🔵 [BattleProvider] buy: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
     print(
-        '🔵 [BattleProvider] buy: 平均成本=${newPositionQuantity > 0 ? newPositionCost / newPositionQuantity : 0}');
+        '🔵 [BattleProvider] buy: 平均成本=${result.$3 > 0 ? result.$4 / result.$3 : 0}');
 
     state = state.copyWith(
-      accountBalance: state.accountBalance - cost,
-      positionQuantity: newPositionQuantity,
-      positionCost: newPositionCost,
-      tradePoints: [...state.tradePoints, newTradePoint],
+      accountBalance: result.$2,
+      positionQuantity: result.$3,
+      positionCost: result.$4,
+      tradePoints: [...state.tradePoints, result.$5!],
     );
   }
 
   Future<void> sell(double price, double quantity) async {
-    if (state.isReplayMode || !state.hasPosition) return;
-    if (quantity <= 0) return;
-    if (quantity > state.positionQuantity) {
-      print(
-          '🔴 [BattleProvider] sell: 卖出数量超过持仓，想要卖出 $quantity，持仓 ${state.positionQuantity}');
-      return;
-    }
+    final result = _tradingService.sell(state, price, quantity);
+    if (!result.$1) return;
 
-    // 计算卖出收入和对应成本
-    final sellRevenue = price * quantity;
-    final sellCostRatio = quantity / state.positionQuantity;
-    final sellCost = state.positionCost * sellCostRatio;
-    final profit = sellRevenue - sellCost;
-
-    // 计算新的持仓数量和总成本
-    final newPositionQuantity = state.positionQuantity - quantity;
-    final newPositionCost =
-        newPositionQuantity > 0 ? state.positionCost - sellCost : 0.0;
-
-    final newTradePoint = TradePoint(
-      index: state.currentDayIndex,
-      price: price,
-      isBuy: false,
-      label:
-          '${AppStrings.tradeSellLabel}${state.tradePoints.where((t) => !t.isBuy).length + 1}',
-      date: state.currentKline?.dateTime ?? DateTime.now(),
-      tradeId: state.tradePoints.length,
-      quantity: quantity.toInt(),
-    );
-
-    print('🔵 [BattleProvider] sell: 价格=$price, 数量=$quantity, 收入=$sellRevenue');
-    print('🔵 [BattleProvider] sell: 卖出成本=$sellCost, 利润=$profit');
     print(
-        '🔵 [BattleProvider] sell: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost');
+        '🔵 [BattleProvider] sell: 价格=$price, 数量=$quantity, 收入=${price * quantity}');
+    print('🔵 [BattleProvider] sell: 卖出成本, 利润=${result.$5}');
+    print('🔵 [BattleProvider] sell: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
 
     state = state.copyWith(
-      accountBalance: state.accountBalance + sellRevenue,
-      positionQuantity: newPositionQuantity,
-      positionCost: newPositionCost,
-      totalProfitLoss: state.totalProfitLoss + profit,
-      tradePoints: [...state.tradePoints, newTradePoint],
+      accountBalance: result.$2,
+      positionQuantity: result.$3,
+      positionCost: result.$4,
+      totalProfitLoss: state.totalProfitLoss + result.$5,
+      tradePoints: [...state.tradePoints, result.$6!],
     );
   }
 
   bool zoomIn() {
-    final newCount = (state.visibleKlineCount / BattleConfig.zoomFactor)
-        .round()
-        .clamp(BattleConfig.minVisibleKlineCount,
-            BattleConfig.maxVisibleKlineCount);
-
-    if (newCount <= BattleConfig.minVisibleKlineCount) {
-      final shouldAlert = _shouldShowBoundaryAlert(state.lastZoomBoundaryTime);
-      if (shouldAlert) {
-        state = state.copyWith(
-          visibleKlineCount: BattleConfig.minVisibleKlineCount,
-          lastZoomBoundaryTime: DateTime.now(),
-        );
-      } else {
-        state = state.copyWith(
-            visibleKlineCount: BattleConfig.minVisibleKlineCount);
-      }
-      return shouldAlert;
-    }
-
-    final newStart = max(0, state.currentDayIndex - newCount + 1);
-    state = state.copyWith(
-      visibleKlineCount: newCount.clamp(1, state.currentDayIndex + 1),
-      visibleStartIndex: newStart,
+    final result = _viewController.zoomIn(
+      state.visibleKlineCount,
+      state.currentDayIndex,
+      state.visibleStartIndex,
+      state.lastZoomBoundaryTime,
     );
-    return false;
+    if (result.$1) {
+      state = state.copyWith(
+        visibleKlineCount: result.$2,
+        visibleStartIndex: result.$3,
+        lastZoomBoundaryTime: DateTime.now(),
+      );
+    } else {
+      state = state.copyWith(
+        visibleKlineCount: result.$2,
+        visibleStartIndex: result.$3,
+      );
+    }
+    return result.$1;
   }
 
   bool zoomOut() {
-    final newCount = (state.visibleKlineCount * BattleConfig.zoomFactor)
-        .round()
-        .clamp(BattleConfig.minVisibleKlineCount,
-            BattleConfig.maxVisibleKlineCount);
-
-    if (newCount >= BattleConfig.maxVisibleKlineCount) {
-      final shouldAlert = _shouldShowBoundaryAlert(state.lastZoomBoundaryTime);
-      if (shouldAlert) {
-        state = state.copyWith(
-          visibleKlineCount: BattleConfig.maxVisibleKlineCount,
-          lastZoomBoundaryTime: DateTime.now(),
-        );
-      } else {
-        state = state.copyWith(
-            visibleKlineCount: BattleConfig.maxVisibleKlineCount);
-      }
-      return shouldAlert;
-    }
-
-    final newStart = max(0, state.currentDayIndex - newCount + 1);
-    state = state.copyWith(
-      visibleKlineCount: newCount.clamp(1, state.currentDayIndex + 1),
-      visibleStartIndex: newStart,
+    final result = _viewController.zoomOut(
+      state.visibleKlineCount,
+      state.currentDayIndex,
+      state.visibleStartIndex,
+      state.lastZoomBoundaryTime,
     );
-    return false;
+    if (result.$1) {
+      state = state.copyWith(
+        visibleKlineCount: result.$2,
+        visibleStartIndex: result.$3,
+        lastZoomBoundaryTime: DateTime.now(),
+      );
+    } else {
+      state = state.copyWith(
+        visibleKlineCount: result.$2,
+        visibleStartIndex: result.$3,
+      );
+    }
+    return result.$1;
   }
 
   bool slideLeft() {
-    final leftBoundary =
-        max(0, state.initialStartIndex - state.visibleKlineCount + 1);
-    final newStart = state.visibleStartIndex - BattleConfig.slideStepCount;
-
-    if (newStart <= leftBoundary) {
-      final shouldAlert = _shouldShowBoundaryAlert(state.lastLeftBoundaryTime);
-      if (shouldAlert) {
-        state = state.copyWith(
-          visibleStartIndex: leftBoundary,
-          lastLeftBoundaryTime: DateTime.now(),
-        );
-      } else {
-        state = state.copyWith(visibleStartIndex: leftBoundary);
-      }
-      return shouldAlert;
+    final result = _viewController.slideLeft(
+      state.visibleStartIndex,
+      state.initialStartIndex,
+      state.visibleKlineCount,
+      state.lastLeftBoundaryTime,
+    );
+    if (result.$1) {
+      state = state.copyWith(
+        visibleStartIndex: result.$2,
+        lastLeftBoundaryTime: DateTime.now(),
+      );
+    } else {
+      state = state.copyWith(visibleStartIndex: result.$2);
     }
-
-    state = state.copyWith(visibleStartIndex: newStart);
-    return false;
+    return result.$1;
   }
 
   bool slideRight() {
-    final maxStart = (state.currentDayIndex + 1 - state.visibleKlineCount)
-        .clamp(0, state.currentDayIndex);
-    final newStart = state.visibleStartIndex + BattleConfig.slideStepCount;
-
-    if (newStart >= maxStart) {
-      final shouldAlert = _shouldShowBoundaryAlert(state.lastRightBoundaryTime);
-      if (shouldAlert) {
-        state = state.copyWith(
-          visibleStartIndex: maxStart,
-          lastRightBoundaryTime: DateTime.now(),
-        );
-      } else {
-        state = state.copyWith(visibleStartIndex: maxStart);
-      }
-      return shouldAlert;
+    final result = _viewController.slideRight(
+      state.visibleStartIndex,
+      state.currentDayIndex,
+      state.visibleKlineCount,
+      state.lastRightBoundaryTime,
+    );
+    if (result.$1) {
+      state = state.copyWith(
+        visibleStartIndex: result.$2,
+        lastRightBoundaryTime: DateTime.now(),
+      );
+    } else {
+      state = state.copyWith(visibleStartIndex: result.$2);
     }
-
-    state = state.copyWith(visibleStartIndex: newStart);
-    return false;
-  }
-
-  bool _shouldShowBoundaryAlert(DateTime? lastTime) {
-    if (lastTime == null) return true;
-    final diff = DateTime.now().difference(lastTime).inSeconds;
-    return diff >= BattleConfig.boundaryDebounceSeconds;
+    return result.$1;
   }
 
   void updateTopIndicator(String indicator) {
@@ -1935,10 +1411,4 @@ class Battle extends _$Battle {
     print(
         '📊 [BattleProvider] 上证指数预加载统计: ${_indexCacheManager.getCacheStats()}');
   }
-}
-
-class _CandidateStock {
-  final String symbol;
-  final String marketCode;
-  const _CandidateStock({required this.symbol, required this.marketCode});
 }

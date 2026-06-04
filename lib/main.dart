@@ -73,6 +73,21 @@ Future<void> _initializeReplayCache() async {
   }
 }
 
+/// 预热日期范围缓存（应用启动时执行一次，后续零延迟）
+Future<void> _preheatDateRangeCache() async {
+  try {
+    print('📦 [Main] 开始预热日期范围缓存...');
+    final dao = DatabaseService.instance.stockFilterDao;
+    final range = await dao.getKlineDateRange();
+    TimeRangeService.setCachedRange(range);
+    print('📦 [Main] 日期范围缓存预热完成: $range');
+    appLogger.i('日期范围缓存预热完成: $range');
+  } catch (e) {
+    print('❌ [Main] 日期范围缓存预热失败: $e');
+    appLogger.e('日期范围缓存预热失败', error: e);
+  }
+}
+
 /// 初始化上证综指数据
 Future<void> _initializeIndexData() async {
   try {
