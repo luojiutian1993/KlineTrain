@@ -20,6 +20,7 @@ class InitializationIndices {
 /// 新训练重置状态
 class NewTrainingResetUpdate {
   final BattleEntryScenario entryScenario;
+
   /// 清空选股条件时的占位符，调用方应忽略此字段并自行处理 filterCriteria
   final Object? _filterCriteriaClearMarker;
   final bool isReplayMode;

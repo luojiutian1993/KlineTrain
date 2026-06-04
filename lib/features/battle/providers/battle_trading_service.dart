@@ -11,7 +11,7 @@ import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 
 /// 交易服务 - 负责买卖操作、清算、记录保存等
 class BattleTradingService {
-  /// 执行买入操作
+  /// 执行买入操作（平均成本法）
   (
     bool success,
     double newBalance,
@@ -69,16 +69,19 @@ class BattleTradingService {
       quantity: quantity.toInt(),
     );
 
+    // FIFO法：累加总成本、总数量，并添加新批次
     final newPositionCost = state.positionCost + cost;
     final newPositionQuantity = state.positionQuantity + quantity;
 
-    // FIFO: 添加新批次
+    // FIFO：添加新批次到列表
     final newPositionLots = List<PositionLot>.from(state.positionLots)
-      ..add(PositionLot(price: price, quantity: quantity));
+      ..add(PositionLot(price: price, quantity: quantity.toDouble()));
 
+    final averageCost =
+        newPositionQuantity > 0 ? newPositionCost / newPositionQuantity : 0.0;
     print('🔵 [BattleTradingService] buy: 价格=$price, 数量=$quantity, 成本=$cost');
     print(
-        '🔵 [BattleTradingService] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost');
+        '🔵 [BattleTradingService] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost, 平均成本=$averageCost');
 
     return (
       true,
@@ -90,7 +93,7 @@ class BattleTradingService {
     );
   }
 
-  /// 执行卖出操作 (FIFO算法)
+  /// 执行卖出操作（平均成本法）
   (
     bool success,
     double newBalance,
@@ -140,39 +143,62 @@ class BattleTradingService {
       );
     }
 
-    // FIFO算法：按买入顺序依次卖出
-    double remainingSellQuantity = quantity;
+    // FIFO法：先进先出原则计算卖出成本和剩余成本
+    final sellRevenue = price * quantity;
     double sellCost = 0.0;
-    final newPositionLots = <PositionLot>[];
+    double remainingSellQty = quantity.toDouble();
 
+    // 调试：打印当前批次状态
+    print(
+        '🔵 [BattleTradingService] sell: 当前批次数量=${state.positionLots.length}');
+    for (int i = 0; i < state.positionLots.length; i++) {
+      final lot = state.positionLots[i];
+      print(
+          '🔵 [BattleTradingService] sell: 批次$i: 价格=${lot.price}, 数量=${lot.quantity}, 成本=${lot.cost}');
+    }
+
+    // 按批次顺序计算卖出成本（FIFO）
+    final newPositionLots = <PositionLot>[];
     for (final lot in state.positionLots) {
-      if (remainingSellQuantity <= 0) {
+      if (remainingSellQty <= 0) {
         // 卖出完成，剩余批次全部保留
         newPositionLots.add(lot);
         continue;
       }
 
-      if (lot.quantity <= remainingSellQuantity) {
+      if (lot.quantity <= remainingSellQty) {
         // 该批次全部卖出
-        sellCost += lot.cost;
-        remainingSellQuantity -= lot.quantity;
-        // 不添加到新批次列表
+        sellCost += lot.quantity * lot.price;
+        remainingSellQty -= lot.quantity;
+        print(
+            '🔵 [BattleTradingService] sell: 批次全卖: 价格=${lot.price}, 数量=${lot.quantity}');
       } else {
         // 该批次部分卖出
-        sellCost += lot.price * remainingSellQuantity;
-        newPositionLots
-            .add(lot.copyWith(quantity: lot.quantity - remainingSellQuantity));
-        remainingSellQuantity = 0;
+        sellCost += remainingSellQty * lot.price;
+        newPositionLots.add(PositionLot(
+          price: lot.price,
+          quantity: lot.quantity - remainingSellQty,
+        ));
+        print(
+            '🔵 [BattleTradingService] sell: 批次部分卖: 价格=${lot.price}, 卖出数量=${remainingSellQty}, 剩余数量=${lot.quantity - remainingSellQty}');
+        remainingSellQty = 0;
       }
     }
 
-    final sellRevenue = price * quantity;
     final profit = sellRevenue - sellCost;
 
     // 计算新的持仓数量和总成本
     final newPositionQuantity = state.positionQuantity - quantity;
-    final newPositionCost =
-        newPositionLots.fold(0.0, (sum, lot) => sum + lot.cost);
+    // 剩余持仓的总成本 = 总成本 - 卖出部分的历史成本
+    final newPositionCost = state.positionCost - sellCost;
+
+    // 调试：打印新批次状态
+    print('🔵 [BattleTradingService] sell: 新批次数量=${newPositionLots.length}');
+    for (int i = 0; i < newPositionLots.length; i++) {
+      final lot = newPositionLots[i];
+      print(
+          '🔵 [BattleTradingService] sell: 新批次$i: 价格=${lot.price}, 数量=${lot.quantity}, 成本=${lot.cost}');
+    }
 
     final newTradePoint = TradePoint(
       index: state.currentDayIndex,
@@ -189,7 +215,7 @@ class BattleTradingService {
         '🔵 [BattleTradingService] sell (FIFO): 价格=$price, 数量=$quantity, 收入=$sellRevenue');
     print('🔵 [BattleTradingService] sell (FIFO): 卖出成本=$sellCost, 利润=$profit');
     print(
-        '🔵 [BattleTradingService] sell (FIFO): 剩余批次=${newPositionLots.length}');
+        '🔵 [BattleTradingService] sell (FIFO): 原总成本=${state.positionCost}, 剩余总成本=$newPositionCost, 剩余数量=$newPositionQuantity');
 
     return (
       true,
