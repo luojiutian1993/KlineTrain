@@ -87,42 +87,38 @@ class KlineChart extends StatelessWidget {
   }
 
   Widget _buildPriceLegend() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.8),
-        borderRadius: BorderRadius.circular(4),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (ma5 != null && ma5!.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Text(
                 'MA5: ${ma5!.last.toStringAsFixed(2)}',
                 style: const TextStyle(fontSize: 10, color: Colors.yellow),
               ),
             ),
           if (ma10 != null && ma10!.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Text(
                 'MA10: ${ma10!.last.toStringAsFixed(2)}',
                 style: const TextStyle(fontSize: 10, color: Colors.purple),
               ),
             ),
           if (ma20 != null && ma20!.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Text(
                 'MA20: ${ma20!.last.toStringAsFixed(2)}',
                 style: const TextStyle(fontSize: 10, color: Colors.orange),
               ),
             ),
           if (ma30 != null && ma30!.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Text(
                 'MA30: ${ma30!.last.toStringAsFixed(2)}',
                 style: const TextStyle(fontSize: 10, color: Colors.blue),

@@ -64,20 +64,13 @@ class IndicatorPanel extends ConsumerWidget {
     String selectedIndicator,
     Function(String) onChanged,
   ) {
-    return Row(
-      children: [
-        Container(
-          width: 70,
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            border: Border.all(color: AppTheme.border, width: 0.5),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: DropdownButton<String>(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        children: [
+          DropdownButton<String>(
             value: selectedIndicator,
-            isExpanded: true,
+            isDense: true,
             underline: const SizedBox(),
             style:
                 BattleTypography.indicator.copyWith(color: AppTheme.fgStrong),
@@ -93,19 +86,17 @@ class IndicatorPanel extends ConsumerWidget {
               }
             },
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Consumer(
-            builder: (context, ref, child) {
-              final notifier = ref.read(battleProvider.notifier);
-              return _buildIndicatorInfo(context, ref, selectedIndicator);
-            },
+          const SizedBox(width: 8),
+          Expanded(
+            child: Consumer(
+              builder: (context, ref, child) {
+                final notifier = ref.read(battleProvider.notifier);
+                return _buildIndicatorInfo(context, ref, selectedIndicator);
+              },
+            ),
           ),
-        ),
-        const Icon(Icons.expand_more, size: 16, color: AppTheme.fgMuted),
-        const SizedBox(width: 8),
-      ],
+        ],
+      ),
     );
   }
 
