@@ -117,6 +117,23 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
   }
 
   @override
+  void didUpdateWidget(BattleScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    print('🔵 [BattleScreen] didUpdateWidget');
+    print('🔵   - old replaySessionId: ${oldWidget.replaySessionId}');
+    print('🔵   - new replaySessionId: ${widget.replaySessionId}');
+    print('🔵   - old isReplayMode: ${oldWidget.isReplayMode}');
+    print('🔵   - new isReplayMode: ${widget.isReplayMode}');
+
+    if (widget.replaySessionId != null &&
+        (widget.replaySessionId != oldWidget.replaySessionId ||
+            widget.isReplayMode != oldWidget.isReplayMode)) {
+      print('🔵 [BattleScreen] replaySessionId或isReplayMode变化，重新初始化');
+      _initialize();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = ref.watch(battleProvider);
 

@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:drift/drift.dart';
+import 'package:kline_trainer/data/cache/replay_cache.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
@@ -672,9 +673,23 @@ class Battle extends _$Battle {
     state = state.copyWith(isLoading: true, isReplayMode: true);
 
     try {
+      final cache = ReplayCache();
       final dbService = DatabaseService.instance;
-      final session = await dbService.trainingDao.getSession(sessionId);
-      final trades = await dbService.trainingDao.getSessionTrades(sessionId);
+
+      // 优先从缓存获取 session
+      var session = cache.getSession(sessionId);
+      if (session == null) {
+        print('🔵 [loadReplayMode] session 未在缓存中，从数据库获取');
+        session = await dbService.trainingDao.getSession(sessionId);
+        if (session != null) {
+          cache.addSession(session);
+        }
+      } else {
+        print('🔵 [loadReplayMode] session 从缓存获取');
+      }
+
+      // 从缓存获取交易记录（按需加载）
+      final trades = await cache.getTrades(sessionId);
 
       print('🔵 [loadReplayMode] sessionId=$sessionId');
       print('🔵 [loadReplayMode] trades count=${trades.length}');
@@ -695,13 +710,21 @@ class Battle extends _$Battle {
 
       print('🔵 [loadReplayMode] 加载K线数据: $startTime ~ $endTime');
 
-      List<KlineModel> klineData =
-          await _repository.fetchKlineDataFromDbWithDateRange(
-        symbol: session.symbol,
-        period: 'day',
-        startTime: startTime,
-        endTime: endTime,
-      );
+      // 优先从 ReplayCache 获取K线数据
+      var klineData = cache.getKline(session.symbol, startTime, endTime);
+      if (klineData == null) {
+        print('🔵 [loadReplayMode] K线数据未在缓存中，从数据库加载');
+        klineData = await _repository.fetchKlineDataFromDbWithDateRange(
+          symbol: session.symbol,
+          period: 'day',
+          startTime: startTime,
+          endTime: endTime,
+        );
+        // 缓存到 ReplayCache
+        cache.putKline(session.symbol, startTime, endTime, klineData);
+      } else {
+        print('🔵 [loadReplayMode] K线数据从缓存获取: ${klineData.length} 条');
+      }
 
       print('🔵 [loadReplayMode] 加载到K线数据: ${klineData.length} 条');
 
@@ -750,7 +773,14 @@ class Battle extends _$Battle {
 
       print('🔵 [loadReplayMode] 最终 tradePoints count=${tradePoints.length}');
 
-      final computed = _dataProcessor.precomputeIndicators(klineData);
+      // 使用指标缓存服务，避免重复计算
+      final indicatorCache = await _indicatorCacheService.getOrCompute(
+        symbol: session.symbol,
+        marketCode: session.marketCode,
+        data: klineData,
+        computeFn: _dataProcessor.precomputeIndicators,
+      );
+      final computed = indicatorCache.indicators;
 
       final trainingEndIndex = klineData.length - 1;
 
@@ -833,9 +863,10 @@ class Battle extends _$Battle {
       ),
     );
 
+    final tradeList = <Trade>[];
     for (final point in state.tradePoints) {
       final tradeDateStr = DateFormat('yyyy-MM-dd').format(point.date);
-      await dbService.trainingDao.addTrade(
+      final tradeId = await dbService.trainingDao.addTrade(
         TradesCompanion.insert(
           sessionId: sessionId,
           userId: defaultUserId,
@@ -849,11 +880,62 @@ class Battle extends _$Battle {
           createdAt: Value(now),
         ),
       );
+
+      tradeList.add(Trade(
+        id: tradeId,
+        sessionId: sessionId,
+        userId: defaultUserId,
+        symbol: state.currentSymbol,
+        marketCode: state.currentMarketCode,
+        type: point.isBuy ? AppStrings.tradeBuy : AppStrings.tradeSell,
+        orderType: 'market',
+        price: point.price,
+        quantity: point.quantity.toInt(),
+        amount: point.price * point.quantity,
+        fee: 0.0,
+        profit: 0.0,
+        profitRate: 0.0,
+        tradeDate: tradeDateStr,
+        createdAt: now,
+      ));
+
       print(
           '🔵 [saveTrainingRecord] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
     }
 
+    final trainingSession = TrainingSession(
+      id: sessionId,
+      userId: defaultUserId,
+      symbol: state.currentSymbol,
+      marketCode: state.currentMarketCode,
+      period: 'day',
+      startDate: state.trainingStartDate ??
+          endDate.subtract(Duration(days: state.trainingDays)),
+      endDate: endDate,
+      status: 'completed',
+      initialCapital: state.initialBalance,
+      currentCapital: finalCapital,
+      totalProfit: state.totalProfitLoss,
+      profitRate: profitRate,
+      tradeCount: state.tradePoints.length,
+      winCount: winCount,
+      winRate: winRate,
+      maxDrawdown: 0.0,
+      avgHoldDuration: 0,
+      profitLossRatio: 0.0,
+      conditionOrderCount: 0,
+      conditionOrderTriggered: 0,
+      duration: 0,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final cache = ReplayCache();
+    cache.addSession(trainingSession);
+    cache.addTrades(sessionId, tradeList);
+
     print('✅ [BattleProvider] 训练记录已保存: sessionId=$sessionId');
+    print('📦 [BattleProvider] 训练记录已同步到缓存');
 
     TrainingNotifier.instance.notifyTrainingSaved();
 
@@ -1656,7 +1738,8 @@ class Battle extends _$Battle {
   }
 
   bool slideLeft() {
-    final leftBoundary = state.initialStartIndex - state.visibleKlineCount;
+    final leftBoundary =
+        max(0, state.initialStartIndex - state.visibleKlineCount + 1);
     final newStart = state.visibleStartIndex - BattleConfig.slideStepCount;
 
     if (newStart <= leftBoundary) {

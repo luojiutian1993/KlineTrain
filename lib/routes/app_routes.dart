@@ -141,7 +141,7 @@ class AppRoutes {
           print(
               '🟢 [路由 /main] tab=$tabIndex, mode=$mode, sessionId=$sessionId, symbol=$symbol, entryMode=${entryMode.name}');
 
-          if (tabIndex == 1 && symbol.isNotEmpty) {
+          if (tabIndex == 1 && (symbol.isNotEmpty || isReplayMode)) {
             print('🟢 [路由 /main] 创建MainTabPage with battleParams');
             final battleParams = BattleScreenParams(
               symbol: symbol,
@@ -157,8 +157,9 @@ class AppRoutes {
               timeRangeEnd: timeRangeEnd,
               subMarkets: subMarkets,
             );
+            final timestamp = state.uri.queryParameters['_t'] ?? '';
             final stableKey =
-                'main_${symbol}_${sessionId ?? 0}_${isReplayMode ? 'replay' : 'normal'}';
+                'main_${symbol}_${sessionId ?? 0}_${isReplayMode ? 'replay' : 'normal'}_$timestamp';
             return MainTabPage(
               key: ValueKey(stableKey),
               initialIndex: tabIndex,

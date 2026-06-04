@@ -78,8 +78,8 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
           widget.battleParams?.sessionId != oldWidget.battleParams?.sessionId ||
           widget.battleParams?.isReplayMode !=
               oldWidget.battleParams?.isReplayMode;
-      if (shouldSwitchToBattle && _currentIndex != 1) {
-        print('🟡 [MainTabPage] battleParams变化且当前不是1，强制切换到1');
+      if (shouldSwitchToBattle) {
+        print('🟡 [MainTabPage] battleParams变化，强制切换到1');
         setState(() {
           _currentIndex = 1;
         });

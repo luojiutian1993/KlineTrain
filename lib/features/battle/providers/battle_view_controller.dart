@@ -13,11 +13,16 @@ class BattleViewController {
   ) {
     final newCount = (currentVisibleCount / BattleConfig.zoomFactor)
         .round()
-        .clamp(BattleConfig.minVisibleKlineCount, BattleConfig.maxVisibleKlineCount);
+        .clamp(BattleConfig.minVisibleKlineCount,
+            BattleConfig.maxVisibleKlineCount);
 
     if (newCount <= BattleConfig.minVisibleKlineCount) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
-      return (shouldAlert, BattleConfig.minVisibleKlineCount, visibleStartIndex);
+      return (
+        shouldAlert,
+        BattleConfig.minVisibleKlineCount,
+        visibleStartIndex
+      );
     }
 
     final newStart = max(0, currentDayIndex - newCount + 1);
@@ -33,11 +38,16 @@ class BattleViewController {
   ) {
     final newCount = (currentVisibleCount * BattleConfig.zoomFactor)
         .round()
-        .clamp(BattleConfig.minVisibleKlineCount, BattleConfig.maxVisibleKlineCount);
+        .clamp(BattleConfig.minVisibleKlineCount,
+            BattleConfig.maxVisibleKlineCount);
 
     if (newCount >= BattleConfig.maxVisibleKlineCount) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
-      return (shouldAlert, BattleConfig.maxVisibleKlineCount, visibleStartIndex);
+      return (
+        shouldAlert,
+        BattleConfig.maxVisibleKlineCount,
+        visibleStartIndex
+      );
     }
 
     final newStart = max(0, currentDayIndex - newCount + 1);
@@ -51,7 +61,7 @@ class BattleViewController {
     int visibleKlineCount,
     DateTime? lastLeftBoundaryTime,
   ) {
-    final leftBoundary = initialStartIndex - visibleKlineCount;
+    final leftBoundary = max(0, initialStartIndex - visibleKlineCount + 1);
     final newStart = visibleStartIndex - BattleConfig.slideStepCount;
 
     if (newStart <= leftBoundary) {
@@ -69,7 +79,8 @@ class BattleViewController {
     int visibleKlineCount,
     DateTime? lastRightBoundaryTime,
   ) {
-    final maxStart = (currentDayIndex + 1 - visibleKlineCount).clamp(0, currentDayIndex);
+    final maxStart =
+        (currentDayIndex + 1 - visibleKlineCount).clamp(0, currentDayIndex);
     final newStart = visibleStartIndex + BattleConfig.slideStepCount;
 
     if (newStart >= maxStart) {

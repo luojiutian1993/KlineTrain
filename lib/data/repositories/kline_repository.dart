@@ -21,6 +21,8 @@ class KlineRepository {
   final KlineApi _api = KlineApi();
   final CacheManager _cacheManager = CacheManager();
   DatabaseService? _dbService;
+  // K线数据范围缓存: symbol_period_start_end -> List<KlineModel>
+  final Map<String, List<KlineModel>> _klineRangeCache = {};
 
   Future<DatabaseService> _getDbService() async {
     if (_dbService == null) {
@@ -69,6 +71,16 @@ class KlineRepository {
     required DateTime startTime,
     required DateTime endTime,
   }) async {
+    // 优先从内部缓存获取
+    final cacheKey =
+        '${symbol}_${period}_${startTime.millisecondsSinceEpoch}_${endTime.millisecondsSinceEpoch}';
+    final cached = _klineRangeCache[cacheKey];
+    if (cached != null) {
+      print(
+          '📦 [KlineRepository] 从缓存获取K线范围数据: $symbol, count=${cached.length}');
+      return cached;
+    }
+
     print('🔴🔴🔴 [5.Repository查询] fetchKlineDataFromDbWithDateRange 开始');
     print('🔴🔴🔴 [5.Repository查询] 参数:');
     print('🔴🔴🔴 [5.Repository查询]   - symbol: $symbol');
@@ -105,6 +117,10 @@ class KlineRepository {
               ))
           .toList();
       print('🔴🔴🔴 [5.Repository查询] 转换完成，返回 ${result.length} 条KlineModel');
+
+      // 缓存到内部缓存
+      _klineRangeCache[cacheKey] = result;
+      print('📦 [KlineRepository] 缓存K线范围数据: $symbol, count=${result.length}');
       return result;
     } catch (e) {
       print('🔴🔴🔴 [5.Repository查询] 异常: $e');

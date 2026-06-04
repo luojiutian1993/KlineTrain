@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'app.dart';
+import 'data/cache/replay_cache.dart';
 import 'data/database/database_service.dart';
 import 'data/services/index_data_import_service.dart';
+import 'data/services/time_range_service.dart';
 import 'shared/utils/logger.dart';
 import 'shared/utils/performance_monitor.dart';
 import 'shared/utils/health_monitor.dart';
@@ -26,6 +28,12 @@ void main() async {
 
     await DatabaseService.instance.initialize();
     appLogger.i('数据库初始化完成');
+
+    // 预热日期范围缓存（避免后续重复全表查询）
+    await _preheatDateRangeCache();
+
+    await _initializeReplayCache();
+    appLogger.i('复盘缓存初始化完成');
 
     await _initializeIndexData();
     appLogger.i('上证综指数据初始化完成');
@@ -49,6 +57,19 @@ void main() async {
         },
       ),
     );
+  }
+}
+
+/// 初始化复盘缓存
+Future<void> _initializeReplayCache() async {
+  try {
+    print('📦 [Main] 开始初始化复盘缓存...');
+    const defaultUserId = 1;
+    await ReplayCache().initialize(defaultUserId);
+    print('📦 [Main] 复盘缓存初始化完成');
+  } catch (e) {
+    print('❌ [Main] 复盘缓存初始化失败: $e');
+    appLogger.e('复盘缓存初始化失败', error: e);
   }
 }
 

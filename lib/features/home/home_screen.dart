@@ -97,7 +97,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _generateTrainingDate();
+    // 延迟到首帧后再执行，避免在 IndexedStack 不可见时也触发全表查询
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _generateTrainingDate();
+      }
+    });
   }
 
   @override

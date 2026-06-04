@@ -5,7 +5,22 @@ import 'package:kline_trainer/shared/utils/logger.dart';
 class TimeRangeService {
   final StockFilterDao _stockFilterDao;
 
+  // 静态缓存：数据库日期范围（数据库加载完成后基本不变）
+  static (DateTime, DateTime)? _cachedDateRange;
+
   TimeRangeService(this._stockFilterDao);
+
+  /// 设置缓存的日期范围（由 main.dart 在启动时调用）
+  static void setCachedRange((DateTime, DateTime) range) {
+    _cachedDateRange = range;
+    appLogger.i('📦 [TimeRangeService] 设置日期范围缓存: $range');
+  }
+
+  /// 清除缓存
+  static void clearCache() {
+    _cachedDateRange = null;
+    appLogger.i('📦 [TimeRangeService] 清除日期范围缓存');
+  }
 
   Future<DateTime> generateRandomTrainingStartDate({
     int trainingDays = 150,
@@ -13,7 +28,18 @@ class TimeRangeService {
     appLogger.i('开始生成训练起始日期...');
 
     try {
-      final (minDate, maxDate) = await _stockFilterDao.getKlineDateRange();
+      // 优先使用缓存的日期范围
+      final cached = _cachedDateRange;
+      final (minDate, maxDate) = cached != null
+          ? cached
+          : await _stockFilterDao.getKlineDateRange();
+      if (cached == null) {
+        appLogger.w('⚠️ [TimeRangeService] 缓存未命中，执行数据库查询');
+        // 查询后写入缓存
+        _cachedDateRange = (minDate, maxDate);
+      } else {
+        appLogger.i('📦 [TimeRangeService] 使用缓存的日期范围');
+      }
       appLogger.i('数据库日期范围: min=$minDate, max=$maxDate');
 
       final now = DateTime.now();
