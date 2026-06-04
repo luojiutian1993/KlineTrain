@@ -4,6 +4,7 @@ import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart'
     show TradePoint;
 import 'package:kline_trainer/shared/constants/app_colors.dart';
+import 'package:kline_trainer/theme/app_theme.dart';
 
 class KlineChart extends StatelessWidget {
   final List<KlineData> klineData;
@@ -97,7 +98,7 @@ class KlineChart extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Text(
                 'MA5: ${ma5!.last.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 10, color: Colors.yellow),
+                style: const TextStyle(fontSize: 10, color: AppTheme.ma5),
               ),
             ),
           if (ma10 != null && ma10!.isNotEmpty)
@@ -434,7 +435,7 @@ class _CandleStickPainter extends CustomPainter {
       );
     }
 
-    if (ma5 != null) _drawSmoothLine(canvas, size, ma5!, Colors.yellow);
+    if (ma5 != null) _drawSmoothLine(canvas, size, ma5!, AppTheme.ma5);
     if (ma10 != null) _drawSmoothLine(canvas, size, ma10!, Colors.purple);
     if (ma20 != null) _drawSmoothLine(canvas, size, ma20!, Colors.orange);
     if (ma30 != null) _drawSmoothLine(canvas, size, ma30!, Colors.blue);

@@ -126,16 +126,8 @@ class BattleTypography {
         color: AppTheme.fgMedium,
       );
 
-  /// 资产表主数据（持仓量、市值、盈亏额）
+  /// 资产表数据（两行统一使用此样式，CR-002 起）
   static TextStyle get assetPrimary => _withTabular(const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        height: 1.3,
-        color: AppTheme.fgStrong,
-      ));
-
-  /// 资产表副数据（盈亏率、现价、可用资产）
-  static TextStyle get assetSecondary => _withTabular(const TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,
         height: 1.3,

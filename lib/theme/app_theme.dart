@@ -26,6 +26,9 @@ class AppTheme {
   // 警示（边界提示、提示气泡）
   static const Color warnAmber = Color(0xFFCC8A1F);
 
+  // 实战页面 MA5 专用色（金芥末黄，替代亮黄 Colors.yellow）
+  static const Color ma5 = Color(0xFFC9A227);
+
   static ThemeData get lightTheme {
     return ThemeData(
       primaryColor: accent,
@@ -36,8 +39,10 @@ class AppTheme {
         bodyLarge: TextStyle(color: fg, fontSize: 16),
         bodyMedium: TextStyle(color: fg, fontSize: 14),
         bodySmall: TextStyle(color: muted, fontSize: 12),
-        titleLarge: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.bold),
-        titleMedium: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.bold),
+        titleLarge:
+            TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.bold),
+        titleMedium:
+            TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.bold),
         titleSmall: TextStyle(color: fg, fontSize: 14),
       ),
       iconTheme: IconThemeData(color: fg),
@@ -77,7 +82,8 @@ class AppTheme {
         backgroundColor: surface,
         foregroundColor: fg,
         elevation: 0,
-        titleTextStyle: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.bold),
+        titleTextStyle:
+            TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.bold),
         centerTitle: false,
       ),
       dividerTheme: DividerThemeData(color: border, thickness: 0.5),
@@ -99,12 +105,21 @@ class AppTheme {
       scaffoldBackgroundColor: const Color.fromARGB(255, 30, 29, 28),
       cardColor: const Color.fromARGB(255, 42, 41, 40),
       textTheme: TextTheme(
-        bodyLarge: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 16),
-        bodyMedium: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 14),
+        bodyLarge: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236), fontSize: 16),
+        bodyMedium: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236), fontSize: 14),
         bodySmall: TextStyle(color: muted, fontSize: 12),
-        titleLarge: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 20, fontWeight: FontWeight.bold),
-        titleMedium: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 16, fontWeight: FontWeight.bold),
-        titleSmall: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 14),
+        titleLarge: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236),
+            fontSize: 20,
+            fontWeight: FontWeight.bold),
+        titleMedium: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236),
+            fontSize: 16,
+            fontWeight: FontWeight.bold),
+        titleSmall: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236), fontSize: 14),
       ),
       iconTheme: IconThemeData(color: const Color.fromARGB(255, 240, 238, 236)),
       cardTheme: CardThemeData(
@@ -143,7 +158,10 @@ class AppTheme {
         backgroundColor: const Color.fromARGB(255, 42, 41, 40),
         foregroundColor: const Color.fromARGB(255, 240, 238, 236),
         elevation: 0,
-        titleTextStyle: TextStyle(color: const Color.fromARGB(255, 240, 238, 236), fontSize: 18, fontWeight: FontWeight.bold),
+        titleTextStyle: TextStyle(
+            color: const Color.fromARGB(255, 240, 238, 236),
+            fontSize: 18,
+            fontWeight: FontWeight.bold),
         centerTitle: false,
       ),
       dividerTheme: DividerThemeData(color: border, thickness: 0.5),

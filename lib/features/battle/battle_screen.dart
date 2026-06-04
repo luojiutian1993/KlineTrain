@@ -375,7 +375,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        if (ma5.isNotEmpty) _buildMaItem('MA5', ma5.last, Colors.yellow),
+        if (ma5.isNotEmpty) _buildMaItem('MA5', ma5.last, AppTheme.ma5),
         if (ma10.isNotEmpty) _buildMaItem('MA10', ma10.last, Colors.purple),
         if (ma30.isNotEmpty) _buildMaItem('MA30', ma30.last, Colors.blue),
       ],
@@ -452,9 +452,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
                   shouldDisableActions ? () {} : _showSellDialog,
                   shouldDisableActions ? Colors.grey[300]! : Colors.green,
                   shouldDisableActions ? Colors.grey : Colors.white)),
-          const SizedBox(width: 4),
+          // 训练步长"1/150"：仅文字展示，无外层容器，与按钮视觉协调
           _buildProgressDisplay(),
-          const SizedBox(width: 4),
           Expanded(
               flex: 2,
               child: _buildButton(
@@ -492,13 +491,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     final state = ref.watch(battleProvider);
     final isComplete = state.isTrainingComplete;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: isComplete ? Colors.green.withOpacity(0.1) : AppTheme.bg,
-        border: Border.all(color: AppTheme.border, width: 0.5),
-        borderRadius: BorderRadius.circular(6),
-      ),
+    // CR-003: 仅保留步长文字，无外层 Container / 边框 / 背景
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Text(
         '${state.currentTrainingDay}/${state.trainingDays}',
         style: BattleTypography.progress.copyWith(

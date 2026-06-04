@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
 import 'package:kline_trainer/features/battle/trading_calculator.dart';
-import 'package:kline_trainer/shared/constants/app_colors.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 
 class AssetInfoPanel extends ConsumerWidget {
@@ -64,75 +63,57 @@ class AssetInfoPanel extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 4),
-          // 第二行：主数据行
+          // 第二行：主数据行（CR-002 起两行统一使用 assetPrimary 12w500）
           Row(
             children: [
               Expanded(
-                  flex: 2,
-                  child: _DataCell(marketValue.toStringAsFixed(2),
-                      level: _Level.primary)),
+                  flex: 2, child: _DataCell(marketValue.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${dayProfit >= 0 ? '+' : ''}${dayProfit.toStringAsFixed(2)}',
                   color: dayProfit >= 0 ? Colors.red : Colors.green,
-                  level: _Level.primary,
                 ),
               ),
               Expanded(
-                  flex: 2,
-                  child: _DataCell('${positionQuantity.toInt()}',
-                      level: _Level.primary)),
+                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
               Expanded(
-                  flex: 2,
-                  child: _DataCell(avgCostPrice.toStringAsFixed(2),
-                      level: _Level.primary)),
+                  flex: 2, child: _DataCell(avgCostPrice.toStringAsFixed(2))),
               Expanded(
-                  flex: 2,
-                  child: _DataCell(totalAssets.toStringAsFixed(2),
-                      level: _Level.primary)),
+                  flex: 2, child: _DataCell(totalAssets.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${totalProfitLoss >= 0 ? '+' : ''}${totalProfitLoss.toStringAsFixed(2)}',
                   color: totalProfitLoss >= 0 ? Colors.red : Colors.green,
-                  level: _Level.primary,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          // 第三行：副数据行
+          // 第三行：副数据行（CR-002 起两行统一使用 assetPrimary 12w500）
           Row(
             children: [
-              const Expanded(
-                  flex: 2, child: _DataCell('--', level: _Level.secondary)),
+              const Expanded(flex: 2, child: _DataCell('--')),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${dayProfitRate >= 0 ? '+' : ''}${dayProfitRate.toStringAsFixed(2)}%',
                   color: dayProfitRate >= 0 ? Colors.red : Colors.green,
-                  level: _Level.secondary,
                 ),
               ),
               Expanded(
-                  flex: 2,
-                  child: _DataCell('${positionQuantity.toInt()}',
-                      level: _Level.secondary)),
+                  flex: 2, child: _DataCell('${positionQuantity.toInt()}')),
+              Expanded(
+                  flex: 2, child: _DataCell(currentPrice.toStringAsFixed(2))),
               Expanded(
                   flex: 2,
-                  child: _DataCell(currentPrice.toStringAsFixed(2),
-                      level: _Level.secondary)),
-              Expanded(
-                  flex: 2,
-                  child: _DataCell(availableAssets.toStringAsFixed(2),
-                      level: _Level.secondary)),
+                  child: _DataCell(availableAssets.toStringAsFixed(2))),
               Expanded(
                 flex: 2,
                 child: _DataCell(
                   '${totalProfitRate >= 0 ? '+' : ''}${totalProfitRate.toStringAsFixed(2)}%',
                   color: totalProfitRate >= 0 ? Colors.red : Colors.green,
-                  level: _Level.secondary,
                 ),
               ),
             ],
@@ -142,8 +123,6 @@ class AssetInfoPanel extends ConsumerWidget {
     );
   }
 }
-
-enum _Level { primary, secondary }
 
 class _HeaderCell extends StatelessWidget {
   final String text;
@@ -163,20 +142,17 @@ class _HeaderCell extends StatelessWidget {
 class _DataCell extends StatelessWidget {
   final String text;
   final Color? color;
-  final _Level level;
 
-  const _DataCell(this.text, {this.color, this.level = _Level.primary});
+  const _DataCell(this.text, {this.color});
 
   @override
   Widget build(BuildContext context) {
-    final base = level == _Level.primary
-        ? BattleTypography.assetPrimary
-        : BattleTypography.assetSecondary;
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
         text,
-        style: base.copyWith(color: color ?? AppTheme.fgStrong),
+        style: BattleTypography.assetPrimary
+            .copyWith(color: color ?? AppTheme.fgStrong),
         textAlign: TextAlign.center,
         maxLines: 1,
       ),
