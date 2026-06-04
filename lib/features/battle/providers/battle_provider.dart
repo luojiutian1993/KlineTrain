@@ -169,17 +169,13 @@ class Battle extends _$Battle {
       );
       final computed = cache.indicators;
 
-      // B5-v5 修复：换股时重新生成训练起始日期，确保振幅日期随股票变化
-      // 问题根源：所有股票使用相同的 startDayIndex=100，导致振幅日期固定为 2025-08-11
-      // 解决方案：换股时随机选择新的训练起始位置
-      final actualStartDayIndex =
-          _dataProcessor.generateRandomStartIndex(klineData);
-      print('🔍 [BattleProvider] 换股随机起始索引: $actualStartDayIndex');
+      // 使用 BattleInitializer 计算的起始索引（固定值，确保训练周期为150天）
+      print('🔍 [BattleProvider] 训练起始索引: $startDayIndex');
 
-      // 确保visibleStartIndex有效（使用随机起始索引）
+      // 确保visibleStartIndex有效
       final visibleStartIndex =
-          (actualStartDayIndex - BattleConfig.defaultVisibleKlineCount + 1)
-              .clamp(0, actualStartDayIndex);
+          (startDayIndex - BattleConfig.defaultVisibleKlineCount + 1)
+              .clamp(0, startDayIndex);
 
       print(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
@@ -189,9 +185,9 @@ class Battle extends _$Battle {
       // _needsReload 改为"被包含时不重载"避免重复全量加载
       await _preloadShanghaiIndexData(klineData);
 
-      // 使用随机起始索引计算振幅
+      // 使用起始索引计算振幅
       final shanghaiAmplitude =
-          await _fetchShanghaiAmplitude(klineData, actualStartDayIndex);
+          await _fetchShanghaiAmplitude(klineData, startDayIndex);
 
       state = state.copyWith(
         currentSymbol: currentSymbol,
@@ -213,9 +209,8 @@ class Battle extends _$Battle {
         precomputedMa5: computed['ma5'] as List<double>,
         precomputedMa10: computed['ma10'] as List<double>,
         precomputedMa30: computed['ma30'] as List<double>,
-        // B5-v5 修复：使用随机起始索引，确保换股时训练起始位置变化
-        currentDayIndex: actualStartDayIndex.clamp(0, klineData.length - 1),
-        initialStartIndex: actualStartDayIndex.clamp(0, klineData.length - 1),
+        currentDayIndex: startDayIndex.clamp(0, klineData.length - 1),
+        initialStartIndex: startDayIndex.clamp(0, klineData.length - 1),
         visibleStartIndex: visibleStartIndex,
         trainingDays: trainingDays,
         phase: TrainingPhase.opening,
@@ -1161,7 +1156,8 @@ class Battle extends _$Battle {
       accountBalance: result.$2,
       positionQuantity: result.$3,
       positionCost: result.$4,
-      tradePoints: [...state.tradePoints, result.$5!],
+      positionLots: result.$5,
+      tradePoints: [...state.tradePoints, result.$6!],
     );
   }
 
@@ -1171,15 +1167,16 @@ class Battle extends _$Battle {
 
     print(
         '🔵 [BattleProvider] sell: 价格=$price, 数量=$quantity, 收入=${price * quantity}');
-    print('🔵 [BattleProvider] sell: 卖出成本, 利润=${result.$5}');
+    print('🔵 [BattleProvider] sell: 卖出成本, 利润=${result.$6}');
     print('🔵 [BattleProvider] sell: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
 
     state = state.copyWith(
       accountBalance: result.$2,
       positionQuantity: result.$3,
       positionCost: result.$4,
-      totalProfitLoss: state.totalProfitLoss + result.$5,
-      tradePoints: [...state.tradePoints, result.$6!],
+      positionLots: result.$5,
+      totalProfitLoss: state.totalProfitLoss + result.$6,
+      tradePoints: [...state.tradePoints, result.$7!],
     );
   }
 
@@ -1230,7 +1227,6 @@ class Battle extends _$Battle {
   bool slideLeft() {
     final result = _viewController.slideLeft(
       state.visibleStartIndex,
-      state.initialStartIndex,
       state.visibleKlineCount,
       state.lastLeftBoundaryTime,
     );
@@ -1251,6 +1247,9 @@ class Battle extends _$Battle {
       state.currentDayIndex,
       state.visibleKlineCount,
       state.lastRightBoundaryTime,
+      maxAllowedIndex: state.isReplayMode
+          ? state.allKlineData.length - 1
+          : state.currentDayIndex,
     );
     if (result.$1) {
       state = state.copyWith(

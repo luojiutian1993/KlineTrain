@@ -87,10 +87,7 @@ class BattleInitializer {
       startDayIndex = klineData.length ~/ 2;
     }
 
-    final availableTrainingDays = klineData.length - startDayIndex;
-    final trainingDays = availableTrainingDays > 0
-        ? availableTrainingDays.clamp(1, defaultTrainingDays)
-        : 1;
+    final trainingDays = defaultTrainingDays;
 
     final visibleStartIndex = max(0, startDayIndex - visibleKlineCount + 1);
 

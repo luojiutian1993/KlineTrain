@@ -57,11 +57,10 @@ class BattleViewController {
   /// 左滑
   (bool shouldAlert, int newStart) slideLeft(
     int visibleStartIndex,
-    int initialStartIndex,
     int visibleKlineCount,
     DateTime? lastLeftBoundaryTime,
   ) {
-    final leftBoundary = max(0, initialStartIndex - visibleKlineCount + 1);
+    final leftBoundary = 0;
     final newStart = visibleStartIndex - BattleConfig.slideStepCount;
 
     if (newStart <= leftBoundary) {
@@ -77,10 +76,13 @@ class BattleViewController {
     int visibleStartIndex,
     int currentDayIndex,
     int visibleKlineCount,
-    DateTime? lastRightBoundaryTime,
-  ) {
+    DateTime? lastRightBoundaryTime, {
+    int? maxAllowedIndex,
+  }) {
+    // 使用提供的最大索引或默认使用 currentDayIndex
+    final effectiveMaxIndex = maxAllowedIndex ?? currentDayIndex;
     final maxStart =
-        (currentDayIndex + 1 - visibleKlineCount).clamp(0, currentDayIndex);
+        (effectiveMaxIndex + 1 - visibleKlineCount).clamp(0, effectiveMaxIndex);
     final newStart = visibleStartIndex + BattleConfig.slideStepCount;
 
     if (newStart >= maxStart) {

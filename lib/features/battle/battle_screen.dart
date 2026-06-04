@@ -392,7 +392,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
         macdData: notifier.displayMacdData,
         tradePoints: notifier.visibleTradePoints,
         currentOpenPrice: state.currentKline?.open,
-        positionCost: state.hasPosition ? state.positionCost : null,
+        positionCost: state.hasPosition ? state.averageCost : null,
       ),
     );
   }

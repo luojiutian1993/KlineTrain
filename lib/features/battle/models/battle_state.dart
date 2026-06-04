@@ -1,6 +1,7 @@
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
+import 'package:kline_trainer/features/battle/models/position_lot.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 import 'package:kline_trainer/shared/constants/api_endpoints.dart';
 
@@ -45,6 +46,7 @@ class BattleState {
   final double positionQuantity;
   final double positionCost;
   final double totalProfitLoss;
+  final List<PositionLot> positionLots;
 
   final List<KlineModel> allKlineData;
   final List<TradePoint> tradePoints;
@@ -102,6 +104,7 @@ class BattleState {
     this.positionQuantity = 0.0,
     this.positionCost = 0.0,
     this.totalProfitLoss = 0.0,
+    this.positionLots = const [],
     this.allKlineData = const [],
     this.tradePoints = const [],
     this.precomputedVolumes = const [],
@@ -154,6 +157,7 @@ class BattleState {
     double? positionQuantity,
     double? positionCost,
     double? totalProfitLoss,
+    List<PositionLot>? positionLots,
     List<KlineModel>? allKlineData,
     List<TradePoint>? tradePoints,
     List<VolumeData>? precomputedVolumes,
@@ -205,6 +209,7 @@ class BattleState {
       positionQuantity: positionQuantity ?? this.positionQuantity,
       positionCost: positionCost ?? this.positionCost,
       totalProfitLoss: totalProfitLoss ?? this.totalProfitLoss,
+      positionLots: positionLots ?? this.positionLots,
       allKlineData: allKlineData ?? this.allKlineData,
       tradePoints: tradePoints ?? this.tradePoints,
       precomputedVolumes: precomputedVolumes ?? this.precomputedVolumes,
@@ -245,6 +250,11 @@ class BattleState {
 
   double get positionValue => positionQuantity * (currentKline?.close ?? 0);
 
+  double get averageCost {
+    if (positionQuantity <= 0) return 0.0;
+    return positionCost / positionQuantity;
+  }
+
   KlineModel? get currentKline {
     if (allKlineData.isEmpty ||
         currentDayIndex < 0 ||
@@ -280,7 +290,7 @@ class BattleState {
   }
 
   bool get isTrainingComplete {
-    return isFinalized;
+    return currentDayIndex >= trainingEndIndex;
   }
 
   int get currentTrainingDay {
