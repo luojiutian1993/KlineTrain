@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/providers/battle_replay_service.dart';
 
 void main() {
@@ -101,7 +102,8 @@ void main() {
         currentDayIndex: 150,
         currentDayTimestamp: 1700000000000,
       );
-      expect(result.newAccountBalance, equals(5000.0 + 10000.0)); // 5000 + 100*100
+      expect(
+          result.newAccountBalance, equals(5000.0 + 10000.0)); // 5000 + 100*100
       expect(result.newPositionCost, equals(0.0));
       expect(result.newPositionQuantity, equals(0.0));
       expect(result.profitLoss, equals(500.0)); // (100-95)*100
@@ -143,7 +145,8 @@ void main() {
       final result = service.computeReplayIndices(
         klineData: klineData,
         startDate: DateTime(2020, 1, 1),
-        visibleKlineCount: 100, // CR-004: 60→100，与 BattleConfig.defaultVisibleKlineCount 一致
+        visibleKlineCount:
+            100, // CR-004: 60→100，与 BattleConfig.defaultVisibleKlineCount 一致
       );
       // CR-004: 默认 300 天历史，startDayIndex 应 >= 300
       expect(result.startDayIndex, greaterThanOrEqualTo(300));
@@ -158,6 +161,37 @@ void main() {
       );
       expect(result.startDayIndex, equals(0));
       expect(result.initialStartIndex, equals(0));
+    });
+
+    // CR-004-Fix: 复盘页面 trainingDays 显示回归测试
+    // 期望：ReplayIndices 应包含 trainingDays 字段，值 = BattleConfig.defaultTrainingDays (150)
+    test(
+        '回归: ReplayIndices.trainingDays 应等于 BattleConfig.defaultTrainingDays (150)',
+        () {
+      final klineData = List<KlineModel>.generate(
+        500,
+        (i) => KlineModel(
+          symbol: 'TEST',
+          timestamp: DateTime(2020, 1, 1)
+              .add(Duration(days: i))
+              .millisecondsSinceEpoch,
+          open: 10.0,
+          high: 11.0,
+          low: 9.0,
+          close: 10.5,
+          volume: 1000.0,
+          turnover: 10000.0,
+        ),
+      );
+      final result = service.computeReplayIndices(
+        klineData: klineData,
+        startDate: DateTime(2020, 1, 1),
+        visibleKlineCount: 100,
+      );
+      // ❌ 当前实现 ReplayIndices 没有 trainingDays 字段，期望编译失败
+      expect(result.trainingDays, equals(BattleConfig.defaultTrainingDays));
+      expect(result.trainingDays, equals(150),
+          reason: '训练步长应显示 150/150，而非 klineData.length');
     });
   });
 

@@ -4,20 +4,23 @@ import '../models/kline_model.dart';
 import '../models/trade_point_model.dart';
 import '../models/training_review_data.dart';
 import '../services/kline_data_sync_service.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:logger/logger.dart';
 
 class TrainingReviewRepository {
   static final TrainingReviewRepository instance = TrainingReviewRepository._();
-  
+
   final DatabaseService _dbService = DatabaseService.instance;
   final Logger _logger = Logger();
-  
+
   final Map<int, TrainingReviewData> _cache = {};
 
   TrainingReviewRepository._();
 
-  Future<TrainingReviewData> getReviewData(int sessionId, {bool forceRefresh = false}) async {
-    _logger.d('获取复盘数据: sessionId=$sessionId, forceRefresh=$forceRefresh, 缓存存在=${_cache.containsKey(sessionId)}');
+  Future<TrainingReviewData> getReviewData(int sessionId,
+      {bool forceRefresh = false}) async {
+    _logger.d(
+        '获取复盘数据: sessionId=$sessionId, forceRefresh=$forceRefresh, 缓存存在=${_cache.containsKey(sessionId)}');
     if (!forceRefresh && _cache.containsKey(sessionId)) {
       _logger.d('✅ 使用缓存数据: sessionId=$sessionId');
       return _cache[sessionId]!;
@@ -69,7 +72,7 @@ class TrainingReviewRepository {
       tradePoints: tradePoints,
       trades: trades,
     );
-    
+
     _cache[sessionId] = result;
     return result;
   }
@@ -79,13 +82,20 @@ class TrainingReviewRepository {
     String symbol = session.symbol;
     String period = session.period.isNotEmpty ? session.period : 'day';
 
+    // CR-004-Fix: 向前扩展 defaultHistoryDays (300) 天的历史背景
+    // 与实战页面数据模型保持一致：33 预热 + 300 历史 + 150 训练 = 483
+    // 修复前：仅查 session.startDate ~ session.endDate (训练周期 ~150 条)
+    //   导致复盘页面无历史背景，computeReplayIndices 截断 startDayIndex 到末尾
+    final extendedStartDate = session.startDate
+        .subtract(Duration(days: BattleConfig.defaultHistoryDays));
+
     _logger.d('查询K线数据: symbol=$symbol, period=$period, '
-        'start=${session.startDate}, end=${session.endDate}');
+        'start=$extendedStartDate (原${session.startDate} - ${BattleConfig.defaultHistoryDays}天), end=${session.endDate}');
 
     final klineDataList = await _dbService.klineDao.getKlineDataRange(
       symbol,
       period,
-      session.startDate,
+      extendedStartDate,
       session.endDate,
     );
 

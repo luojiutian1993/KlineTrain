@@ -804,11 +804,19 @@ class Battle extends _$Battle {
       final computed = indicatorCache.indicators;
 
       final trainingEndIndex = klineData.length - 1;
+      // CR-004-Fix: 用 computeReplayIndices 计算索引，确保 trainingDays 是配置值 (150)
+      // 修复前: trainingDays: klineData.length，导致步长显示 klineData.length/klineData.length (~283)
+      final replayIndices = _replayService.computeReplayIndices(
+        klineData: klineData,
+        startDate: session.startDate,
+        visibleKlineCount: state.visibleKlineCount,
+      );
 
       state = state.copyWith(
         isLoading: false,
         currentDayIndex: trainingEndIndex,
-        initialStartIndex: 0,
+        // CR-004-Fix: 用 computeReplayIndices 的 initialStartIndex，与 defaultHistoryDays 对齐
+        initialStartIndex: replayIndices.initialStartIndex,
         visibleStartIndex:
             max(0, trainingEndIndex - state.visibleKlineCount + 1),
         allKlineData: klineData,
@@ -830,7 +838,8 @@ class Battle extends _$Battle {
         tradePoints: tradePoints,
         accountBalance: session.currentCapital,
         totalProfitLoss: session.totalProfit ?? 0,
-        trainingDays: klineData.length,
+        // CR-004-Fix: 用配置值 (150) 替代 klineData.length
+        trainingDays: replayIndices.trainingDays,
       );
 
       print(
@@ -874,8 +883,12 @@ class Battle extends _$Battle {
         symbol: state.currentSymbol,
         marketCode: state.currentMarketCode,
         period: 'day',
+        // CR-004-Fix: 始终使用配置的训练周期天数 (150) 计算 startDate
+        // 修复前：endDate.subtract(Duration(days: state.trainingDays))
+        //   当 state.trainingStartDate=null 时，用 state.trainingDays (CR-004 前 = 283)
+        //   导致 session.startDate 错位（训练开始日 - 133 天）
         startDate: state.trainingStartDate ??
-            endDate.subtract(Duration(days: state.trainingDays)),
+            endDate.subtract(Duration(days: BattleConfig.defaultTrainingDays)),
         endDate: endDate,
         status: 'completed',
         initialCapital: Value(state.initialBalance),

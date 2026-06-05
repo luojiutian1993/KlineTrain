@@ -27,11 +27,15 @@ class ReplayIndices {
   final int startDayIndex;
   final int initialStartIndex;
   final int visibleStartIndex;
+  // CR-004-Fix: 复盘 trainingDays 应等于 BattleConfig.defaultTrainingDays (150)
+  // 修复前：loadReplayMode 用 klineData.length 赋值 trainingDays，导致步长显示 283/283
+  final int trainingDays;
 
   const ReplayIndices({
     required this.startDayIndex,
     required this.initialStartIndex,
     required this.visibleStartIndex,
+    required this.trainingDays,
   });
 }
 
@@ -98,7 +102,8 @@ class BattleReplayService {
 
     final avgCost = positionCost / positionQuantity;
     final profitLoss = (lastClosePrice - avgCost) * positionQuantity;
-    final newAccountBalance = accountBalance + lastClosePrice * positionQuantity;
+    final newAccountBalance =
+        accountBalance + lastClosePrice * positionQuantity;
 
     return LiquidationResult(
       newAccountBalance: newAccountBalance,
@@ -117,12 +122,15 @@ class BattleReplayService {
     required int visibleKlineCount,
     // CR-004: 默认值引用 BattleConfig.defaultHistoryDays (300) 替代魔数 100
     int defaultHistoryDays = BattleConfig.defaultHistoryDays,
+    // CR-004-Fix: 默认值引用 BattleConfig.defaultTrainingDays (150)
+    int defaultTrainingDays = BattleConfig.defaultTrainingDays,
   }) {
     if (klineData.isEmpty) {
       return const ReplayIndices(
         startDayIndex: 0,
         initialStartIndex: 0,
         visibleStartIndex: 0,
+        trainingDays: BattleConfig.defaultTrainingDays,
       );
     }
 
@@ -130,7 +138,8 @@ class BattleReplayService {
     for (int i = 0; i < klineData.length; i++) {
       final klineDate =
           DateTime.fromMillisecondsSinceEpoch(klineData[i].timestamp);
-      if (klineDate.isAfter(startDate) || klineDate.isAtSameMomentAs(startDate)) {
+      if (klineDate.isAfter(startDate) ||
+          klineDate.isAtSameMomentAs(startDate)) {
         startDayIndex = i;
         break;
       }
@@ -145,6 +154,7 @@ class BattleReplayService {
       startDayIndex: startDayIndex,
       initialStartIndex: startDayIndex,
       visibleStartIndex: visibleStartIndex,
+      trainingDays: defaultTrainingDays,
     );
   }
 
@@ -154,7 +164,8 @@ class BattleReplayService {
     required int trainingStartIndex,
     required int trainingEndIndex,
   }) {
-    return tradeDayIndex >= trainingStartIndex && tradeDayIndex <= trainingEndIndex;
+    return tradeDayIndex >= trainingStartIndex &&
+        tradeDayIndex <= trainingEndIndex;
   }
 
   /// 计算训练汇总
@@ -164,7 +175,8 @@ class BattleReplayService {
     required List<TradePoint> trades,
   }) {
     final totalProfitLoss = finalBalance - initialBalance;
-    final profitRate = initialBalance > 0 ? totalProfitLoss / initialBalance : 0.0;
+    final profitRate =
+        initialBalance > 0 ? totalProfitLoss / initialBalance : 0.0;
 
     // 计算盈利次数
     final buyPoints = trades.where((p) => p.isBuy).toList();

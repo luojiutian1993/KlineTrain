@@ -98,7 +98,8 @@ class StockSelector {
     // 统一引用 BattleConfig.minKlineDataDays (483)
     final totalRequiredDays = BattleConfig.minKlineDataDays;
     final preloadDays = BattleConfig.defaultHistoryDays; // 300
-    final indicatorPreloadDays = 33; // 见 AppConstants (可考虑加 BattleConfig.indicatorPreloadDays)
+    final indicatorPreloadDays =
+        33; // 见 AppConstants (可考虑加 BattleConfig.indicatorPreloadDays)
 
     final estimatedCalendarDays =
         await _tradingDayCalculator.tradingDaysToCalendarDays(

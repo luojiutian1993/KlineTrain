@@ -52,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -81,6 +81,21 @@ class AppDatabase extends _$AppDatabase {
           if (from < 5) {
             print('🔧 [Migration] 创建 indexData');
             await m.createTable(indexData);
+          }
+          if (from < 6) {
+            // CR-004-Fix: 修复老训练记录中错误的 start_date 字段
+            // 原因：saveTrainingRecordAndEnterReplay 在 state.trainingStartDate=null 时
+            //   错用 endDate - state.trainingDays (旧值 283) 计算 startDate
+            //   导致 startDate 错位（训练开始日 - 133 天）
+            // 修复：将 start_date 重新计算为 end_date - 150 days (BattleConfig.defaultTrainingDays)
+            // 注意：start_date 列是 INTEGER（unix timestamp 秒），不能直接用 datetime() 函数
+            //       会返回字符串导致类型不匹配；改用算术运算
+            await m.database.customStatement('''
+              UPDATE training_sessions
+              SET start_date = end_date - (150 * 86400)
+              WHERE (end_date - start_date) > (160 * 86400)
+                AND status = 'completed';
+            ''');
           }
           print('✅ [Migration] onUpgrade: 完成');
         },
