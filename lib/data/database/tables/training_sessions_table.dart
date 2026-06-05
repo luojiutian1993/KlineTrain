@@ -25,10 +25,12 @@ class TrainingSessions extends Table {
   DateTimeColumn get endDate => dateTime()();
 
   /// 初始资金
-  RealColumn get initialCapital => real().withDefault(const Constant(100000.0))();
+  RealColumn get initialCapital =>
+      real().withDefault(const Constant(100000.0))();
 
   /// 当前资金
-  RealColumn get currentCapital => real().withDefault(const Constant(100000.0))();
+  RealColumn get currentCapital =>
+      real().withDefault(const Constant(100000.0))();
 
   /// 总盈亏
   RealColumn get totalProfit => real().withDefault(const Constant(0.0))();
@@ -55,10 +57,12 @@ class TrainingSessions extends Table {
   RealColumn get profitLossRatio => real().withDefault(const Constant(0.0))();
 
   /// 条件单数量
-  IntColumn get conditionOrderCount => integer().withDefault(const Constant(0))();
+  IntColumn get conditionOrderCount =>
+      integer().withDefault(const Constant(0))();
 
   /// 条件单触发数
-  IntColumn get conditionOrderTriggered => integer().withDefault(const Constant(0))();
+  IntColumn get conditionOrderTriggered =>
+      integer().withDefault(const Constant(0))();
 
   /// 使用的策略 (JSON)
   TextColumn get strategyUsed => text().nullable()();
@@ -74,6 +78,10 @@ class TrainingSessions extends Table {
 
   /// 训练时长(分钟)
   IntColumn get duration => integer().withDefault(const Constant(0))();
+
+  /// 初始索引（CR-004-Fix-Round5）
+  /// 保存实战时的 initialStartIndex，确保复盘时索引一致
+  IntColumn get initialStartIndex => integer().nullable()();
 
   /// 创建时间
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();

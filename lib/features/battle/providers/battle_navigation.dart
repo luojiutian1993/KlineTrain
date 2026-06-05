@@ -56,16 +56,23 @@ class BattleNavigation {
       return (false, false, false);
     }
 
-    // CR-004-Fix-Round4-Bug3/4: 当用户位于最后一天且未完成时，直接触发训练结束
-    // 不再依赖 phase == closing 条件，避免 opening 阶段点击"下一步"时无法触发清算
-    if (state.currentDayIndex == state.trainingEndIndex) {
-      return (true, false, false);
-    }
-
-    // 以下逻辑仅在非最后一天时执行
+    // CR-004-Fix-Round5: 统一使用 >= 判断训练是否完成
+    // 问题：使用 == 时，当 currentDayIndex=448, phase=closing 点击"下一步"前进到 449
+    //       但前进之前没有检查，导致没有触发 _handleTrainingEnd
+    // 修复：在 closing 阶段前进之前检查前进后是否会超过 trainingEndIndex
     if (state.phase == TrainingPhase.opening) {
+      // opening 阶段：检查是否已经在最后一天
+      if (state.currentDayIndex >= state.trainingEndIndex) {
+        return (true, false, false);
+      }
+      // opening 阶段点击"下一步"只设置 closing，不前进
       return (false, false, true);
     } else {
+      // closing 阶段：检查前进后是否会超过 trainingEndIndex
+      if (state.currentDayIndex + 1 > state.trainingEndIndex) {
+        // 前进后会超过训练终点，触发训练结束
+        return (true, false, false);
+      }
       if (state.currentDayIndex < state.allKlineData.length - 1) {
         return (false, true, false);
       }

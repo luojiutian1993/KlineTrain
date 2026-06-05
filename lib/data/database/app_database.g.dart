@@ -5883,6 +5883,12 @@ class $TrainingSessionsTable extends TrainingSessions
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _initialStartIndexMeta =
+      const VerificationMeta('initialStartIndex');
+  @override
+  late final GeneratedColumn<int> initialStartIndex = GeneratedColumn<int>(
+      'initial_start_index', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -5925,6 +5931,7 @@ class $TrainingSessionsTable extends TrainingSessions
         startTime,
         endTime,
         duration,
+        initialStartIndex,
         createdAt,
         updatedAt
       ];
@@ -6072,6 +6079,12 @@ class $TrainingSessionsTable extends TrainingSessions
       context.handle(_durationMeta,
           duration.isAcceptableOrUnknown(data['duration']!, _durationMeta));
     }
+    if (data.containsKey('initial_start_index')) {
+      context.handle(
+          _initialStartIndexMeta,
+          initialStartIndex.isAcceptableOrUnknown(
+              data['initial_start_index']!, _initialStartIndexMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -6138,6 +6151,8 @@ class $TrainingSessionsTable extends TrainingSessions
           .read(DriftSqlType.dateTime, data['${effectivePrefix}end_time']),
       duration: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}duration'])!,
+      initialStartIndex: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}initial_start_index']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -6224,6 +6239,10 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
   /// 训练时长(分钟)
   final int duration;
 
+  /// 初始索引（CR-004-Fix-Round5）
+  /// 保存实战时的 initialStartIndex，确保复盘时索引一致
+  final int? initialStartIndex;
+
   /// 创建时间
   final DateTime createdAt;
 
@@ -6254,6 +6273,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       this.startTime,
       this.endTime,
       required this.duration,
+      this.initialStartIndex,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -6289,6 +6309,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       map['end_time'] = Variable<DateTime>(endTime);
     }
     map['duration'] = Variable<int>(duration);
+    if (!nullToAbsent || initialStartIndex != null) {
+      map['initial_start_index'] = Variable<int>(initialStartIndex);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -6326,6 +6349,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           ? const Value.absent()
           : Value(endTime),
       duration: Value(duration),
+      initialStartIndex: initialStartIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(initialStartIndex),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -6361,6 +6387,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       startTime: serializer.fromJson<DateTime?>(json['startTime']),
       endTime: serializer.fromJson<DateTime?>(json['endTime']),
       duration: serializer.fromJson<int>(json['duration']),
+      initialStartIndex: serializer.fromJson<int?>(json['initialStartIndex']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -6394,6 +6421,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       'startTime': serializer.toJson<DateTime?>(startTime),
       'endTime': serializer.toJson<DateTime?>(endTime),
       'duration': serializer.toJson<int>(duration),
+      'initialStartIndex': serializer.toJson<int?>(initialStartIndex),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -6424,6 +6452,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           Value<DateTime?> startTime = const Value.absent(),
           Value<DateTime?> endTime = const Value.absent(),
           int? duration,
+          Value<int?> initialStartIndex = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       TrainingSession(
@@ -6453,6 +6482,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
         startTime: startTime.present ? startTime.value : this.startTime,
         endTime: endTime.present ? endTime.value : this.endTime,
         duration: duration ?? this.duration,
+        initialStartIndex: initialStartIndex.present
+            ? initialStartIndex.value
+            : this.initialStartIndex,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -6501,6 +6533,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       startTime: data.startTime.present ? data.startTime.value : this.startTime,
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
       duration: data.duration.present ? data.duration.value : this.duration,
+      initialStartIndex: data.initialStartIndex.present
+          ? data.initialStartIndex.value
+          : this.initialStartIndex,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -6533,6 +6568,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('duration: $duration, ')
+          ..write('initialStartIndex: $initialStartIndex, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -6565,6 +6601,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
         startTime,
         endTime,
         duration,
+        initialStartIndex,
         createdAt,
         updatedAt
       ]);
@@ -6596,6 +6633,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.duration == this.duration &&
+          other.initialStartIndex == this.initialStartIndex &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -6625,6 +6663,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
   final Value<DateTime?> startTime;
   final Value<DateTime?> endTime;
   final Value<int> duration;
+  final Value<int?> initialStartIndex;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const TrainingSessionsCompanion({
@@ -6652,6 +6691,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.duration = const Value.absent(),
+    this.initialStartIndex = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -6680,6 +6720,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.duration = const Value.absent(),
+    this.initialStartIndex = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   })  : userId = Value(userId),
@@ -6714,6 +6755,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     Expression<DateTime>? startTime,
     Expression<DateTime>? endTime,
     Expression<int>? duration,
+    Expression<int>? initialStartIndex,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -6744,6 +6786,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
       if (duration != null) 'duration': duration,
+      if (initialStartIndex != null) 'initial_start_index': initialStartIndex,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -6774,6 +6817,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       Value<DateTime?>? startTime,
       Value<DateTime?>? endTime,
       Value<int>? duration,
+      Value<int?>? initialStartIndex,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt}) {
     return TrainingSessionsCompanion(
@@ -6802,6 +6846,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       duration: duration ?? this.duration,
+      initialStartIndex: initialStartIndex ?? this.initialStartIndex,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -6883,6 +6928,9 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     if (duration.present) {
       map['duration'] = Variable<int>(duration.value);
     }
+    if (initialStartIndex.present) {
+      map['initial_start_index'] = Variable<int>(initialStartIndex.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -6919,6 +6967,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('duration: $duration, ')
+          ..write('initialStartIndex: $initialStartIndex, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -18095,6 +18144,7 @@ typedef $$TrainingSessionsTableCreateCompanionBuilder
   Value<DateTime?> startTime,
   Value<DateTime?> endTime,
   Value<int> duration,
+  Value<int?> initialStartIndex,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
 });
@@ -18124,6 +18174,7 @@ typedef $$TrainingSessionsTableUpdateCompanionBuilder
   Value<DateTime?> startTime,
   Value<DateTime?> endTime,
   Value<int> duration,
+  Value<int?> initialStartIndex,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
 });
@@ -18310,6 +18361,10 @@ class $$TrainingSessionsTableFilterComposer
 
   ColumnFilters<int> get duration => $composableBuilder(
       column: $table.duration, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get initialStartIndex => $composableBuilder(
+      column: $table.initialStartIndex,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -18528,6 +18583,10 @@ class $$TrainingSessionsTableOrderingComposer
   ColumnOrderings<int> get duration => $composableBuilder(
       column: $table.duration, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get initialStartIndex => $composableBuilder(
+      column: $table.initialStartIndex,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -18632,6 +18691,9 @@ class $$TrainingSessionsTableAnnotationComposer
 
   GeneratedColumn<int> get duration =>
       $composableBuilder(column: $table.duration, builder: (column) => column);
+
+  GeneratedColumn<int> get initialStartIndex => $composableBuilder(
+      column: $table.initialStartIndex, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -18820,6 +18882,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             Value<DateTime?> startTime = const Value.absent(),
             Value<DateTime?> endTime = const Value.absent(),
             Value<int> duration = const Value.absent(),
+            Value<int?> initialStartIndex = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
@@ -18848,6 +18911,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             duration: duration,
+            initialStartIndex: initialStartIndex,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),
@@ -18876,6 +18940,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             Value<DateTime?> startTime = const Value.absent(),
             Value<DateTime?> endTime = const Value.absent(),
             Value<int> duration = const Value.absent(),
+            Value<int?> initialStartIndex = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
@@ -18904,6 +18969,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             duration: duration,
+            initialStartIndex: initialStartIndex,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),

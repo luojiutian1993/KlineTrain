@@ -223,63 +223,70 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
   void _showTrainingCompleteDialog() {
     final state = ref.read(battleProvider);
-    final finalCapital = state.accountBalance + state.positionValue;
-    final profitRate =
-        (finalCapital - state.initialBalance) / state.initialBalance * 100;
-    final winCount = _calculateWinCount(state);
-
     _showTrainingCompleteToast(state);
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.celebration, color: Colors.amber),
-            SizedBox(width: 8),
-            Text('训练结束'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('恭喜完成 ${state.trainingDays} 天训练！'),
-            const SizedBox(height: 16),
-            _buildStatRow('最终收益',
-                '${state.totalProfitLoss >= 0 ? '+' : ''}${state.totalProfitLoss.toStringAsFixed(2)}'),
-            _buildStatRow('收益率',
-                '${profitRate >= 0 ? '+' : ''}${profitRate.toStringAsFixed(2)}%'),
-            _buildStatRow('交易次数', '${state.tradePoints.length}'),
-            if (state.tradePoints.isNotEmpty)
-              _buildStatRow('胜率',
-                  '${(winCount / state.tradePoints.length * 100).toStringAsFixed(1)}%'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ref.read(battleProvider.notifier).initializeRandom();
-            },
-            child: const Text('重新开始'),
+    // CR-004-Fix-Round5: 使用 microtask 延迟读取最新 state
+    // 确保清算 tradePoint 已添加到 state.tradePoints
+    Future.microtask(() {
+      final latestState = ref.read(battleProvider);
+      final finalCapital =
+          latestState.accountBalance + latestState.positionValue;
+      final profitRate = (finalCapital - latestState.initialBalance) /
+          latestState.initialBalance *
+          100;
+      final winCount = _calculateWinCount(latestState);
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.celebration, color: Colors.amber),
+              SizedBox(width: 8),
+              Text('训练结束'),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await ref
-                  .read(battleProvider.notifier)
-                  .saveTrainingRecordAndEnterReplay();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accent,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('恭喜完成 ${latestState.trainingDays} 天训练！'),
+              const SizedBox(height: 16),
+              _buildStatRow('最终收益',
+                  '${latestState.totalProfitLoss >= 0 ? '+' : ''}${latestState.totalProfitLoss.toStringAsFixed(2)}'),
+              _buildStatRow('收益率',
+                  '${profitRate >= 0 ? '+' : ''}${profitRate.toStringAsFixed(2)}%'),
+              _buildStatRow('交易次数', '${latestState.tradePoints.length}'),
+              if (latestState.tradePoints.isNotEmpty)
+                _buildStatRow('胜率',
+                    '${(winCount / latestState.tradePoints.length * 100).toStringAsFixed(1)}%'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                ref.read(battleProvider.notifier).initializeRandom();
+              },
+              child: const Text('重新开始'),
             ),
-            child: const Text('查看复盘'),
-          ),
-        ],
-      ),
-    );
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                await ref
+                    .read(battleProvider.notifier)
+                    .saveTrainingRecordAndEnterReplay();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accent,
+              ),
+              child: const Text('查看复盘'),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   void _showTrainingCompleteToast(BattleState state) {

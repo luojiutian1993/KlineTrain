@@ -52,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +96,16 @@ class AppDatabase extends _$AppDatabase {
               WHERE (end_date - start_date) > (160 * 86400)
                 AND status = 'completed';
             ''');
+          }
+          // CR-004-Fix-Round5: 新增 initial_start_index 字段
+          // 用于保存实战时的 initialStartIndex，确保复盘时索引一致
+          if (from < 7) {
+            print(
+                '🔧 [Migration] training_sessions 表增加 initial_start_index 字段');
+            await m.addColumn(
+                trainingSessions, trainingSessions.initialStartIndex);
+            // 老数据不需要回填，复盘时会通过 session.startDate 计算得出
+            print('🔧 [Migration] initial_start_index 字段添加完成');
           }
           print('✅ [Migration] onUpgrade: 完成');
         },
