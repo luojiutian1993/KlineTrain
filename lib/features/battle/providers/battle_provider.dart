@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:kline_trainer/data/cache/replay_cache.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:intl/intl.dart';
+import 'package:kline_trainer/shared/utils/debug_log_manager.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
@@ -744,9 +745,9 @@ class Battle extends _$Battle {
       final endTime = now;
       final startTime = now.subtract(Duration(days: totalDataDays + 60));
 
-      print('🔵🔵🔵 [loadReplayMode] CR004-Fix-Round5: 加载K线数据方式修复');
-      print(
-          '🔵🔵🔵 [loadReplayMode] 查询范围: $startTime ~ $endTime (总数据天数: $totalDataDays)');
+      DebugLogManager.log(DebugLogCategory.replayLoad, 'CR004-Fix-Round5: 加载K线数据方式修复');
+      DebugLogManager.log(
+          DebugLogCategory.replayLoad, '查询范围: $startTime ~ $endTime (总数据天数: $totalDataDays)');
 
       // 优先从 ReplayCache 获取K线数据
       var klineData = cache.getKline(session.symbol, startTime, endTime);
@@ -826,12 +827,12 @@ class Battle extends _$Battle {
       if (session.initialStartIndex != null &&
           session.initialStartIndex! < klineData.length) {
         usedStartIndex = session.initialStartIndex!;
-        print(
-            '🔵🔵🔵 [loadReplayMode] 使用 session.initialStartIndex: $usedStartIndex');
+        DebugLogManager.log(
+            DebugLogCategory.replayLoad, '使用 session.initialStartIndex: $usedStartIndex');
       } else {
         usedStartIndex =
             max(0, klineData.length - BattleConfig.defaultTrainingDays);
-        print('🔵🔵🔵 [loadReplayMode] 使用计算值 usedStartIndex: $usedStartIndex');
+        DebugLogManager.log(DebugLogCategory.replayLoad, '使用计算值 usedStartIndex: $usedStartIndex');
       }
 
       // CR-004-Fix: 用 computeReplayIndices 计算索引，确保 trainingDays 是配置值 (150)
@@ -1117,12 +1118,12 @@ class Battle extends _$Battle {
 
     final (handleEnd, nextDayFlag, setClosing) =
         _navigation.handleNextStep(state);
-    print(
-        '🔵🔵🔵 [handleNextStep] handleEnd=$handleEnd, nextDayFlag=$nextDayFlag, setClosing=$setClosing');
-    print(
-        '🔵🔵🔵 [handleNextStep] currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
-    print(
-        '🔵🔵🔵 [handleNextStep] isFinalized=${state.isFinalized}, positionQuantity=${state.positionQuantity}');
+    DebugLogManager.log(
+        DebugLogCategory.navigation, 'handleEnd=$handleEnd, nextDayFlag=$nextDayFlag, setClosing=$setClosing');
+    DebugLogManager.log(
+        DebugLogCategory.navigation, 'currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
+    DebugLogManager.log(
+        DebugLogCategory.navigation, 'isFinalized=${state.isFinalized}, positionQuantity=${state.positionQuantity}');
     if (handleEnd) {
       // CR-004-Fix-Round2: 必须 await,确保 state.tradePoints 包含清算 tradePoint
       await _handleTrainingEnd();
@@ -1136,8 +1137,8 @@ class Battle extends _$Battle {
       // 场景：closing 阶段点击"下一步"前进一天
       //       如果前进后 currentDayIndex >= trainingEndIndex，需要触发训练结束
       if (state.currentDayIndex >= state.trainingEndIndex) {
-        print(
-            '🔵🔵🔵 [handleNextStep] nextDay 后 currentDayIndex=${state.currentDayIndex} >= trainingEndIndex=${state.trainingEndIndex}，触发 _handleTrainingEnd');
+        DebugLogManager.log(
+            DebugLogCategory.navigation, 'nextDay 后 currentDayIndex=${state.currentDayIndex} >= trainingEndIndex=${state.trainingEndIndex}，触发 _handleTrainingEnd');
         await _handleTrainingEnd();
         return;
       }
@@ -1150,11 +1151,11 @@ class Battle extends _$Battle {
   /// 返回 Future<void> 让 handleNextStep 能 await,确保 state.tradePoints
   /// 在 UI rebuild 前已包含清算 tradePoint
   Future<void> _handleTrainingEnd() async {
-    print('🔵🔵🔵 [_handleTrainingEnd] 开始执行');
-    print('🔵🔵🔵 [_handleTrainingEnd] 持仓数量: ${state.positionQuantity}');
-    print('🔵🔵🔵 [_handleTrainingEnd] isFinalized: ${state.isFinalized}');
-    print(
-        '🔵🔵🔵 [_handleTrainingEnd] tradePoints.length: ${state.tradePoints.length}');
+    DebugLogManager.log(DebugLogCategory.trainingEnd, '开始执行');
+    DebugLogManager.log(DebugLogCategory.trainingEnd, '持仓数量: ${state.positionQuantity}');
+    DebugLogManager.log(DebugLogCategory.trainingEnd, 'isFinalized: ${state.isFinalized}');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, 'tradePoints.length: ${state.tradePoints.length}');
 
     // CR-004-Fix-Round5: 先设置 isFinalized = true，确保 shouldAutoLiquidate 能正确判断
     // 修复问题：isFinalized 在清算后才设置，导致清算被跳过
@@ -1162,21 +1163,21 @@ class Battle extends _$Battle {
       phase: TrainingPhase.closing,
       isFinalized: true,
     );
-    print('🔵🔵🔵 [_handleTrainingEnd] 已更新 state.isFinalized = true');
+    DebugLogManager.log(DebugLogCategory.trainingEnd, '已更新 state.isFinalized = true');
 
     // 委托给 BattleReplayService 判断是否需要自动清算
     if (_replayService.shouldAutoLiquidate(
       hasPosition: state.positionQuantity > 0,
       isFinalized: true,
     )) {
-      print('🔵🔵🔵 [_handleTrainingEnd] 调用 _executeAutoLiquidation()');
+      DebugLogManager.log(DebugLogCategory.trainingEnd, '调用 _executeAutoLiquidation()');
       await _executeAutoLiquidation();
-      print(
-          '🔵🔵🔵 [_handleTrainingEnd] 清算完成，tradePoints.length: ${state.tradePoints.length}');
+      DebugLogManager.log(
+          DebugLogCategory.trainingEnd, '清算完成，tradePoints.length: ${state.tradePoints.length}');
     } else {
-      print('🔵🔵🔵 [_handleTrainingEnd] 没有持仓，跳过清算');
+      DebugLogManager.log(DebugLogCategory.trainingEnd, '没有持仓，跳过清算');
     }
-    print('🔵🔵🔵 [_handleTrainingEnd] 执行完成');
+    DebugLogManager.log(DebugLogCategory.trainingEnd, '执行完成');
   }
 
   Future<void> _executeAutoLiquidation() async {
@@ -1249,16 +1250,16 @@ class Battle extends _$Battle {
 
     // 调整可见范围，确保最后一天（清算日）可见
     // CR-004-Fix-Round5: 调试 visibleKlineCount
-    print(
-        '🔵🔵🔵 [_liquidateAllPositions] visibleKlineCount=${state.visibleKlineCount}');
-    print(
-        '🔵🔵🔵 [_liquidateAllPositions] 计算: max(0, $index - ${state.visibleKlineCount} + 1)');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, 'visibleKlineCount=${state.visibleKlineCount}');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, '计算: max(0, $index - ${state.visibleKlineCount} + 1)');
 
     final newVisibleStartIndex = max(0, index - state.visibleKlineCount + 1);
-    print(
-        '🔵🔵🔵 [_liquidateAllPositions] newVisibleStartIndex=$newVisibleStartIndex');
-    print(
-        '🔵🔵🔵 [_liquidateAllPositions] 清算索引=$index 是否在可见范围 [$newVisibleStartIndex, ${newVisibleStartIndex + state.visibleKlineCount - 1}] 内: ${index >= newVisibleStartIndex && index < newVisibleStartIndex + state.visibleKlineCount}');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, 'newVisibleStartIndex=$newVisibleStartIndex');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, '清算索引=$index 是否在可见范围 [$newVisibleStartIndex, ${newVisibleStartIndex + state.visibleKlineCount - 1}] 内: ${index >= newVisibleStartIndex && index < newVisibleStartIndex + state.visibleKlineCount}');
 
     state = state.copyWith(
       visibleStartIndex: newVisibleStartIndex,
