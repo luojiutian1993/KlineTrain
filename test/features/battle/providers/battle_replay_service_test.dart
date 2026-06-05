@@ -128,7 +128,7 @@ void main() {
 
     test('正常情况：基于 startDate 查找索引', () {
       final klineData = List<KlineModel>.generate(
-        500, // CR-004: 300→500，确保有足够数据让 startDayIndex 命中 defaultHistoryDays (300)
+        500, // CR-004-Fix: 500 条数据，确保训练起点查找不会越界
         (i) => KlineModel(
           symbol: 'TEST',
           timestamp: DateTime(2020, 1, 1)
@@ -148,8 +148,13 @@ void main() {
         visibleKlineCount:
             100, // CR-004: 60→100，与 BattleConfig.defaultVisibleKlineCount 一致
       );
-      // CR-004: 默认 300 天历史，startDayIndex 应 >= 300
-      expect(result.startDayIndex, greaterThanOrEqualTo(300));
+      // CR-004-Fix: 训练起点 = foundIdx（即 startDate 在数据数组中的索引）
+      // startDate=2020-01-01, 数据从 2020-01-01 开始 → startDayIndex=0
+      // 修复前（错误）：max(300, 0) = 300，把训练起点推到数据末尾
+      // 修复后（正确）：startDayIndex = 0（即 startDate 在数据数组中的位置）
+      expect(result.startDayIndex, equals(0),
+          reason:
+              'CR-004-Fix: 训练起点应等于 foundIdx,不再使用 max(defaultHistoryDays, foundIdx)');
       expect(result.startDayIndex, lessThan(500));
     });
 

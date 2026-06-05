@@ -726,10 +726,21 @@ class Battle extends _$Battle {
         return;
       }
 
-      final startTime = session.startDate!.subtract(const Duration(days: 220));
+      // CR-004-Fix-Round3: 扩展数据缓冲
+      // 旧值 220 天（日历日）≈ 150 交易日历史 + 150 训练 = 300 交易日
+      // 问题：训练起点 foundIdx 约 150，max(defaultHistoryDays=300, foundIdx=150) = 300
+      //       但数据只有 300 条，min(300, 299) = 299 → 把训练起点推到数据末尾
+      //       导致复盘默认视图跳过整个训练周期、步长显示 1/150、S 标记不可见
+      // 新值：使用 BattleConfig.defaultHistoryDays (300) 作为日历日 + 50% 周末节假日缓冲
+      //       300 * 1.5 = 450 日历日 ≈ 300 交易日历史 + 150 训练 = 450 交易日
+      //       此时 foundIdx 约 300，max(300, 300) = 300，正确对齐训练起点
+      final historyBufferDays = (BattleConfig.defaultHistoryDays * 1.5).ceil();
+      final startTime =
+          session.startDate!.subtract(Duration(days: historyBufferDays));
       final endTime = session.endDate!.add(const Duration(days: 30));
 
-      print('🔵 [loadReplayMode] 加载K线数据: $startTime ~ $endTime');
+      print(
+          '🔵 [loadReplayMode] 加载K线数据: $startTime ~ $endTime (历史缓冲: $historyBufferDays 天)');
 
       // 优先从 ReplayCache 获取K线数据
       var klineData = cache.getKline(session.symbol, startTime, endTime);
@@ -803,7 +814,6 @@ class Battle extends _$Battle {
       );
       final computed = indicatorCache.indicators;
 
-      final trainingEndIndex = klineData.length - 1;
       // CR-004-Fix: 用 computeReplayIndices 计算索引，确保 trainingDays 是配置值 (150)
       // 修复前: trainingDays: klineData.length，导致步长显示 klineData.length/klineData.length (~283)
       final replayIndices = _replayService.computeReplayIndices(
@@ -812,13 +822,32 @@ class Battle extends _$Battle {
         visibleKlineCount: state.visibleKlineCount,
       );
 
+      // CR-004-Fix-Round4: currentDayIndex 必须严格等于 trainingEndIndex
+      // 修复前：currentDayIndex = klineData.length - 1（可能 != 训练周期最后一天）
+      //   场景：K线数据 320 条（300 历史 + 150 训练但只查到 320），foundIdx=300
+      //         trainingEndIndex = 300 + 150 - 1 = 449
+      //         但 klineData.length - 1 = 319
+      //         currentDayIndex (319) < trainingEndIndex (449)
+      //         → 步长显示 (319 - 300 + 1) = 20/150（最后一天被裁切）
+      // 修复后：currentDayIndex = min(foundIdx + trainingDays - 1, klineData.length - 1)
+      //   确保指向训练周期最后一天（如果数据足够），否则取数据末尾
+      final computedTrainingEndIndex =
+          replayIndices.startDayIndex + replayIndices.trainingDays - 1;
+      final clampedTrainingEndIndex =
+          computedTrainingEndIndex < klineData.length
+              ? computedTrainingEndIndex
+              : klineData.length - 1;
+
       state = state.copyWith(
         isLoading: false,
-        currentDayIndex: trainingEndIndex,
+        // CR-004-Fix-Round4: 严格指向训练周期最后一天
+        currentDayIndex: clampedTrainingEndIndex,
         // CR-004-Fix: 用 computeReplayIndices 的 initialStartIndex，与 defaultHistoryDays 对齐
         initialStartIndex: replayIndices.initialStartIndex,
-        visibleStartIndex:
-            max(0, trainingEndIndex - state.visibleKlineCount + 1),
+        // CR-004-Fix-Round4: visibleStartIndex 来自 computeReplayIndices
+        //   - 包含 50 天指标预热（修复 Bug#2：MACD 等指标最左侧横线）
+        //   - 确保训练周期最后一天在可见窗口内
+        visibleStartIndex: replayIndices.visibleStartIndex,
         allKlineData: klineData,
         precomputedVolumes: computed['volumes'] as List<VolumeData>,
         precomputedMacd: computed['macd'] as List<MacdData>,
@@ -858,6 +887,17 @@ class Battle extends _$Battle {
     final dbService = DatabaseService.instance;
     final now = DateTime.now();
     const defaultUserId = 1;
+
+    // CR-004-Fix-Round2: 防御性补清算
+    // 场景：_handleTrainingEnd 中止于 race condition (e.g. isReplayMode 误判)
+    // 如果进入保存时 state.positionQuantity 仍 > 0 且非复盘模式,执行清算
+    if (state.positionQuantity > 0 && !state.isReplayMode) {
+      print(
+          '⚠️ [saveTrainingRecordAndEnterReplay] 检测到未清算持仓: ${state.positionQuantity} 股, 触发防御性补清算');
+      await _executeAutoLiquidation();
+      print(
+          '✅ [saveTrainingRecordAndEnterReplay] 防御性清算完成, tradePoint 总数: ${state.tradePoints.length}');
+    }
 
     final finalCapital = state.accountBalance + state.positionValue;
 
@@ -905,6 +945,12 @@ class Battle extends _$Battle {
     final tradeList = <Trade>[];
     for (final point in state.tradePoints) {
       final tradeDateStr = DateFormat('yyyy-MM-dd').format(point.date);
+      // CR-004-Fix-Round4: 清算 tradePoint 标记 triggerSource='system'
+      // 修复 Bug#3：训练详情页"清算"标签
+      // 修复 Bug#4：复盘/详情页区分"清算 S" 与"普通 S"
+      // 判断标准：清算 tradePoint 的 label 包含"清算"字样（由 _liquidateAllPositions 创建）
+      final isLiquidation = point.label.contains('清算');
+      final triggerSourceValue = isLiquidation ? 'system' : 'manual';
       final tradeId = await dbService.trainingDao.addTrade(
         TradesCompanion.insert(
           sessionId: sessionId,
@@ -916,6 +962,8 @@ class Battle extends _$Battle {
           quantity: point.quantity.toInt(),
           amount: point.price * point.quantity,
           tradeDate: tradeDateStr,
+          // CR-004-Fix-Round4: 写入 triggerSource 以区分清算/手动交易
+          triggerSource: Value(triggerSourceValue),
           createdAt: Value(now),
         ),
       );
@@ -934,6 +982,8 @@ class Battle extends _$Battle {
         fee: 0.0,
         profit: 0.0,
         profitRate: 0.0,
+        // CR-004-Fix-Round4: 同步 triggerSource 到内存 Trade
+        triggerSource: triggerSourceValue,
         tradeDate: tradeDateStr,
         createdAt: now,
       ));
@@ -1023,7 +1073,15 @@ class Battle extends _$Battle {
     Future.microtask(() => _updateShanghaiAmplitude());
   }
 
-  void handleNextStep() {
+  /// 处理下一步（CR-004-Fix-Round2: 修复 race condition）
+  ///
+  /// 修复历史：
+  /// - v1.0: handleNextStep 同步调用 _handleTrainingEnd() 但不 await
+  ///   导致 UI 立即 rebuild 显示 isTrainingComplete=true → Dialog
+  ///   用户点击"查看复盘"时,清算 await 链可能未完成,tradePoint 丢失到 DB
+  /// - v1.1: 改为 async,在 handleEnd 时 await _handleTrainingEnd()
+  ///   保证清算 tradePoint 已添加到 state.tradePoints 后,UI 才 rebuild
+  Future<void> handleNextStep() async {
     if (state.isReplayMode) {
       final (setClosing, nextDayAndOpen) =
           _navigation.handleReplayNextStep(state);
@@ -1039,7 +1097,8 @@ class Battle extends _$Battle {
     final (handleEnd, nextDayFlag, setClosing) =
         _navigation.handleNextStep(state);
     if (handleEnd) {
-      _handleTrainingEnd();
+      // CR-004-Fix-Round2: 必须 await,确保 state.tradePoints 包含清算 tradePoint
+      await _handleTrainingEnd();
       return;
     }
     if (setClosing) {
@@ -1050,7 +1109,11 @@ class Battle extends _$Battle {
     }
   }
 
-  void _handleTrainingEnd() async {
+  /// 处理训练结束（CR-004-Fix-Round2: 修复 race condition）
+  ///
+  /// 返回 Future<void> 让 handleNextStep 能 await,确保 state.tradePoints
+  /// 在 UI rebuild 前已包含清算 tradePoint
+  Future<void> _handleTrainingEnd() async {
     print('🔵 [BattleProvider] 开始处理训练结束，持仓数量: ${state.positionQuantity}');
     // 委托给 BattleReplayService 判断是否需要自动清算
     if (_replayService.shouldAutoLiquidate(

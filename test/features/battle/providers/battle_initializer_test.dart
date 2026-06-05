@@ -202,7 +202,8 @@ void main() {
         scenario: BattleEntryScenario.newTrainingFromReplay,
         initialBalance: 100000.0,
       );
-      expect(update.entryScenario, equals(BattleEntryScenario.newTrainingFromReplay));
+      expect(update.entryScenario,
+          equals(BattleEntryScenario.newTrainingFromReplay));
       expect(update.shouldClearFilterCriteria, isTrue);
       expect(update.isReplayMode, isFalse);
       expect(update.tradePoints, isEmpty);

@@ -35,22 +35,34 @@ class BattleNavigation {
   }
 
   /// 处理下一步
-  (bool shouldHandleTrainingEnd, bool shouldNextDay, bool shouldSetPhaseClosing) handleNextStep(
+  ///
+  /// 修复 Bug#3/4 根因：
+  /// - 原逻辑: currentDayIndex == trainingEndIndex && phase == closing → 需 closing 阶段
+  /// - 但 phase == closing 时才会触发，导致 opening 阶段点击"下一步"无法触发清算
+  ///
+  /// 修复后逻辑：
+  /// - 当 currentDayIndex == trainingEndIndex 且未完成时，无论 phase，直接触发训练结束
+  /// - 如果已完成 (isFinalized=true)，不再重复触发
+  (bool shouldHandleTrainingEnd, bool shouldNextDay, bool shouldSetPhaseClosing)
+      handleNextStep(
     BattleState state,
   ) {
     if (state.isReplayMode) {
       return (false, false, false);
     }
 
-    if (state.currentDayIndex == state.trainingEndIndex && state.phase == TrainingPhase.closing) {
-      return (true, false, false);
-    }
-
-    if (state.isTrainingComplete) {
-      print('🔵 [BattleNavigation] 训练已完成，不再推进');
+    // 如果训练已完成 (isFinalized=true)，不再做任何操作
+    if (state.isFinalized) {
       return (false, false, false);
     }
 
+    // CR-004-Fix-Round4-Bug3/4: 当用户位于最后一天且未完成时，直接触发训练结束
+    // 不再依赖 phase == closing 条件，避免 opening 阶段点击"下一步"时无法触发清算
+    if (state.currentDayIndex == state.trainingEndIndex) {
+      return (true, false, false);
+    }
+
+    // 以下逻辑仅在非最后一天时执行
     if (state.phase == TrainingPhase.opening) {
       return (false, false, true);
     } else {
@@ -63,7 +75,8 @@ class BattleNavigation {
   }
 
   /// 处理复盘模式下的下一步
-  (bool shouldSetPhaseClosing, bool shouldNextDayAndSetPhaseOpening) handleReplayNextStep(
+  (bool shouldSetPhaseClosing, bool shouldNextDayAndSetPhaseOpening)
+      handleReplayNextStep(
     BattleState state,
   ) {
     if (state.phase == TrainingPhase.opening) {
@@ -84,6 +97,6 @@ class BattleNavigation {
   /// 检查是否可以继续推进
   bool canProceed(BattleState state) {
     return state.currentDayIndex < state.allKlineData.length - 1 &&
-           state.currentDayIndex < state.trainingEndIndex;
+        state.currentDayIndex < state.trainingEndIndex;
   }
 }

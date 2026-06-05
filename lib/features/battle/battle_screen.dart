@@ -460,9 +460,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
                   isComplete || isReplay ? '已完成' : '下一步',
                   shouldDisableActions
                       ? () {}
-                      : () {
+                      : () async {
+                          // CR-004-Fix-Round2: await handleNextStep
+                          // 确保训练结束处理(自动清算)完成后再返回
+                          // 修复 race condition: 清算 tradePoint 丢失到 DB
                           _hasShownTrainingCompleteDialog = false;
-                          ref.read(battleProvider.notifier).handleNextStep();
+                          await ref
+                              .read(battleProvider.notifier)
+                              .handleNextStep();
                         },
                   shouldDisableActions ? Colors.grey : AppTheme.accent,
                   Colors.white)),

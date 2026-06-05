@@ -22,9 +22,8 @@ BattleState _makeState({
     500,
     (i) => KlineModel(
       symbol: 'TEST',
-      timestamp: DateTime(2020, 1, 1)
-          .add(Duration(days: i))
-          .millisecondsSinceEpoch,
+      timestamp:
+          DateTime(2020, 1, 1).add(Duration(days: i)).millisecondsSinceEpoch,
       open: 10.0,
       high: 11.0,
       low: 9.0,
@@ -193,7 +192,8 @@ void main() {
 
     test('开盘阶段：切到收盘阶段', () {
       final state = _makeState(phase: TrainingPhase.opening);
-      final (setClosing, nextDayAndOpen) = navigation.handleReplayNextStep(state);
+      final (setClosing, nextDayAndOpen) =
+          navigation.handleReplayNextStep(state);
       expect(setClosing, isTrue);
       expect(nextDayAndOpen, isFalse);
     });
@@ -204,7 +204,8 @@ void main() {
         phase: TrainingPhase.closing,
         currentDayIndex: 350,
       );
-      final (setClosing, nextDayAndOpen) = navigation.handleReplayNextStep(state);
+      final (setClosing, nextDayAndOpen) =
+          navigation.handleReplayNextStep(state);
       expect(setClosing, isFalse);
       expect(nextDayAndOpen, isTrue);
     });
@@ -215,7 +216,8 @@ void main() {
         phase: TrainingPhase.closing,
         currentDayIndex: 499,
       );
-      final (setClosing, nextDayAndOpen) = navigation.handleReplayNextStep(state);
+      final (setClosing, nextDayAndOpen) =
+          navigation.handleReplayNextStep(state);
       expect(setClosing, isFalse);
       expect(nextDayAndOpen, isFalse);
     });

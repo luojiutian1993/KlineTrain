@@ -122,7 +122,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
       child: Column(
         children: [
           _buildSessionInfo(data.session),
-          _buildPeriodSelector(),
+          _buildPeriodSelector(data.session),
           _buildKlineChart(displayKlineData, indicators, displayTradePoints),
           _buildControlButtons(klineDataList),
           _buildIndicatorSelector(),
@@ -191,8 +191,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
     );
   }
 
-  List<KlineData> _getDisplayKlineData(
-      List<KlineData> allData) {
+  List<KlineData> _getDisplayKlineData(List<KlineData> allData) {
     if (allData.isEmpty) return [];
     final startIndex = _visibleStartIndex.clamp(0, _getMaxStartIndex(allData));
     final endIndex = (startIndex + _visibleKlineCount).clamp(0, allData.length);
@@ -298,8 +297,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
                   color: (session.totalProfit ?? 0) >= 0
                       ? AppTheme.green
                       : AppTheme.red),
-              _buildStatItem(
-                  '收益率',
+              _buildStatItem('收益率',
                   '${((session.totalProfit ?? 0) / session.initialCapital * 100).toStringAsFixed(2)}%',
                   color: (session.totalProfit ?? 0) >= 0
                       ? AppTheme.green
@@ -332,7 +330,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
     );
   }
 
-  Widget _buildPeriodSelector() {
+  Widget _buildPeriodSelector(TrainingSession session) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -345,7 +343,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
         children: [
           const Text('训练周期', style: TextStyle(fontWeight: FontWeight.bold)),
           Text(
-            '${_getSessionDuration(widget.sessionId)}天',
+            '${_getSessionDuration(session)}天',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ],
@@ -353,8 +351,18 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
     );
   }
 
-  String _getSessionDuration(int sessionId) {
-    return '30';
+  /// 计算训练周期（endDate - startDate + 1）
+  ///
+  /// 修复 Bug：原实现硬编码返回 '30'，导致详情页训练周期永远显示 30 天
+  /// 正确做法：基于 session.startDate 和 session.endDate 动态计算
+  String _getSessionDuration(TrainingSession session) {
+    if (session.startDate == null || session.endDate == null) {
+      return '0';
+    }
+    final start = session.startDate!;
+    final end = session.endDate!;
+    final days = end.difference(start).inDays + 1;
+    return days > 0 ? '$days' : '0';
   }
 
   Widget _buildKlineChart(List<KlineData> klineData,
@@ -370,10 +378,20 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
         borderRadius: BorderRadius.circular(18),
         child: KlineChart(
           klineData: klineData,
-          ma5: (indicators['ma5'] as List<double>?)?.take(klineData.length).toList(),
-          ma10: (indicators['ma10'] as List<double>?)?.take(klineData.length).toList(),
-          volumes: (indicators['volumes'] as List<VolumeData>?)?.take(klineData.length).toList() ?? [],
-          macdData: (indicators['macd'] as List<MacdData>?)?.take(klineData.length).toList() ?? [],
+          ma5: (indicators['ma5'] as List<double>?)
+              ?.take(klineData.length)
+              .toList(),
+          ma10: (indicators['ma10'] as List<double>?)
+              ?.take(klineData.length)
+              .toList(),
+          volumes: (indicators['volumes'] as List<VolumeData>?)
+                  ?.take(klineData.length)
+                  .toList() ??
+              [],
+          macdData: (indicators['macd'] as List<MacdData>?)
+                  ?.take(klineData.length)
+                  .toList() ??
+              [],
           tradePoints: tradePoints,
         ),
       ),
@@ -516,7 +534,8 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
     );
   }
 
-  Widget _buildIndicatorChartContent(String indicatorType, List<KlineModel> data) {
+  Widget _buildIndicatorChartContent(
+      String indicatorType, List<KlineModel> data) {
     final closes = data.map((d) => d.close).toList();
     final maxClose = closes.reduce((a, b) => a > b ? a : b);
     final minClose = closes.reduce((a, b) => a < b ? a : b);
@@ -535,7 +554,8 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
       return Container(
         padding: const EdgeInsets.all(8),
         child: Center(
-          child: Text('MACD: ${displayMacd.isNotEmpty ? displayMacd.last.macd.toStringAsFixed(2) : "--"}',
+          child: Text(
+              'MACD: ${displayMacd.isNotEmpty ? displayMacd.last.macd.toStringAsFixed(2) : "--"}',
               style: const TextStyle(fontSize: 12)),
         ),
       );
@@ -580,6 +600,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final trade = trades[index];
+              final isLiquidation = trade.triggerSource == 'system';
               return ListTile(
                 leading: Container(
                   width: 32,
@@ -595,14 +616,36 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
                       trade.type == 'buy' ? 'B' : 'S',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: trade.type == 'buy'
-                            ? AppTheme.green
-                            : AppTheme.red,
+                        color:
+                            trade.type == 'buy' ? AppTheme.green : AppTheme.red,
                       ),
                     ),
                   ),
                 ),
-                title: Text('¥${trade.price?.toStringAsFixed(2) ?? "--"}'),
+                title: Row(
+                  children: [
+                    Text('¥${trade.price?.toStringAsFixed(2) ?? "--"}'),
+                    if (isLiquidation) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          '清算',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppTheme.accent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 subtitle: Text(
                   trade.tradeDate ?? '',
                   style: TextStyle(fontSize: 12, color: AppTheme.muted),

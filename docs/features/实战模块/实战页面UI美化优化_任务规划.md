@@ -297,6 +297,7 @@ graph TD
 |------|---------|---------|---------|
 | 2026-06-04 | T-001~T-011 全部完成 | T-10 验收发现 StockInfoBar 右侧溢出 71px、AssetInfoPanel "100000.00" 换行 | 调整 padding 12→8 / gap 14→10；_DataCell 加 FittedBox.scaleDown |
 | 2026-06-04 | 11/11 任务全部完成并通过实机目视 | iPad 模拟器不可用 | _responsiveBody 代码已就位，待 iPad 模拟器补充目视 |
+| 2026-06-04 | CR-003 修正：恢复"1/150"步长显示但去除外层 Container | 之前_CR-002 误删步长；步长仅以文字形式回归 | `_buildTradeButtons` 中"卖出"与"下一步"之间插入 `_buildProgressDisplay()`；函数体重写为 `Padding(horizontal:6) + Text`，移除 Container/边框/背景 |
 
 ## 任务勾选
 

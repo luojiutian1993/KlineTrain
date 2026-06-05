@@ -187,13 +187,15 @@ void main() {
 
     test('数据量过小时返回中点', () {
       // 数据长度 < minRequiredDays
-      final data = List<KlineModel>.generate(10, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(10, (i) => _makeKline(dayOffset: i));
       final idx = processor.generateRandomStartIndex(data);
       expect(idx, equals(5));
     });
 
     test('数据量充足时返回的索引在合法范围内', () {
-      final data = List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
       for (int i = 0; i < 20; i++) {
         final idx = processor.generateRandomStartIndex(data);
         // CR-004: minIndex = defaultHistoryDays (300), maxIndex = 500 - defaultTrainingDays (150) = 350
@@ -206,7 +208,8 @@ void main() {
       // 注：实现使用 DateTime.now().millisecondsSinceEpoch 作种子，
       // 如果调用间隔小于 1ms 可能产生相同结果。
       // 这里只在统计意义上验证范围合法性。
-      final data = List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
       final results = <int>{};
       for (int i = 0; i < 50; i++) {
         final idx = processor.generateRandomStartIndex(data);
@@ -227,14 +230,16 @@ void main() {
     });
 
     test('无目标日期：数据足够时返回 historyDays', () {
-      final data = List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
       final idx = processor.findStartDayIndex(data, null);
       // CR-004: BattleConfig.defaultHistoryDays = 300
       expect(idx, equals(300));
     });
 
     test('精确匹配日期', () {
-      final data = List<KlineModel>.generate(10, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(10, (i) => _makeKline(dayOffset: i));
       // 第 5 个 K 线的日期是 2024-01-06
       final idx = processor.findStartDayIndex(data, DateTime(2024, 1, 6));
       expect(idx, equals(5));
@@ -243,9 +248,9 @@ void main() {
     test('找不到精确日期时返回第一个大于目标日期的索引', () {
       // 构造日期不连续的数据
       final data = [
-        _makeKline(dayOffset: 0),   // 2024-01-01
-        _makeKline(dayOffset: 5),   // 2024-01-06
-        _makeKline(dayOffset: 10),  // 2024-01-11
+        _makeKline(dayOffset: 0), // 2024-01-01
+        _makeKline(dayOffset: 5), // 2024-01-06
+        _makeKline(dayOffset: 10), // 2024-01-11
       ];
       // 查找 2024-01-04 (dayOffset 3) → 应匹配到 dayOffset 5
       final idx = processor.findStartDayIndex(data, DateTime(2024, 1, 4));
@@ -253,7 +258,8 @@ void main() {
     });
 
     test('目标日期晚于所有数据时返回最后一个索引', () {
-      final data = List<KlineModel>.generate(5, (i) => _makeKline(dayOffset: i));
+      final data =
+          List<KlineModel>.generate(5, (i) => _makeKline(dayOffset: i));
       final idx = processor.findStartDayIndex(data, DateTime(2030, 1, 1));
       expect(idx, equals(4));
     });

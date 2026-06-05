@@ -56,19 +56,23 @@ void main() {
       expect(result.trainingDays, equals(BattleConfig.defaultTrainingDays));
 
       // 验证 2：startDayIndex 命中训练周期开始日附近
-      // session.startDate 正好是 klineData[300]，computeReplayIndices 用 max(300, foundIdx)
-      expect(result.startDayIndex, equals(300), reason: '复盘应定位到训练周期开始日');
+      // session.startDate 正好是 klineData[300]，computeReplayIndices 用 foundIdx (= 300)
+      // CR-004-Fix: 不再使用 max(defaultHistoryDays, foundIdx), 直接用 foundIdx
+      expect(result.startDayIndex, equals(300),
+          reason: 'CR-004-Fix: 复盘应定位到训练周期开始日 (foundIdx)');
 
-      // 验证 3：initialStartIndex 与 defaultHistoryDays 对齐
+      // 验证 3：initialStartIndex = startDayIndex
       expect(result.initialStartIndex, equals(300));
 
-      // 验证 4：visibleStartIndex 正确（300 - 100 + 1 = 201）
-      expect(result.visibleStartIndex, equals(201));
+      // 验证 4：visibleStartIndex 正确（300 - 100 + 1 - 50 = 151, 含 50 天指标预热）
+      // CR-004-Fix: visibleStartIndex 包含 50 天指标预热 (修复 Bug#2: MACD 等指标横线)
+      expect(result.visibleStartIndex, equals(151),
+          reason: 'CR-004-Fix: visibleStartIndex 应包含 50 天指标预热');
     });
 
-    test('集成: 复盘 K 线数据不足时 startDayIndex 截断到末尾', () {
+    test('集成: 复盘 K 线数据不足时 startDayIndex 保持 foundIdx', () {
       // 场景：DB 中 K 线数据 < defaultHistoryDays (300)
-      // 复盘页面应该：startDayIndex = klineData.length - 1（截断）
+      // CR-004-Fix 后：startDayIndex = foundIdx, 不再使用 max(defaultHistoryDays, foundIdx)
       // 这对应老训练记录尚未迁移的场景
 
       final service = BattleReplayService();
@@ -94,8 +98,12 @@ void main() {
         visibleKlineCount: 100,
       );
 
-      // K线数据 150 条 < defaultHistoryDays (300)，startDayIndex 截断到 149
-      expect(result.startDayIndex, equals(149));
+      // CR-004-Fix: startDayIndex = foundIdx (2020-01-01 = index 0)
+      // 修复前：max(defaultHistoryDays=300, foundIdx=0) → 截断到 klineData.length-1=149
+      // 修复后：startDayIndex = 0 (foundIdx)
+      expect(result.startDayIndex, equals(0),
+          reason:
+              'CR-004-Fix: startDayIndex = foundIdx, 不再使用 max(defaultHistoryDays, foundIdx)');
       // trainingDays 仍为 150（配置值）
       expect(result.trainingDays, equals(150),
           reason: '即使 K线数据不足，trainingDays 仍应为配置值 150');

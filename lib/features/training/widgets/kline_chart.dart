@@ -504,6 +504,11 @@ class _CandleStickPainter extends CustomPainter {
     const double fixedDashedLength = 30.0;
     const double dashedDashWidth = 3.0;
     const double dashedDashSpace = 2.0;
+    // CR-004-Fix-Round4: 标签预留空间，确保 S/B 标记不会因为虚线过长而被裁切
+    // 标签背景高度 = textPainter.height + 4 ≈ 16px，预留 18px 作为安全余量
+    const double labelReservedHeight = 18.0;
+    // 标签距离虚线终点的间距
+    const double labelGap = 2.0;
 
     for (var point in tradePoints!) {
       if (point.index >= klineData.length) continue;
@@ -523,32 +528,60 @@ class _CandleStickPainter extends CustomPainter {
         ..strokeWidth = 1.0
         ..style = PaintingStyle.stroke;
 
-      double currentY = startY;
-      double labelY = startY;
+      // CR-004-Fix-Round4: 根据可用空间限制虚线长度，避免标签超出图表区域
+      // 买入：虚线从 startY 向上,需要为标签留出 labelReservedHeight 空间
+      // 卖出：虚线从 startY 向下,需要为标签留出 labelReservedHeight 空间
+      double maxAvailableLength;
+      if (point.isBuy) {
+        // 向上方向：从 startY 到 (labelReservedHeight + labelGap) 的距离
+        maxAvailableLength = (startY - labelReservedHeight - labelGap)
+            .clamp(0.0, double.infinity);
+      } else {
+        // 向下方向：从 startY 到 (size.height - labelReservedHeight - labelGap) 的距离
+        maxAvailableLength =
+            (size.height - startY - labelReservedHeight - labelGap)
+                .clamp(0.0, double.infinity);
+      }
+      final actualDashedLength = maxAvailableLength < fixedDashedLength
+          ? maxAvailableLength
+          : fixedDashedLength;
+
+      // 虚线终点 Y 坐标
+      double dashedEndY = startY;
       if (point.isBuy) {
         double drawnLength = 0;
-        while (drawnLength < fixedDashedLength && currentY > 0) {
+        double currentY = startY;
+        final double minYBound = labelReservedHeight + labelGap;
+        while (drawnLength < actualDashedLength && currentY > minYBound) {
+          final endY = (currentY - dashedDashWidth) > minYBound
+              ? currentY - dashedDashWidth
+              : minYBound;
           canvas.drawLine(
             Offset(x, currentY),
-            Offset(x, (currentY - dashedDashWidth).clamp(0, size.height)),
+            Offset(x, endY),
             dashedPaint,
           );
-          currentY -= dashedDashWidth + dashedDashSpace;
+          currentY = endY - dashedDashSpace;
           drawnLength += dashedDashWidth + dashedDashSpace;
         }
-        labelY = currentY;
+        dashedEndY = currentY;
       } else {
         double drawnLength = 0;
-        while (drawnLength < fixedDashedLength && currentY < size.height) {
+        double currentY = startY;
+        final double maxYBound = size.height - labelReservedHeight - labelGap;
+        while (drawnLength < actualDashedLength && currentY < maxYBound) {
+          final endY = (currentY + dashedDashWidth) < maxYBound
+              ? currentY + dashedDashWidth
+              : maxYBound;
           canvas.drawLine(
             Offset(x, currentY),
-            Offset(x, (currentY + dashedDashWidth).clamp(0, size.height)),
+            Offset(x, endY),
             dashedPaint,
           );
-          currentY += dashedDashWidth + dashedDashSpace;
+          currentY = endY + dashedDashSpace;
           drawnLength += dashedDashWidth + dashedDashSpace;
         }
-        labelY = currentY;
+        dashedEndY = currentY;
       }
 
       final label = point.isBuy ? 'B' : 'S';
@@ -567,8 +600,41 @@ class _CandleStickPainter extends CustomPainter {
 
       final labelBgWidth = textPainter.width + 6;
       final labelBgHeight = textPainter.height + 4;
-      final labelBgX = x - labelBgWidth / 2;
-      final labelBgY = point.isBuy ? labelY - labelBgHeight : labelY;
+
+      // CR-004-Fix-Round4: 严格限制标签在图表可见区域内
+      // 买入：标签背景顶部 = 虚线终点 Y - 标签高度 - 间距
+      //   如果超出顶部(< 0)，改为放在虚线起点下方
+      // 卖出：标签背景顶部 = 虚线终点 Y + 间距
+      //   如果超出底部(> size.height - 标签高度)，改为放在虚线起点上方
+      double labelBgY;
+      if (point.isBuy) {
+        labelBgY = dashedEndY - labelBgHeight - labelGap;
+        if (labelBgY < 0) {
+          // 翻转：放在 startY 下方
+          labelBgY = startY + labelGap;
+        }
+      } else {
+        labelBgY = dashedEndY + labelGap;
+        if (labelBgY + labelBgHeight > size.height) {
+          // 翻转：放在 startY 上方
+          labelBgY = startY - labelBgHeight - labelGap;
+        }
+      }
+
+      // 最终防御：垂直方向 clamp 到 [0, size.height - labelBgHeight]
+      if (labelBgY < 0) {
+        labelBgY = 0;
+      } else if (labelBgY + labelBgHeight > size.height) {
+        labelBgY = size.height - labelBgHeight;
+      }
+
+      // 水平方向 clamp
+      double labelBgX = x - labelBgWidth / 2;
+      if (labelBgX < 0) {
+        labelBgX = 0;
+      } else if (labelBgX + labelBgWidth > size.width) {
+        labelBgX = size.width - labelBgWidth;
+      }
 
       final bgPaint = Paint()
         ..color = Colors.white
@@ -589,7 +655,7 @@ class _CandleStickPainter extends CustomPainter {
 
       textPainter.paint(
         canvas,
-        Offset(x - textPainter.width / 2, labelBgY + 2),
+        Offset(labelBgX + 3, labelBgY + 2),
       );
     }
   }
