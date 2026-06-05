@@ -126,7 +126,7 @@ void main() {
 
     test('正常情况：基于 startDate 查找索引', () {
       final klineData = List<KlineModel>.generate(
-        300,
+        500, // CR-004: 300→500，确保有足够数据让 startDayIndex 命中 defaultHistoryDays (300)
         (i) => KlineModel(
           symbol: 'TEST',
           timestamp: DateTime(2020, 1, 1)
@@ -143,11 +143,11 @@ void main() {
       final result = service.computeReplayIndices(
         klineData: klineData,
         startDate: DateTime(2020, 1, 1),
-        visibleKlineCount: 60,
+        visibleKlineCount: 100, // CR-004: 60→100，与 BattleConfig.defaultVisibleKlineCount 一致
       );
-      // startDate 应该是 index 100（默认 100 天历史）
-      expect(result.startDayIndex, greaterThanOrEqualTo(100));
-      expect(result.startDayIndex, lessThan(200));
+      // CR-004: 默认 300 天历史，startDayIndex 应 >= 300
+      expect(result.startDayIndex, greaterThanOrEqualTo(300));
+      expect(result.startDayIndex, lessThan(500));
     });
 
     test('边界：klineData 为空', () {

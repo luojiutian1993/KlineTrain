@@ -23,6 +23,7 @@ import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart'
 import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
 import 'package:kline_trainer/features/battle/services/performance_monitor_service.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 import 'battle_data_processor.dart';
 import 'battle_view_controller.dart';
@@ -91,8 +92,8 @@ class Battle extends _$Battle {
       var currentSymbol = symbol;
       var currentStartDate = startDate;
 
-      final configService = TrainingConfigService(DatabaseService.instance);
-      final totalRequiredDays = await configService.getRequiredTradingDays();
+      // CR-004: 数据充足性检查标准 283 → 483 (3 段式数据加载)
+      final totalRequiredDays = AppConstants.minKlineDataDays;
 
       var sufficiencyCheck = await _sufficiencyChecker.checkSufficiency(
         data: klineData,
@@ -148,9 +149,12 @@ class Battle extends _$Battle {
       }
 
       // 委托给 BattleInitializer 计算初始索引
+      // CR-004: computeInitialIndices 的 defaultTrainingDays 应是训练周期(150)而非总数(483)
+      // 因为 3 段式数据加载 = 33 预热(不展示) + 300 历史(可滑动) + 150 训练(用户步进)
+      // 训练周期 150 不变
       final initialIndices = _initializer.computeInitialIndices(
         klineData: klineData,
-        defaultTrainingDays: totalRequiredDays,
+        defaultTrainingDays: BattleConfig.defaultTrainingDays,
         defaultHistoryDays: BattleConfig.defaultHistoryDays,
         visibleKlineCount: BattleConfig.defaultVisibleKlineCount,
       );

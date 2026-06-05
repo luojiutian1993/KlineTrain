@@ -196,8 +196,8 @@ void main() {
       final data = List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
       for (int i = 0; i < 20; i++) {
         final idx = processor.generateRandomStartIndex(data);
-        // minIndex = defaultHistoryDays (100), maxIndex = 500 - defaultTrainingDays (150) = 350
-        expect(idx, greaterThanOrEqualTo(100));
+        // CR-004: minIndex = defaultHistoryDays (300), maxIndex = 500 - defaultTrainingDays (150) = 350
+        expect(idx, greaterThanOrEqualTo(300));
         expect(idx, lessThanOrEqualTo(350));
       }
     });
@@ -210,7 +210,8 @@ void main() {
       final results = <int>{};
       for (int i = 0; i < 50; i++) {
         final idx = processor.generateRandomStartIndex(data);
-        expect(idx, greaterThanOrEqualTo(100));
+        // CR-004: minIndex = defaultHistoryDays (300), maxIndex = 500 - defaultTrainingDays (150) = 350
+        expect(idx, greaterThanOrEqualTo(300));
         expect(idx, lessThanOrEqualTo(350));
         results.add(idx);
       }
@@ -228,8 +229,8 @@ void main() {
     test('无目标日期：数据足够时返回 historyDays', () {
       final data = List<KlineModel>.generate(500, (i) => _makeKline(dayOffset: i));
       final idx = processor.findStartDayIndex(data, null);
-      // BattleConfig.defaultHistoryDays = 100
-      expect(idx, equals(100));
+      // CR-004: BattleConfig.defaultHistoryDays = 300
+      expect(idx, equals(300));
     });
 
     test('精确匹配日期', () {

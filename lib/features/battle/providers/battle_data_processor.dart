@@ -6,6 +6,7 @@ import 'package:kline_trainer/data/utils/indicator_calculator.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/services/indicator_cache_service.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 /// 数据处理服务 - 负责K线数据加载、指标计算等
 class BattleDataProcessor {
@@ -144,16 +145,23 @@ class BattleDataProcessor {
   }
 
   /// 加载K线数据
+  ///
+  /// CR-004: 3 段式数据加载 = 33 指标预热 + 300 历史背景 + 150 训练周期 = 483
+  /// 引用 AppConstants.minKlineDataDays (483) 替代旧 `getRequiredTradingDays() = 283` 的魔数逻辑
   Future<List<KlineModel>> loadKlineData(
     String symbol,
     DateTime? startDate,
   ) async {
+    // CR-004: 训练天数、预加载天数、指标前置天数仅作日志使用
+    // 实际查询天数统一引用 AppConstants.minKlineDataDays (483)
     final configService = TrainingConfigService(DatabaseService.instance);
-
     final trainingDays = await configService.getTrainingDays();
     final preloadDays = await configService.getPreloadDays();
     final indicatorPreloadDays = await configService.getIndicatorPreloadDays();
-    final totalRequiredDays = await configService.getRequiredTradingDays();
+
+    // CR-004: 总查询天数 = 33 预热 + 300 历史 + 150 训练 = 483
+    // 之前为 100 预加载 + 33 指标预热 + 150 训练 = 283（2 段式），已过时
+    final totalRequiredDays = AppConstants.minKlineDataDays;
 
     // 多查询 20 天，保证满足前端需求的天数
     final bufferDays = 20;
@@ -166,20 +174,21 @@ class BattleDataProcessor {
     final estimatedCalendarDays = (totalRequiredDays * 1.5).ceil() + bufferDays;
 
     if (startDate != null) {
-      // 从训练起始日期往前推算：预加载 + 指标前置 + 缓冲
-      final totalPreloadDays = preloadDays + indicatorPreloadDays;
-      final preloadCalendarDays = (totalPreloadDays * 1.5).ceil() + bufferDays;
-      dataStartTime = startDate.subtract(Duration(days: preloadCalendarDays));
+      // 从训练起始日期往前推算：历史背景 + 指标前置 + 缓冲
+      // CR-004: 改用 historyDays(300) + indicatorPreloadDays(33) = 333
+      final historyCalendarDays =
+          (BattleConfig.defaultHistoryDays * 1.5).ceil() + bufferDays;
+      dataStartTime = startDate.subtract(Duration(days: historyCalendarDays));
     } else {
       dataStartTime =
           dataEndTime.subtract(Duration(days: estimatedCalendarDays));
     }
 
-    print('🔵 [BattleDataProcessor] 数据加载计算:');
+    print('🔵 [BattleDataProcessor] 数据加载计算 (CR-004 3 段式):');
     print('  - 训练天数（工作日）: $trainingDays');
-    print('  - 预加载天数（工作日）: $preloadDays');
+    print('  - 预加载天数（工作日）: $preloadDays (仅日志)');
     print('  - 指标前置天数（工作日）: $indicatorPreloadDays');
-    print('  - 总交易日: $totalRequiredDays');
+    print('  - 总交易日: $totalRequiredDays (AppConstants.minKlineDataDays)');
     print('  - 缓冲天数: $bufferDays');
     print('  - 估算日历天: $estimatedCalendarDays');
     print('  - 数据加载范围: $dataStartTime ~ $dataEndTime');

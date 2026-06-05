@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 
 /// 清算结果
 class LiquidationResult {
@@ -114,7 +115,8 @@ class BattleReplayService {
     required List<KlineModel> klineData,
     required DateTime startDate,
     required int visibleKlineCount,
-    int defaultHistoryDays = 100,
+    // CR-004: 默认值引用 BattleConfig.defaultHistoryDays (300) 替代魔数 100
+    int defaultHistoryDays = BattleConfig.defaultHistoryDays,
   }) {
     if (klineData.isEmpty) {
       return const ReplayIndices(
@@ -133,7 +135,7 @@ class BattleReplayService {
         break;
       }
     }
-    // 留出 100 天的历史数据
+    // CR-004: 留出 defaultHistoryDays (300) 天的历史数据
     startDayIndex = max(defaultHistoryDays, startDayIndex);
     startDayIndex = min(startDayIndex, klineData.length - 1);
 

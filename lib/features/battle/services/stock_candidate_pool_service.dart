@@ -1,5 +1,6 @@
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/models/stock_filter_result_model.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/shared/utils/logger.dart';
 
@@ -41,14 +42,14 @@ class StockCandidatePoolService {
 
   static StockCandidatePoolService get instance => _instance;
 
-  /// 候选池容量下限（提升至15以减少数据库查询频率）
-  static const int minSize = 15;
+  // CR-004: 候选池容量提升 15→20，缓解 ≥ 483 天股票池缩水的换股重复问题
+  static const int minSize = 20;
 
-  /// 预加载阈值：当活跃池低于此值时触发预加载
-  static const int thresholdSize = 8;
+  // CR-004: 预加载阈值同步提升 8→10（minSize 的一半）
+  static const int thresholdSize = 10;
 
-  /// 预加载批量大小
-  static const int preloadBatchSize = 10;
+  // CR-004: 预加载批量 10→15（minSize 的 75%）
+  static const int preloadBatchSize = 15;
 
   /// 内部候选池（活跃池）
   final List<CandidateStock> _pool = [];
@@ -88,17 +89,18 @@ class StockCandidatePoolService {
 
   /// 场景1/3:构建随机候选池
   /// 从数据库随机筛选有足够K线数据的股票,容量至少为 size
+  /// CR-004: minDays 引用 BattleConfig.minKlineDataDays (483) 替代硬编码 210
   Future<List<CandidateStock>> buildRandomPool({int size = minSize}) async {
     _pool.clear();
     _lastSource = _PoolSource.random;
-    _lastMinKlineDays = 210; // 训练所需最小K线天数
+    _lastMinKlineDays = BattleConfig.minKlineDataDays;
 
     try {
       final dbService = DatabaseService.instance;
       // 使用数据库层随机抽样(ORDER BY RANDOM LIMIT N),避免 ORDER BY symbol 导致候选池固定
       final stockMaps =
           await dbService.klineDao.getRandomSymbolsWithMinKlineData(
-        minDays: 210,
+        minDays: BattleConfig.minKlineDataDays,
         count: size,
       );
       if (stockMaps.isEmpty) {

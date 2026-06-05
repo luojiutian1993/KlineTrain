@@ -4,6 +4,7 @@ import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/repositories/kline_repository.dart';
 import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/trading_day_calculator.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/services/training_config_service.dart';
 
 class StockSelectionResult {
@@ -93,11 +94,11 @@ class StockSelector {
 
   Future<List<KlineModel>> _loadKlineDataForSymbol(
       String symbol, DateTime? startDate) async {
-    final configService = TrainingConfigService(_dbService);
-    final trainingDays = await configService.getTrainingDays();
-    final preloadDays = await configService.getPreloadDays();
-    final indicatorPreloadDays = await configService.getIndicatorPreloadDays();
-    final totalRequiredDays = trainingDays + preloadDays + indicatorPreloadDays;
+    // CR-004: 3 段式数据加载 = 33 指标预热 + 300 历史背景 + 150 训练周期 = 483
+    // 统一引用 BattleConfig.minKlineDataDays (483)
+    final totalRequiredDays = BattleConfig.minKlineDataDays;
+    final preloadDays = BattleConfig.defaultHistoryDays; // 300
+    final indicatorPreloadDays = 33; // 见 AppConstants (可考虑加 BattleConfig.indicatorPreloadDays)
 
     final estimatedCalendarDays =
         await _tradingDayCalculator.tradingDaysToCalendarDays(

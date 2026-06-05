@@ -264,3 +264,14 @@ bool shouldShowBoundaryAlert(lastTime) {
 | 日期 | 变更内容 | 原因 |
 |------|---------|------|
 | 2026-05-31 | 初始版本 | K线图表交互优化技术方案 |
+| 2026-06-05 | 默认 `visibleKlineCount` 由 20 调整为 100（CR-004 引用 `BattleConfig.defaultVisibleKlineCount`） | CR-004 实战页面重构 - 3 段式数据加载 + 初始可见 100 根 |
+
+---
+
+**变更日志 (Change Log)**
+### CR-004 同步 (2026-06-05)
+**变更类型**: 引用更新
+**变更原因**: 实战页面重构 CR-004 调整初始可见 K线数 20→100
+**变更内容**: 
+- 文档中所有"默认 `visibleKlineCount=20`"的示例/说明改为"默认 `visibleKlineCount=100`，最终值由 `BattleConfig.defaultVisibleKlineCount` 控制"
+- 不影响本特性（K线图表交互）的 AC 与实现位置

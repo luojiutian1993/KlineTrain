@@ -12,11 +12,12 @@ class AppConstants {
   static const String klineSymbol = 'SH600000';
   static const String defaultTimeFrame = 'day';
 
-  static const int minKlineDataDays = 210;
+  // CR-004: 3 段式数据加载 = 33 指标预热 + 300 历史背景 + 150 训练周期 = 483
+  static const int minKlineDataDays = 483;
   static const int defaultTrainingDays = 150;
-  static const int defaultHistoryDays = 100;
+  static const int defaultHistoryDays = 300;
   static const double defaultInitialBalance = 100000.0;
-  static const int defaultVisibleKlineCount = 20;
+  static const int defaultVisibleKlineCount = 100;
   static const int minVisibleKlineCount = 10;
   static const int maxVisibleKlineCount = 700;
   static const int boundaryDebounceSeconds = 3;

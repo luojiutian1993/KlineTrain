@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import '../app_database.dart';
 import '../tables/tables.dart';
 import 'package:logger/logger.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 part 'kline_dao.g.dart';
 
@@ -93,7 +94,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
         symbol: rowData['symbol']?.toString() ?? '',
         marketCode: rowData['market_code']?.toString() ?? '',
         period: rowData['period']?.toString() ?? '',
-        tradeDate: _parseDateTimeFromString(rowData['trade_date']?.toString() ?? ''),
+        tradeDate:
+            _parseDateTimeFromString(rowData['trade_date']?.toString() ?? ''),
         open: (rowData['open'] as num?)?.toDouble() ?? 0.0,
         high: (rowData['high'] as num?)?.toDouble() ?? 0.0,
         low: (rowData['low'] as num?)?.toDouble() ?? 0.0,
@@ -103,7 +105,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
         turnoverRate: (rowData['turnover_rate'] as num?)?.toDouble(),
         pe: (rowData['pe'] as num?)?.toDouble(),
         pb: (rowData['pb'] as num?)?.toDouble(),
-        createdAt: _parseDateTimeFromString(rowData['created_at']?.toString() ?? ''),
+        createdAt:
+            _parseDateTimeFromString(rowData['created_at']?.toString() ?? ''),
       );
     }).toList();
   }
@@ -330,12 +333,12 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
   /// 获取有完整K线数据的股票列表
   /// 用于随机选股功能
   ///
-  /// [minDays]: 最少需要的日线数据天数（默认210天：150天训练 + 60天预热）
+  /// [minDays]: 最少需要的日线数据天数（默认引用 AppConstants.minKlineDataDays = 483）
   /// [marketCodes]: 市场代码列表（如['SH', 'SZ']）
   ///
   /// → AC-002, AC-011
   Future<List<Symbol>> getSymbolsWithCompleteKlineData({
-    int minDays = 210,
+    int minDays = AppConstants.minKlineDataDays,
     List<String>? marketCodes,
   }) async {
     final allSymbols = await getSymbols();
@@ -408,7 +411,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     int minDays = 210,
     int count = 10,
   }) async {
-    print('🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 开始查询, minDays=$minDays, count=$count');
+    print(
+        '🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 开始查询, minDays=$minDays, count=$count');
 
     final query = customSelect(
       '''
@@ -425,7 +429,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     );
 
     final results = await query.get();
-    print('🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
+    print(
+        '🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
 
     final stockList = results.map((row) {
       final data = row.data;

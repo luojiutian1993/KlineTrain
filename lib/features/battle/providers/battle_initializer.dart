@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:kline_trainer/data/models/kline_model.dart';
+import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 
 /// 初始化参数结果
@@ -69,7 +70,8 @@ class BattleInitializer {
     required List<KlineModel> klineData,
     required int defaultTrainingDays,
     required int defaultHistoryDays,
-    int visibleKlineCount = 60,
+    // CR-004: 默认参数引用 BattleConfig.defaultVisibleKlineCount (100) 替代魔数 60
+    int visibleKlineCount = BattleConfig.defaultVisibleKlineCount,
   }) {
     if (klineData.isEmpty) {
       return const InitializationIndices(
