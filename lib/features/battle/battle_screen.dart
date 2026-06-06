@@ -353,7 +353,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
   Widget _buildPeriodSelector(BattleState state) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: AppTheme.border, width: 0.5))),
@@ -370,6 +370,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             },
             underline: const SizedBox(),
             style: BattleTypography.period,
+            isDense: true,
           ),
           const Spacer(),
           _buildMaDisplays(state),

@@ -15,7 +15,7 @@ class ControlButtons extends ConsumerWidget {
         _buildControlButton(
           context: context,
           icon: Icons.chevron_left,
-          label: '左滑',
+          label: '<',
           onPressed: () {
             final shouldAlert = ref.read(battleProvider.notifier).slideLeft();
             if (shouldAlert) {
@@ -33,7 +33,7 @@ class ControlButtons extends ConsumerWidget {
         _buildControlButton(
           context: context,
           icon: Icons.chevron_right,
-          label: '右滑',
+          label: '>',
           onPressed: () {
             final shouldAlert = ref.read(battleProvider.notifier).slideRight();
             if (shouldAlert) {
@@ -50,8 +50,8 @@ class ControlButtons extends ConsumerWidget {
         const SizedBox(width: 4),
         _buildControlButton(
           context: context,
-          icon: Icons.zoom_in,
-          label: '放大',
+          icon: Icons.add,
+          label: '+',
           onPressed: () {
             final shouldAlert = ref.read(battleProvider.notifier).zoomIn();
             if (shouldAlert) {
@@ -68,8 +68,8 @@ class ControlButtons extends ConsumerWidget {
         const SizedBox(width: 4),
         _buildControlButton(
           context: context,
-          icon: Icons.zoom_out,
-          label: '缩小',
+          icon: Icons.remove,
+          label: '-',
           onPressed: () {
             final shouldAlert = ref.read(battleProvider.notifier).zoomOut();
             if (shouldAlert) {
@@ -107,17 +107,7 @@ class ControlButtons extends ConsumerWidget {
           ),
         ),
         onPressed: onPressed,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16),
-            Text(
-              label,
-              style:
-                  BattleTypography.control.copyWith(color: AppTheme.fgMedium),
-            ),
-          ],
-        ),
+        child: Icon(icon, size: 20),
       ),
     );
   }
