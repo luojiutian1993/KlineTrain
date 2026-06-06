@@ -1,3 +1,7 @@
+// ignore_for_file: avoid_print
+// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
+// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
+
 // CR-004 调试日志管理器
 //
 // 用途：统一管理 CR-004 系列修复过程中的临时调试日志

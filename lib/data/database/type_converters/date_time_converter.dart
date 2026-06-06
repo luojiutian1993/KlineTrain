@@ -5,7 +5,7 @@ class DateTimeConverter extends TypeConverter<DateTime, DateTime> {
   const DateTimeConverter();
 
   @override
-  DateTime mapToDart(DateTime? fromDb) {
+  DateTime fromSql(DateTime? fromDb) {
     if (fromDb == null) {
       return DateTime.now();
     }
@@ -13,7 +13,7 @@ class DateTimeConverter extends TypeConverter<DateTime, DateTime> {
   }
 
   @override
-  DateTime mapToSql(DateTime? value) {
+  DateTime toSql(DateTime? value) {
     if (value == null) {
       return DateTime.now();
     }
@@ -26,11 +26,11 @@ DateTime parseDateTimeFromDb(dynamic value) {
   if (value == null) {
     return DateTime.now();
   }
-  
+
   if (value is DateTime) {
     return value;
   }
-  
+
   if (value is String) {
     try {
       if (value.contains('T')) {
@@ -52,6 +52,6 @@ DateTime parseDateTimeFromDb(dynamic value) {
       }
     }
   }
-  
+
   return DateTime.now();
 }

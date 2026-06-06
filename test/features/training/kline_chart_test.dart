@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 
 void main() {

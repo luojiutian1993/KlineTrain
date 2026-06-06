@@ -1,3 +1,7 @@
+// ignore_for_file: avoid_print
+// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
+// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/models/user_model.dart';

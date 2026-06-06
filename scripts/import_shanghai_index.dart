@@ -1,8 +1,7 @@
 import 'dart:io';
-import 'dart:convert';
 import 'package:csv/csv.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:kline_trainer/data/database/app_database.dart';
-import 'package:kline_trainer/data/database/tables/index_data_table.dart';
 
 void main(List<String> arguments) async {
   String filePath = '/Users/lin/dev/KlineTrain/shanghai_index_history.csv';
