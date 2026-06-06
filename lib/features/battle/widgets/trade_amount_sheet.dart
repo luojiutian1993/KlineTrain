@@ -129,7 +129,6 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
-
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -183,10 +182,10 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
               ),
             ),
             const SizedBox(height: 16),
-
             TextField(
               controller: _priceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: '价格',
                 border: const OutlineInputBorder(),
@@ -195,7 +194,6 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
               onChanged: (_) => _updateTotalAmount(),
             ),
             const SizedBox(height: 12),
-
             TextField(
               controller: _quantityController,
               keyboardType: TextInputType.number,
@@ -207,7 +205,6 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
               onChanged: (_) => _updateTotalAmount(),
             ),
             const SizedBox(height: 12),
-
             Row(
               children: [
                 const Text('仓位:', style: TextStyle(fontSize: 12)),
@@ -223,7 +220,6 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
               ],
             ),
             const SizedBox(height: 16),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -234,7 +230,6 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
               ],
             ),
             const SizedBox(height: 12),
-
             SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -249,9 +244,12 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: isBuy ? Colors.red : Colors.green,
-                      padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: Text(widget.title, style: const TextStyle(fontSize: 16)),
+                    backgroundColor: isBuy ? Colors.red : Colors.green,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child:
+                      Text(widget.title, style: const TextStyle(fontSize: 16)),
                 )),
             SizedBox(height: MediaQuery.of(context).viewInsets.bottom),
           ],
