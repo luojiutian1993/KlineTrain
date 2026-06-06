@@ -49,6 +49,11 @@ class ConditionalOrders extends Table {
   /// 委托数量
   IntColumn get quantity => integer()();
 
+  /// 参数配置 (JSON)
+  /// [REQ-054] 网格交易条件单的档位列表和失败信息。
+  /// 例如：[{"index":0,"side":"sell","price":20.90,"quantity":100,"state":"pending","isBoundary":false,...}, ...]
+  TextColumn get parameters => text().nullable()();
+
   /// 状态: active/triggered/cancelled/expired
   TextColumn get status => text()();
 

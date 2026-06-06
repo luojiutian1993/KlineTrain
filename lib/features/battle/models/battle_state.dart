@@ -36,6 +36,10 @@ class BattleState {
   final bool hasAvailableData;
   final String? errorMessage;
 
+  // [REQ-054] 条件单相关：当前 session / user ID
+  final int currentSessionId;
+  final int currentUserId;
+
   // 换股功能:场景与选股条件(本次新增)
   final BattleEntryScenario entryScenario;
   final BattleStockFilterCriteria? filterCriteria;
@@ -95,6 +99,8 @@ class BattleState {
     this.isReplayMode = false,
     this.hasAvailableData = true,
     this.errorMessage,
+    this.currentSessionId = 0, // [REQ-054] 0 表示未初始化（不展示条件单）
+    this.currentUserId = 1, // [REQ-054] 默认用户 1
     // 换股功能:场景与选股条件
     this.entryScenario = BattleEntryScenario.directEntry,
     this.filterCriteria,
@@ -148,6 +154,8 @@ class BattleState {
     bool? isReplayMode,
     bool? hasAvailableData,
     String? errorMessage,
+    int? currentSessionId, // [REQ-054]
+    int? currentUserId, // [REQ-054]
     // 换股功能
     BattleEntryScenario? entryScenario,
     BattleStockFilterCriteria? filterCriteria,
@@ -200,6 +208,8 @@ class BattleState {
       isReplayMode: isReplayMode ?? this.isReplayMode,
       hasAvailableData: hasAvailableData ?? this.hasAvailableData,
       errorMessage: errorMessage,
+      currentSessionId: currentSessionId ?? this.currentSessionId,
+      currentUserId: currentUserId ?? this.currentUserId,
       // 换股功能
       entryScenario: entryScenario ?? this.entryScenario,
       filterCriteria: filterCriteria ?? this.filterCriteria,

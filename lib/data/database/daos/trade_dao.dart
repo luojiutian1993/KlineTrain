@@ -81,6 +81,47 @@ class TradeDao extends DatabaseAccessor<AppDatabase> with _$TradeDaoMixin {
     ));
   }
 
+  /// 按 session 和类型查询条件单
+  ///
+  /// [REQ-054] 用于"我的条件单"列表、训练报告统计、复盘页叠加层。
+  /// 按 createdAt 倒序排列。
+  Future<List<ConditionalOrder>> getSessionOrdersByType(
+    int sessionId,
+    String type,
+  ) {
+    return (select(conditionalOrders)
+          ..where((t) => t.sessionId.equals(sessionId))
+          ..where((t) => t.type.equals(type))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+  }
+
+  /// 更新条件单（通用）
+  ///
+  /// [REQ-054] 用于监控引擎持久化条件单状态（gridFilled、parameters、status 等）。
+  /// 返回受影响的行数（通常为 1，0 表示 id 不存在）。
+  Future<int> updateConditionalOrder(
+    int orderId,
+    ConditionalOrdersCompanion companion,
+  ) {
+    return (update(conditionalOrders)..where((t) => t.id.equals(orderId)))
+        .write(companion);
+  }
+
+  /// 批量将该 session 的所有 active 条件单标记为 expired
+  ///
+  /// [REQ-054] 用于训练清算和换股时的条件单清理。
+  /// 同事务调用方负责。
+  Future<int> expireSessionActiveOrders(int sessionId) {
+    return (update(conditionalOrders)
+          ..where((t) => t.sessionId.equals(sessionId))
+          ..where((t) => t.status.equals('active')))
+        .write(ConditionalOrdersCompanion(
+      status: const Value('expired'),
+      updatedAt: Value(DateTime.now()),
+    ));
+  }
+
   /// 统计用户总交易次数
   Future<int> countUserTrades(int userId) async {
     final countQuery = trades.id.count();

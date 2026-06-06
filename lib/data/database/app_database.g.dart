@@ -8645,6 +8645,12 @@ class $ConditionalOrdersTable extends ConditionalOrders
   late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
       'quantity', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _parametersMeta =
+      const VerificationMeta('parameters');
+  @override
+  late final GeneratedColumn<String> parameters = GeneratedColumn<String>(
+      'parameters', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -8695,6 +8701,7 @@ class $ConditionalOrdersTable extends ConditionalOrders
         gridStep,
         gridFilled,
         quantity,
+        parameters,
         status,
         triggerTime,
         expireTime,
@@ -8796,6 +8803,12 @@ class $ConditionalOrdersTable extends ConditionalOrders
     } else if (isInserting) {
       context.missing(_quantityMeta);
     }
+    if (data.containsKey('parameters')) {
+      context.handle(
+          _parametersMeta,
+          parameters.isAcceptableOrUnknown(
+              data['parameters']!, _parametersMeta));
+    }
     if (data.containsKey('status')) {
       context.handle(_statusMeta,
           status.isAcceptableOrUnknown(data['status']!, _statusMeta));
@@ -8861,6 +8874,8 @@ class $ConditionalOrdersTable extends ConditionalOrders
           .read(DriftSqlType.int, data['${effectivePrefix}grid_filled'])!,
       quantity: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}quantity'])!,
+      parameters: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}parameters']),
       status: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
       triggerTime: attachedDatabase.typeMapping
@@ -8927,6 +8942,11 @@ class ConditionalOrder extends DataClass
   /// 委托数量
   final int quantity;
 
+  /// 参数配置 (JSON)
+  /// [REQ-054] 网格交易条件单的档位列表和失败信息。
+  /// 例如：[{"index":0,"side":"sell","price":20.90,"quantity":100,"state":"pending","isBoundary":false,...}, ...]
+  final String? parameters;
+
   /// 状态: active/triggered/cancelled/expired
   final String status;
 
@@ -8957,6 +8977,7 @@ class ConditionalOrder extends DataClass
       this.gridStep,
       required this.gridFilled,
       required this.quantity,
+      this.parameters,
       required this.status,
       this.triggerTime,
       this.expireTime,
@@ -8992,6 +9013,9 @@ class ConditionalOrder extends DataClass
     }
     map['grid_filled'] = Variable<int>(gridFilled);
     map['quantity'] = Variable<int>(quantity);
+    if (!nullToAbsent || parameters != null) {
+      map['parameters'] = Variable<String>(parameters);
+    }
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || triggerTime != null) {
       map['trigger_time'] = Variable<DateTime>(triggerTime);
@@ -9033,6 +9057,9 @@ class ConditionalOrder extends DataClass
           : Value(gridStep),
       gridFilled: Value(gridFilled),
       quantity: Value(quantity),
+      parameters: parameters == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parameters),
       status: Value(status),
       triggerTime: triggerTime == null && nullToAbsent
           ? const Value.absent()
@@ -9064,6 +9091,7 @@ class ConditionalOrder extends DataClass
       gridStep: serializer.fromJson<double?>(json['gridStep']),
       gridFilled: serializer.fromJson<int>(json['gridFilled']),
       quantity: serializer.fromJson<int>(json['quantity']),
+      parameters: serializer.fromJson<String?>(json['parameters']),
       status: serializer.fromJson<String>(json['status']),
       triggerTime: serializer.fromJson<DateTime?>(json['triggerTime']),
       expireTime: serializer.fromJson<DateTime?>(json['expireTime']),
@@ -9090,6 +9118,7 @@ class ConditionalOrder extends DataClass
       'gridStep': serializer.toJson<double?>(gridStep),
       'gridFilled': serializer.toJson<int>(gridFilled),
       'quantity': serializer.toJson<int>(quantity),
+      'parameters': serializer.toJson<String?>(parameters),
       'status': serializer.toJson<String>(status),
       'triggerTime': serializer.toJson<DateTime?>(triggerTime),
       'expireTime': serializer.toJson<DateTime?>(expireTime),
@@ -9114,6 +9143,7 @@ class ConditionalOrder extends DataClass
           Value<double?> gridStep = const Value.absent(),
           int? gridFilled,
           int? quantity,
+          Value<String?> parameters = const Value.absent(),
           String? status,
           Value<DateTime?> triggerTime = const Value.absent(),
           Value<DateTime?> expireTime = const Value.absent(),
@@ -9135,6 +9165,7 @@ class ConditionalOrder extends DataClass
         gridStep: gridStep.present ? gridStep.value : this.gridStep,
         gridFilled: gridFilled ?? this.gridFilled,
         quantity: quantity ?? this.quantity,
+        parameters: parameters.present ? parameters.value : this.parameters,
         status: status ?? this.status,
         triggerTime: triggerTime.present ? triggerTime.value : this.triggerTime,
         expireTime: expireTime.present ? expireTime.value : this.expireTime,
@@ -9164,6 +9195,8 @@ class ConditionalOrder extends DataClass
       gridFilled:
           data.gridFilled.present ? data.gridFilled.value : this.gridFilled,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      parameters:
+          data.parameters.present ? data.parameters.value : this.parameters,
       status: data.status.present ? data.status.value : this.status,
       triggerTime:
           data.triggerTime.present ? data.triggerTime.value : this.triggerTime,
@@ -9192,6 +9225,7 @@ class ConditionalOrder extends DataClass
           ..write('gridStep: $gridStep, ')
           ..write('gridFilled: $gridFilled, ')
           ..write('quantity: $quantity, ')
+          ..write('parameters: $parameters, ')
           ..write('status: $status, ')
           ..write('triggerTime: $triggerTime, ')
           ..write('expireTime: $expireTime, ')
@@ -9202,27 +9236,29 @@ class ConditionalOrder extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
-      id,
-      sessionId,
-      userId,
-      symbol,
-      marketCode,
-      type,
-      triggerType,
-      targetPrice,
-      stopPrice,
-      upperPrice,
-      lowerPrice,
-      gridCount,
-      gridStep,
-      gridFilled,
-      quantity,
-      status,
-      triggerTime,
-      expireTime,
-      createdAt,
-      updatedAt);
+  int get hashCode => Object.hashAll([
+        id,
+        sessionId,
+        userId,
+        symbol,
+        marketCode,
+        type,
+        triggerType,
+        targetPrice,
+        stopPrice,
+        upperPrice,
+        lowerPrice,
+        gridCount,
+        gridStep,
+        gridFilled,
+        quantity,
+        parameters,
+        status,
+        triggerTime,
+        expireTime,
+        createdAt,
+        updatedAt
+      ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -9242,6 +9278,7 @@ class ConditionalOrder extends DataClass
           other.gridStep == this.gridStep &&
           other.gridFilled == this.gridFilled &&
           other.quantity == this.quantity &&
+          other.parameters == this.parameters &&
           other.status == this.status &&
           other.triggerTime == this.triggerTime &&
           other.expireTime == this.expireTime &&
@@ -9265,6 +9302,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
   final Value<double?> gridStep;
   final Value<int> gridFilled;
   final Value<int> quantity;
+  final Value<String?> parameters;
   final Value<String> status;
   final Value<DateTime?> triggerTime;
   final Value<DateTime?> expireTime;
@@ -9286,6 +9324,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
     this.gridStep = const Value.absent(),
     this.gridFilled = const Value.absent(),
     this.quantity = const Value.absent(),
+    this.parameters = const Value.absent(),
     this.status = const Value.absent(),
     this.triggerTime = const Value.absent(),
     this.expireTime = const Value.absent(),
@@ -9308,6 +9347,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
     this.gridStep = const Value.absent(),
     this.gridFilled = const Value.absent(),
     required int quantity,
+    this.parameters = const Value.absent(),
     required String status,
     this.triggerTime = const Value.absent(),
     this.expireTime = const Value.absent(),
@@ -9337,6 +9377,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
     Expression<double>? gridStep,
     Expression<int>? gridFilled,
     Expression<int>? quantity,
+    Expression<String>? parameters,
     Expression<String>? status,
     Expression<DateTime>? triggerTime,
     Expression<DateTime>? expireTime,
@@ -9359,6 +9400,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
       if (gridStep != null) 'grid_step': gridStep,
       if (gridFilled != null) 'grid_filled': gridFilled,
       if (quantity != null) 'quantity': quantity,
+      if (parameters != null) 'parameters': parameters,
       if (status != null) 'status': status,
       if (triggerTime != null) 'trigger_time': triggerTime,
       if (expireTime != null) 'expire_time': expireTime,
@@ -9383,6 +9425,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
       Value<double?>? gridStep,
       Value<int>? gridFilled,
       Value<int>? quantity,
+      Value<String?>? parameters,
       Value<String>? status,
       Value<DateTime?>? triggerTime,
       Value<DateTime?>? expireTime,
@@ -9404,6 +9447,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
       gridStep: gridStep ?? this.gridStep,
       gridFilled: gridFilled ?? this.gridFilled,
       quantity: quantity ?? this.quantity,
+      parameters: parameters ?? this.parameters,
       status: status ?? this.status,
       triggerTime: triggerTime ?? this.triggerTime,
       expireTime: expireTime ?? this.expireTime,
@@ -9460,6 +9504,9 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
     if (quantity.present) {
       map['quantity'] = Variable<int>(quantity.value);
     }
+    if (parameters.present) {
+      map['parameters'] = Variable<String>(parameters.value);
+    }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
@@ -9496,6 +9543,7 @@ class ConditionalOrdersCompanion extends UpdateCompanion<ConditionalOrder> {
           ..write('gridStep: $gridStep, ')
           ..write('gridFilled: $gridFilled, ')
           ..write('quantity: $quantity, ')
+          ..write('parameters: $parameters, ')
           ..write('status: $status, ')
           ..write('triggerTime: $triggerTime, ')
           ..write('expireTime: $expireTime, ')
@@ -20294,6 +20342,7 @@ typedef $$ConditionalOrdersTableCreateCompanionBuilder
   Value<double?> gridStep,
   Value<int> gridFilled,
   required int quantity,
+  Value<String?> parameters,
   required String status,
   Value<DateTime?> triggerTime,
   Value<DateTime?> expireTime,
@@ -20317,6 +20366,7 @@ typedef $$ConditionalOrdersTableUpdateCompanionBuilder
   Value<double?> gridStep,
   Value<int> gridFilled,
   Value<int> quantity,
+  Value<String?> parameters,
   Value<String> status,
   Value<DateTime?> triggerTime,
   Value<DateTime?> expireTime,
@@ -20407,6 +20457,9 @@ class $$ConditionalOrdersTableFilterComposer
 
   ColumnFilters<int> get quantity => $composableBuilder(
       column: $table.quantity, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get parameters => $composableBuilder(
+      column: $table.parameters, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnFilters(column));
@@ -20512,6 +20565,9 @@ class $$ConditionalOrdersTableOrderingComposer
   ColumnOrderings<int> get quantity => $composableBuilder(
       column: $table.quantity, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get parameters => $composableBuilder(
+      column: $table.parameters, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnOrderings(column));
 
@@ -20616,6 +20672,9 @@ class $$ConditionalOrdersTableAnnotationComposer
   GeneratedColumn<int> get quantity =>
       $composableBuilder(column: $table.quantity, builder: (column) => column);
 
+  GeneratedColumn<String> get parameters => $composableBuilder(
+      column: $table.parameters, builder: (column) => column);
+
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
@@ -20712,6 +20771,7 @@ class $$ConditionalOrdersTableTableManager extends RootTableManager<
             Value<double?> gridStep = const Value.absent(),
             Value<int> gridFilled = const Value.absent(),
             Value<int> quantity = const Value.absent(),
+            Value<String?> parameters = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime?> triggerTime = const Value.absent(),
             Value<DateTime?> expireTime = const Value.absent(),
@@ -20734,6 +20794,7 @@ class $$ConditionalOrdersTableTableManager extends RootTableManager<
             gridStep: gridStep,
             gridFilled: gridFilled,
             quantity: quantity,
+            parameters: parameters,
             status: status,
             triggerTime: triggerTime,
             expireTime: expireTime,
@@ -20756,6 +20817,7 @@ class $$ConditionalOrdersTableTableManager extends RootTableManager<
             Value<double?> gridStep = const Value.absent(),
             Value<int> gridFilled = const Value.absent(),
             required int quantity,
+            Value<String?> parameters = const Value.absent(),
             required String status,
             Value<DateTime?> triggerTime = const Value.absent(),
             Value<DateTime?> expireTime = const Value.absent(),
@@ -20778,6 +20840,7 @@ class $$ConditionalOrdersTableTableManager extends RootTableManager<
             gridStep: gridStep,
             gridFilled: gridFilled,
             quantity: quantity,
+            parameters: parameters,
             status: status,
             triggerTime: triggerTime,
             expireTime: expireTime,

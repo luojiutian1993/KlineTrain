@@ -36,6 +36,8 @@ import 'battle_trading_service.dart';
 import 'battle_navigation.dart';
 import 'battle_initializer.dart';
 import 'battle_replay_service.dart';
+import 'package:kline_trainer/features/battle/services/condition_order_checker.dart';
+import 'package:kline_trainer/features/battle/models/grid_execution_result.dart';
 
 part 'battle_provider.g.dart';
 
@@ -53,6 +55,60 @@ class Battle extends _$Battle {
   late final BattleNavigation _navigation;
   late final BattleInitializer _initializer;
   late final BattleReplayService _replayService;
+
+  /// 当前训练会话 ID（[REQ-054] 用于条件单绑定）
+  /// - 新训练开始时立即创建 active training_sessions 记录
+  /// - 复盘模式时直接使用传入的 sessionId
+  int _currentSessionId = 0;
+
+  /// 当前用户 ID
+  /// 默认用户为 1（与 BattleTradingService._executeSaveTrainingRecord 一致）
+  int _currentUserId = 1;
+
+  /// 获取当前 sessionId（供条件单 Notifier 使用）
+  int get currentSessionId => _currentSessionId;
+
+  /// 获取当前 userId
+  int get currentUserId => _currentUserId;
+
+  /// [REQ-054] 确保当前有一个 active training_session
+  ///
+  /// 场景：
+  /// - 训练开始时（initialize*），session 还未创建 → 立即创建占位 active 记录
+  /// - 复盘时（loadReplayMode），sessionId 已存在 → 直接返回
+  ///
+  /// 该方法会更新 `_currentSessionId` 和 `state.currentSessionId`。
+  Future<int> ensureActiveSession() async {
+    if (_currentSessionId != 0) {
+      return _currentSessionId;
+    }
+    if (state.isReplayMode) {
+      // 复盘模式不应进入条件单创建
+      return 0;
+    }
+
+    try {
+      final dbService = DatabaseService.instance;
+      final sessionId = await dbService.trainingDao.createSession(
+        TrainingSessionsCompanion.insert(
+          userId: _currentUserId,
+          symbol: state.currentSymbol,
+          marketCode:
+              state.currentMarketCode.isEmpty ? 'SH' : state.currentMarketCode,
+          period: 'day',
+          startDate: state.trainingStartDate ?? DateTime.now(),
+          endDate: state.trainingStartDate ?? DateTime.now(),
+          status: 'active',
+        ),
+      );
+      _currentSessionId = sessionId;
+      state = state.copyWith(currentSessionId: sessionId);
+      return sessionId;
+    } catch (e) {
+      print('🔴 [BattleProvider] ensureActiveSession 异常: $e');
+      return 0;
+    }
+  }
 
   @override
   BattleState build() {
@@ -79,6 +135,12 @@ class Battle extends _$Battle {
     _navigation = BattleNavigation();
     _initializer = BattleInitializer();
     _replayService = BattleReplayService();
+    // [REQ-054] 初始化条件单监控引擎
+    _conditionOrderChecker = ConditionOrderChecker(
+      tradingService: _tradingService,
+      db: DatabaseService.instance.db,
+      userId: _currentUserId,
+    );
   }
 
   Future<void> initializeWithSymbol({
@@ -422,6 +484,9 @@ class Battle extends _$Battle {
   /// - directEntry / newTrainingFromReplay: 使用随机候选池
   /// - filteredEntry: 使用选股条件候选池
   Future<void> switchStock() async {
+    // [REQ-054] 换股前先清理旧条件单
+    await _expireActiveConditionalOrders();
+
     // 委托给 BattleInitializer 判断是否可以换股
     if (!_initializer.shouldSwitchStock(isLoading: state.isLoading)) return;
     state = state.copyWith(isLoading: true, errorMessage: null);
@@ -731,6 +796,14 @@ class Battle extends _$Battle {
         return;
       }
 
+      // [REQ-054] 记录 sessionId / userId 供条件单 Notifier 使用
+      _currentSessionId = sessionId;
+      _currentUserId = session.userId;
+      state = state.copyWith(
+        currentSessionId: sessionId,
+        currentUserId: session.userId,
+      );
+
       // CR-004-Fix-Round3: 扩展数据缓冲
       // 旧值 220 天（日历日）≈ 150 交易日历史 + 150 训练 = 300 交易日
       // 问题：训练起点 foundIdx 约 150，max(defaultHistoryDays=300, foundIdx=150) = 300
@@ -749,9 +822,10 @@ class Battle extends _$Battle {
       final endTime = now;
       final startTime = now.subtract(Duration(days: totalDataDays + 60));
 
-      DebugLogManager.log(DebugLogCategory.replayLoad, 'CR004-Fix-Round5: 加载K线数据方式修复');
       DebugLogManager.log(
-          DebugLogCategory.replayLoad, '查询范围: $startTime ~ $endTime (总数据天数: $totalDataDays)');
+          DebugLogCategory.replayLoad, 'CR004-Fix-Round5: 加载K线数据方式修复');
+      DebugLogManager.log(DebugLogCategory.replayLoad,
+          '查询范围: $startTime ~ $endTime (总数据天数: $totalDataDays)');
 
       // 优先从 ReplayCache 获取K线数据
       var klineData = cache.getKline(session.symbol, startTime, endTime);
@@ -831,12 +905,13 @@ class Battle extends _$Battle {
       if (session.initialStartIndex != null &&
           session.initialStartIndex! < klineData.length) {
         usedStartIndex = session.initialStartIndex!;
-        DebugLogManager.log(
-            DebugLogCategory.replayLoad, '使用 session.initialStartIndex: $usedStartIndex');
+        DebugLogManager.log(DebugLogCategory.replayLoad,
+            '使用 session.initialStartIndex: $usedStartIndex');
       } else {
         usedStartIndex =
             max(0, klineData.length - BattleConfig.defaultTrainingDays);
-        DebugLogManager.log(DebugLogCategory.replayLoad, '使用计算值 usedStartIndex: $usedStartIndex');
+        DebugLogManager.log(DebugLogCategory.replayLoad,
+            '使用计算值 usedStartIndex: $usedStartIndex');
       }
 
       // CR-004-Fix: 用 computeReplayIndices 计算索引，确保 trainingDays 是配置值 (150)
@@ -943,6 +1018,15 @@ class Battle extends _$Battle {
         ? state.allKlineData[state.trainingEndIndex].dateTime
         : now;
 
+    // [REQ-054] 统计条件单使用情况
+    final conditionOrders = await dbService.tradeDao.getSessionOrdersByType(
+      state.currentSessionId,
+      'grid',
+    );
+    final conditionOrderCount = conditionOrders.length;
+    final conditionOrderTriggered =
+        conditionOrders.where((o) => o.status == 'triggered').length;
+
     final sessionId = await dbService.trainingDao.createSession(
       TrainingSessionsCompanion.insert(
         userId: defaultUserId,
@@ -964,6 +1048,9 @@ class Battle extends _$Battle {
         tradeCount: Value(state.tradePoints.length),
         winCount: Value(winCount),
         winRate: Value(winRate),
+        // [REQ-054] 条件单统计
+        conditionOrderCount: Value(conditionOrderCount),
+        conditionOrderTriggered: Value(conditionOrderTriggered),
         createdAt: Value(now),
       ),
     );
@@ -1038,8 +1125,8 @@ class Battle extends _$Battle {
       maxDrawdown: 0.0,
       avgHoldDuration: 0,
       profitLossRatio: 0.0,
-      conditionOrderCount: 0,
-      conditionOrderTriggered: 0,
+      conditionOrderCount: conditionOrderCount,
+      conditionOrderTriggered: conditionOrderTriggered,
       duration: 0,
       createdAt: now,
       updatedAt: now,
@@ -1091,6 +1178,72 @@ class Battle extends _$Battle {
     );
     // 异步更新上证振幅
     Future.microtask(() => _updateShanghaiAmplitude());
+    // [REQ-054] 异步检查条件单
+    Future.microtask(() => _checkConditionalOrders());
+  }
+
+  // ────── [REQ-054] 条件单监控 ──────
+  late final ConditionOrderChecker _conditionOrderChecker;
+
+  /// [REQ-054] 在 nextDay 后检查并触发网格条件单
+  ///
+  /// 调用时机：仅在 closing 阶段触发（与现有 _updateShanghaiAmplitude 一致）
+  /// 异步执行，不阻塞 nextDay 同步路径。
+  Future<void> _checkConditionalOrders() async {
+    if (state.isReplayMode) return;
+    if (state.isFinalized) return;
+    if (state.allKlineData.isEmpty) return;
+    if (state.currentSessionId == 0) return;
+
+    final klineModel = state.allKlineData[state.currentDayIndex];
+    final newKline = KlineData(
+      date: klineModel.dateTime,
+      open: klineModel.open,
+      high: klineModel.high,
+      low: klineModel.low,
+      close: klineModel.close,
+      volume: klineModel.volume,
+    );
+
+    print('🔵 [BattleProvider] 检查条件单: day=${state.currentDayIndex}, '
+        'high=${newKline.high.toStringAsFixed(2)}, low=${newKline.low.toStringAsFixed(2)}');
+
+    // stateGetter/stateSetter 让监控引擎能读写最新 BattleState
+    final summary = await _conditionOrderChecker.checkAll(
+      stateGetter: () => state,
+      stateSetter: (newState) => state = newState,
+      newKline: newKline,
+      currentDayIndex: state.currentDayIndex,
+    );
+
+    if (!summary.hasAny) return;
+
+    print('🔵 [BattleProvider] 条件单检查完成: '
+        '成功=${summary.successCount}档 / 失败=${summary.failedCount}档, '
+        '买入=${summary.totalBuyQuantity}股 / 卖出=${summary.totalSellQuantity}股');
+
+    // 刷新条件单状态（K线图叠加层/列表实时反映）
+    await _refreshConditionalOrderState();
+
+    // Toast 提示
+    _showGridTriggerToast(summary);
+  }
+
+  Future<void> _refreshConditionalOrderState() async {
+    // ConditionalOrderSheet 每次打开都从 DB 重新加载，
+    // K线图叠加层监听 ConditionalOrderNotifier.state.levelsByOrderId，
+    // TODO(REQ-054): 后续通过 Riverpod 全局 notifier 实现跨组件刷新
+  }
+
+  void _showGridTriggerToast(GridExecutionSummary summary) {
+    // 需求 AC-CO-011/012：合并提示"网格触发：买入 X 股 + 卖出 Y 股 / 失败 Z 档"
+    // 同时输出资产区域关键字段供核对
+    print('🔵 [BattleProvider] 网格触发汇总: '
+        '成功=${summary.successCount}档 / 失败=${summary.failedCount}档, '
+        '买入=${summary.totalBuyQuantity}股 / 卖出=${summary.totalSellQuantity}股, '
+        '当前资产: 余额=${state.accountBalance.toStringAsFixed(2)}, '
+        '持仓=${state.positionQuantity.toStringAsFixed(2)}股, '
+        '成本=${state.positionCost.toStringAsFixed(2)}');
   }
 
   void setPhase(TrainingPhase phase) {
@@ -1122,12 +1275,12 @@ class Battle extends _$Battle {
 
     final (handleEnd, nextDayFlag, setClosing) =
         _navigation.handleNextStep(state);
-    DebugLogManager.log(
-        DebugLogCategory.navigation, 'handleEnd=$handleEnd, nextDayFlag=$nextDayFlag, setClosing=$setClosing');
-    DebugLogManager.log(
-        DebugLogCategory.navigation, 'currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
-    DebugLogManager.log(
-        DebugLogCategory.navigation, 'isFinalized=${state.isFinalized}, positionQuantity=${state.positionQuantity}');
+    DebugLogManager.log(DebugLogCategory.navigation,
+        'handleEnd=$handleEnd, nextDayFlag=$nextDayFlag, setClosing=$setClosing');
+    DebugLogManager.log(DebugLogCategory.navigation,
+        'currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
+    DebugLogManager.log(DebugLogCategory.navigation,
+        'isFinalized=${state.isFinalized}, positionQuantity=${state.positionQuantity}');
     if (handleEnd) {
       // CR-004-Fix-Round2: 必须 await,确保 state.tradePoints 包含清算 tradePoint
       await _handleTrainingEnd();
@@ -1141,8 +1294,8 @@ class Battle extends _$Battle {
       // 场景：closing 阶段点击"下一步"前进一天
       //       如果前进后 currentDayIndex >= trainingEndIndex，需要触发训练结束
       if (state.currentDayIndex >= state.trainingEndIndex) {
-        DebugLogManager.log(
-            DebugLogCategory.navigation, 'nextDay 后 currentDayIndex=${state.currentDayIndex} >= trainingEndIndex=${state.trainingEndIndex}，触发 _handleTrainingEnd');
+        DebugLogManager.log(DebugLogCategory.navigation,
+            'nextDay 后 currentDayIndex=${state.currentDayIndex} >= trainingEndIndex=${state.trainingEndIndex}，触发 _handleTrainingEnd');
         await _handleTrainingEnd();
         return;
       }
@@ -1156,10 +1309,12 @@ class Battle extends _$Battle {
   /// 在 UI rebuild 前已包含清算 tradePoint
   Future<void> _handleTrainingEnd() async {
     DebugLogManager.log(DebugLogCategory.trainingEnd, '开始执行');
-    DebugLogManager.log(DebugLogCategory.trainingEnd, '持仓数量: ${state.positionQuantity}');
-    DebugLogManager.log(DebugLogCategory.trainingEnd, 'isFinalized: ${state.isFinalized}');
     DebugLogManager.log(
-        DebugLogCategory.trainingEnd, 'tradePoints.length: ${state.tradePoints.length}');
+        DebugLogCategory.trainingEnd, '持仓数量: ${state.positionQuantity}');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, 'isFinalized: ${state.isFinalized}');
+    DebugLogManager.log(DebugLogCategory.trainingEnd,
+        'tradePoints.length: ${state.tradePoints.length}');
 
     // CR-004-Fix-Round5: 先设置 isFinalized = true，确保 shouldAutoLiquidate 能正确判断
     // 修复问题：isFinalized 在清算后才设置，导致清算被跳过
@@ -1167,17 +1322,19 @@ class Battle extends _$Battle {
       phase: TrainingPhase.closing,
       isFinalized: true,
     );
-    DebugLogManager.log(DebugLogCategory.trainingEnd, '已更新 state.isFinalized = true');
+    DebugLogManager.log(
+        DebugLogCategory.trainingEnd, '已更新 state.isFinalized = true');
 
     // 委托给 BattleReplayService 判断是否需要自动清算
     if (_replayService.shouldAutoLiquidate(
       hasPosition: state.positionQuantity > 0,
       isFinalized: true,
     )) {
-      DebugLogManager.log(DebugLogCategory.trainingEnd, '调用 _executeAutoLiquidation()');
-      await _executeAutoLiquidation();
       DebugLogManager.log(
-          DebugLogCategory.trainingEnd, '清算完成，tradePoints.length: ${state.tradePoints.length}');
+          DebugLogCategory.trainingEnd, '调用 _executeAutoLiquidation()');
+      await _executeAutoLiquidation();
+      DebugLogManager.log(DebugLogCategory.trainingEnd,
+          '清算完成，tradePoints.length: ${state.tradePoints.length}');
     } else {
       DebugLogManager.log(DebugLogCategory.trainingEnd, '没有持仓，跳过清算');
     }
@@ -1200,6 +1357,9 @@ class Battle extends _$Battle {
     print('🔵 [BattleProvider] 清算价格: $liquidationPrice');
 
     await _liquidateAllPositions(liquidationPrice, liquidationIndex);
+
+    // [REQ-054] 训练清算时，将所有 active 条件单标记为 expired
+    await _expireActiveConditionalOrders();
 
     print(
         '✅ [BattleProvider] 自动清算完成: 收盘价=$liquidationPrice, 索引=$liquidationIndex');
@@ -1254,16 +1414,16 @@ class Battle extends _$Battle {
 
     // 调整可见范围，确保最后一天（清算日）可见
     // CR-004-Fix-Round5: 调试 visibleKlineCount
-    DebugLogManager.log(
-        DebugLogCategory.trainingEnd, 'visibleKlineCount=${state.visibleKlineCount}');
-    DebugLogManager.log(
-        DebugLogCategory.trainingEnd, '计算: max(0, $index - ${state.visibleKlineCount} + 1)');
+    DebugLogManager.log(DebugLogCategory.trainingEnd,
+        'visibleKlineCount=${state.visibleKlineCount}');
+    DebugLogManager.log(DebugLogCategory.trainingEnd,
+        '计算: max(0, $index - ${state.visibleKlineCount} + 1)');
 
     final newVisibleStartIndex = max(0, index - state.visibleKlineCount + 1);
-    DebugLogManager.log(
-        DebugLogCategory.trainingEnd, 'newVisibleStartIndex=$newVisibleStartIndex');
-    DebugLogManager.log(
-        DebugLogCategory.trainingEnd, '清算索引=$index 是否在可见范围 [$newVisibleStartIndex, ${newVisibleStartIndex + state.visibleKlineCount - 1}] 内: ${index >= newVisibleStartIndex && index < newVisibleStartIndex + state.visibleKlineCount}');
+    DebugLogManager.log(DebugLogCategory.trainingEnd,
+        'newVisibleStartIndex=$newVisibleStartIndex');
+    DebugLogManager.log(DebugLogCategory.trainingEnd,
+        '清算索引=$index 是否在可见范围 [$newVisibleStartIndex, ${newVisibleStartIndex + state.visibleKlineCount - 1}] 内: ${index >= newVisibleStartIndex && index < newVisibleStartIndex + state.visibleKlineCount}');
 
     state = state.copyWith(
       visibleStartIndex: newVisibleStartIndex,
@@ -1272,6 +1432,26 @@ class Battle extends _$Battle {
     print(
         '✅ [BattleProvider] 清算交易记录已添加: 价格=$price, 数量=$quantity, 利润=$profit, 总交易数=${newTradePoints.length}');
     print('✅ [BattleProvider] 可见起始索引调整为: $newVisibleStartIndex, 当前天索引: $index');
+  }
+
+  // ────── [REQ-054] 条件单清理 ──────
+
+  /// [REQ-054] 将当前 session 的所有 active 条件单标记为 expired
+  ///
+  /// 调用场景：
+  /// - 训练清算时（_executeAutoLiquidation 内）
+  /// - 换股时（switchStock 内）
+  ///
+  /// 同事务调用方负责。
+  Future<void> _expireActiveConditionalOrders() async {
+    if (state.currentSessionId == 0) return;
+    try {
+      final affected = await DatabaseService.instance.db.tradeDao
+          .expireSessionActiveOrders(state.currentSessionId);
+      print('🔵 [BattleProvider] 条件单 expired: $affected 条');
+    } catch (e) {
+      print('🔴 [BattleProvider] 条件单 expired 失败: $e');
+    }
   }
 
   void previousDay() {

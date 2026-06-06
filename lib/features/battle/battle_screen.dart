@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
+import 'package:kline_trainer/features/battle/widgets/conditional_order/conditional_order_sheet.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/theme/battle_typography.dart';
@@ -440,6 +441,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
                 ref.read(battleProvider.notifier).switchStock();
               }, AppTheme.surface, AppTheme.muted)),
           const SizedBox(width: 4),
+          // [REQ-054] 复盘模式置灰条件单按钮（与买入卖出同逻辑）
           Expanded(
               flex: 2,
               child: _buildButton(
@@ -520,27 +522,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
   }
 
   void _showConditionalOrderDialog() {
-    showModalBottomSheet(
-        context: context,
-        builder: (context) => Container(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('条件单设置',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 16),
-                    const Text('功能开发中...'),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('关闭'))),
-                  ]),
-            ));
+    ConditionalOrderSheet.show(context);
   }
 
   void _showBuyDialog() {
