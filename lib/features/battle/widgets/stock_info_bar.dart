@@ -12,6 +12,11 @@ class StockInfoBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(battleProvider);
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    final isCompact = screenWidth < 320;
+    final isNarrow = screenWidth < 375;
+    final fieldGap = isCompact ? 3.0 : (isNarrow ? 4.0 : 6.0);
 
     final currentData = state.currentKline;
     final prevClose = state.previousClose;
@@ -34,7 +39,10 @@ class StockInfoBar extends ConsumerWidget {
     final isUp = change >= 0;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 3 : (isNarrow ? 4 : 6),
+        vertical: isCompact ? 4 : 6,
+      ),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.5)),
       ),
@@ -49,29 +57,30 @@ class StockInfoBar extends ConsumerWidget {
                     : state.currentSymbol,
                 style: BattleTypography.stockName,
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: isCompact ? 6 : (isNarrow ? 8 : 10)),
               Text(
                 state.currentSymbol,
                 style: BattleTypography.stockCode,
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: isCompact ? 3 : 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildPriceSection(
-                  basePrice, priceLabel, change, changePercent, isUp),
-              const SizedBox(width: 10),
-              _buildHighLowSection(currentData, state.phase),
-              const SizedBox(width: 10),
-              _buildOpenTurnoverSection(currentData, state.phase),
-              const SizedBox(width: 10),
-              _buildCirculationMarketSection(),
-              const SizedBox(width: 10),
-              _buildShanghaiIndexSection(shanghaiAmplitude),
-              const SizedBox(width: 10),
-              _buildVolumeAmountSection(currentData, state.phase),
+              _buildPriceSection(basePrice, priceLabel, change, changePercent, isUp, isCompact),
+              SizedBox(width: fieldGap),
+              _buildHighLowSection(currentData, state.phase, isCompact),
+              SizedBox(width: fieldGap),
+              _buildOpenTurnoverSection(currentData, state.phase, isCompact),
+              SizedBox(width: fieldGap),
+              _buildCirculationMarketSection(isCompact),
+              if (!isCompact) ...[
+                SizedBox(width: fieldGap),
+                _buildShanghaiIndexSection(shanghaiAmplitude, isCompact),
+              ],
+              SizedBox(width: fieldGap),
+              _buildVolumeAmountSection(currentData, state.phase, isCompact),
             ],
           ),
         ],
@@ -80,98 +89,107 @@ class StockInfoBar extends ConsumerWidget {
   }
 
   Widget _buildPriceSection(double price, String label, double change,
-      double changePercent, bool isUp) {
+      double changePercent, bool isUp, bool isCompact) {
     final color = isUp ? Colors.red : Colors.green;
+    final labelGap = isCompact ? 2.0 : 3.0;
+    final lineGap = isCompact ? 3.0 : 4.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text(
-              price > 0 ? price.toStringAsFixed(2) : '--',
-              style: BattleTypography.displayPrice.copyWith(color: color),
-            ),
-            const SizedBox(width: 4),
-            Text(label, style: BattleTypography.label),
-          ],
+          Text(
+            price > 0 ? price.toStringAsFixed(2) : '--',
+            style: BattleTypography.displayPrice.copyWith(color: color),
+          ),
+          SizedBox(width: labelGap),
+          Text(label, style: BattleTypography.label),
+        ],
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: lineGap),
         Row(
           children: [
-            Text(
-              change != double.infinity
-                  ? '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}'
-                  : '--',
-              style: BattleTypography.change.copyWith(color: color),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              changePercent != double.infinity
-                  ? '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(2)}%'
-                  : '--',
-              style: BattleTypography.changePct.copyWith(color: color),
-            ),
-          ],
+          Text(
+            change != double.infinity
+                ? '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}'
+                : '--',
+            style: BattleTypography.change.copyWith(color: color),
+          ),
+          SizedBox(width: labelGap),
+          Text(
+            changePercent != double.infinity
+                ? '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(2)}%'
+                : '--',
+            style: BattleTypography.changePct.copyWith(color: color),
+          ),
+        ],
         ),
       ],
     );
   }
 
-  Widget _buildHighLowSection(KlineModel? currentData, TrainingPhase phase) {
+  Widget _buildHighLowSection(KlineModel? currentData, TrainingPhase phase, bool isCompact) {
+    final lineGap = isCompact ? 3.0 : 4.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem(
-          '高',
+        _buildInfoItem('高',
           phase == TrainingPhase.opening
               ? '--'
               : (currentData?.high.toStringAsFixed(2) ?? '--'),
+          isCompact
         ),
-        const SizedBox(height: 6),
-        _buildInfoItem(
-          '低',
+        SizedBox(height: lineGap),
+        _buildInfoItem('低',
           phase == TrainingPhase.opening
               ? '--'
               : (currentData?.low.toStringAsFixed(2) ?? '--'),
+          isCompact
         ),
       ],
     );
   }
 
   Widget _buildOpenTurnoverSection(
-      KlineModel? currentData, TrainingPhase phase) {
+      KlineModel? currentData, TrainingPhase phase, bool isCompact) {
+    final lineGap = isCompact ? 3.0 : 4.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem('开', currentData?.open.toStringAsFixed(2) ?? '--'),
-        const SizedBox(height: 6),
-        _buildInfoItem(
-          '换',
+        _buildInfoItem('开', currentData?.open.toStringAsFixed(2) ?? '--', isCompact),
+        SizedBox(height: lineGap),
+        _buildInfoItem('换',
           phase == TrainingPhase.opening
               ? '--'
               : '${currentData?.turnoverRate?.toStringAsFixed(2) ?? '--'}%',
+          isCompact
         ),
       ],
     );
   }
 
-  Widget _buildCirculationMarketSection() {
+  Widget _buildCirculationMarketSection(bool isCompact) {
+    final lineGap = isCompact ? 3.0 : 4.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem('流通', '7.33亿'),
-        const SizedBox(height: 6),
-        _buildInfoItem('市值', '--'),
+        _buildInfoItem('流通', '7.33亿', isCompact),
+        SizedBox(height: lineGap),
+        _buildInfoItem('市值', '--', isCompact),
       ],
     );
   }
 
-  Widget _buildShanghaiIndexSection(double? amplitude) {
+  Widget _buildShanghaiIndexSection(double? amplitude, bool isCompact) {
     final color = _getShanghaiAmplitudeColor(amplitude);
     final value = amplitude != null
         ? '${amplitude >= 0 ? '' : ''}${amplitude.toStringAsFixed(2)}%'
         : '--';
+    final labelGap = isCompact ? 2.0 : 3.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +197,7 @@ class StockInfoBar extends ConsumerWidget {
         Row(
           children: [
             Text('上证', style: BattleTypography.label),
-            const SizedBox(width: 4),
+            SizedBox(width: labelGap),
             Text(
               value,
               style: BattleTypography.dataSm.copyWith(
@@ -207,36 +225,40 @@ class StockInfoBar extends ConsumerWidget {
   }
 
   Widget _buildVolumeAmountSection(
-      KlineModel? currentData, TrainingPhase phase) {
+      KlineModel? currentData, TrainingPhase phase, bool isCompact) {
+    final lineGap = isCompact ? 3.0 : 4.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem(
-          '量',
+        _buildInfoItem('量',
           phase == TrainingPhase.opening
               ? '--'
               : (currentData != null
                   ? _formatVolume(currentData.volume)
                   : '--'),
+          isCompact
         ),
-        const SizedBox(height: 6),
-        _buildInfoItem(
-          '额',
+        SizedBox(height: lineGap),
+        _buildInfoItem('额',
           phase == TrainingPhase.opening
               ? '--'
               : (currentData != null
                   ? _formatAmount(currentData.amount ?? 0)
                   : '--'),
+          isCompact
         ),
       ],
     );
   }
 
-  Widget _buildInfoItem(String label, String value) {
+  Widget _buildInfoItem(String label, String value, bool isCompact) {
+    final gap = isCompact ? 2.0 : 3.0;
+
     return Row(
       children: [
         Text(label, style: BattleTypography.label),
-        const SizedBox(width: 4),
+        SizedBox(width: gap),
         Text(value, style: BattleTypography.dataSm),
       ],
     );

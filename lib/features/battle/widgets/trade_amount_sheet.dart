@@ -114,170 +114,177 @@ class _TradeAmountSheetState extends ConsumerState<TradeAmountSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(battleProvider);
     final isBuy = widget.title == '买入';
+    final screenHeight = MediaQuery.of(context).size.height;
+    final maxSheetHeight = screenHeight * 0.7;
 
     return Container(
+      constraints: BoxConstraints(maxHeight: maxSheetHeight),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.title,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.title,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
 
-          // 资产信息
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('账户余额', style: TextStyle(fontSize: 12)),
-                    Text('${state.accountBalance.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold)),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('账户余额', style: TextStyle(fontSize: 12)),
+                      Text('${state.accountBalance.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  if (isBuy) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('可买数量', style: TextStyle(fontSize: 12)),
+                        _buildBuyableQuantity(state.accountBalance),
+                      ],
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('持仓数量', style: TextStyle(fontSize: 12)),
+                        Text('${state.positionQuantity}股',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('持仓成本', style: TextStyle(fontSize: 12)),
+                        Text('${state.positionCost.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
                   ],
-                ),
-                if (isBuy) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('可买数量', style: TextStyle(fontSize: 12)),
-                      _buildBuyableQuantity(state.accountBalance),
-                    ],
-                  ),
-                ] else ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('持仓数量', style: TextStyle(fontSize: 12)),
-                      Text('${state.positionQuantity}股',
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('持仓成本', style: TextStyle(fontSize: 12)),
-                      Text('${state.positionCost.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            TextField(
+              controller: _priceController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: '价格',
+                border: const OutlineInputBorder(),
+                suffixText: '当前: ${widget.currentPrice.toStringAsFixed(2)}',
+              ),
+              onChanged: (_) => _updateTotalAmount(),
+            ),
+            const SizedBox(height: 12),
+
+            TextField(
+              controller: _quantityController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '数量(股)',
+                border: OutlineInputBorder(),
+                helperText: '1手=100股',
+              ),
+              onChanged: (_) => _updateTotalAmount(),
+            ),
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                const Text('仓位:', style: TextStyle(fontSize: 12)),
+                const SizedBox(width: 8),
+                ..._positions.map((position) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: _buildPositionButton(position),
+                      ),
+                    )),
+                const SizedBox(width: 4),
+                _buildEditButton(),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // 价格输入
-          TextField(
-            controller: _priceController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: '价格',
-              border: const OutlineInputBorder(),
-              suffixText: '当前: ${widget.currentPrice.toStringAsFixed(2)}',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('交易金额', style: TextStyle(fontSize: 14)),
+                Text('${_totalAmount.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+              ],
             ),
-            onChanged: (_) => _updateTotalAmount(),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          // 数量输入
-          TextField(
-            controller: _quantityController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: '数量(股)',
-              border: OutlineInputBorder(),
-              helperText: '1手=100股',
-            ),
-            onChanged: (_) => _updateTotalAmount(),
-          ),
-          const SizedBox(height: 12),
-
-          // 仓位选择行
-          Row(
-            children: [
-              const Text('仓位:', style: TextStyle(fontSize: 12)),
-              const SizedBox(width: 8),
-              ..._positions.map((position) => Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: _buildPositionButton(position),
-                    ),
-                  )),
-              const SizedBox(width: 4),
-              _buildEditButton(),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // 交易金额
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('交易金额', style: TextStyle(fontSize: 14)),
-              Text('${_totalAmount.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // 确认按钮
-          SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  final price = double.tryParse(_priceController.text) ??
-                      widget.currentPrice;
-                  final quantity =
-                      double.tryParse(_quantityController.text) ?? 0;
-                  if (quantity > 0) {
-                    widget.onConfirm(price, quantity);
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: isBuy ? Colors.red : Colors.green,
-                    padding: const EdgeInsets.symmetric(vertical: 16)),
-                child: Text(widget.title),
-              )),
-        ],
+            SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () {
+                    final price = double.tryParse(_priceController.text) ??
+                        widget.currentPrice;
+                    final quantity =
+                        double.tryParse(_quantityController.text) ?? 0;
+                    if (quantity > 0) {
+                      widget.onConfirm(price, quantity);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: isBuy ? Colors.red : Colors.green,
+                      padding: const EdgeInsets.symmetric(vertical: 16)),
+                  child: Text(widget.title, style: const TextStyle(fontSize: 16)),
+                )),
+            SizedBox(height: MediaQuery.of(context).viewInsets.bottom),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPositionButton(PositionItem position) {
-    return TextButton(
-      onPressed: () => _setPositionRatio(position.ratio),
-      style: TextButton.styleFrom(
-        backgroundColor: Colors.grey[200],
-        padding: const EdgeInsets.symmetric(vertical: 6),
+    return SizedBox(
+      height: 44,
+      child: TextButton(
+        onPressed: () => _setPositionRatio(position.ratio),
+        style: TextButton.styleFrom(
+          backgroundColor: Colors.grey[200],
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          minimumSize: const Size(44, 44),
+        ),
+        child: Text(position.label, style: const TextStyle(fontSize: 11)),
       ),
-      child: Text(position.label, style: const TextStyle(fontSize: 11)),
     );
   }
 
   Widget _buildEditButton() {
     return SizedBox(
-      width: 40,
+      width: 44,
+      height: 44,
       child: TextButton(
         onPressed: _showPositionSettingDialog,
         style: TextButton.styleFrom(
           backgroundColor: Colors.blue[100],
           padding: const EdgeInsets.symmetric(vertical: 6),
+          minimumSize: const Size(44, 44),
         ),
         child: const Text('编辑',
             style: TextStyle(fontSize: 10, color: Colors.blue)),

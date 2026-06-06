@@ -17,7 +17,7 @@ class BattleTypography {
 
   /// 当前股价（如 6.74），股票信息条主价
   static TextStyle get displayPrice => const TextStyle(
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: FontWeight.w700,
         height: 1.2,
         letterSpacing: -0.2,
@@ -41,7 +41,7 @@ class BattleTypography {
 
   /// 股票信息条标签（高/低/开/换/量/额/流通/市值/上证等）
   static TextStyle get label => const TextStyle(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w500,
         height: 1.3,
         color: AppTheme.fgMuted,
@@ -49,7 +49,7 @@ class BattleTypography {
 
   /// 股票信息条数据（标签右值）
   static TextStyle get dataSm => _withTabular(const TextStyle(
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: FontWeight.w500,
         height: 1.3,
         color: AppTheme.fgStrong,
@@ -57,14 +57,14 @@ class BattleTypography {
 
   /// 涨跌幅百分比（小）
   static TextStyle get changePct => _withTabular(const TextStyle(
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: FontWeight.w500,
         height: 1.3,
       ));
 
   /// 变化值（中等）
   static TextStyle get change => _withTabular(const TextStyle(
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: FontWeight.w700,
         height: 1.3,
       ));
