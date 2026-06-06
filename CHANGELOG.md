@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.1.0] - 2026-06-07
+
+### Changed
+- refactor(battle): 优化交易表单UI样式和代码格式
+- refactor(battle): 完善股票信息栏和交易表单UI，优化响应式工具和排版样式
+
+## [11.0.0] - 2026-06-07
+
+### Added
+- feat(battle): 新增网格订单执行系统
+- feat(battle): 完善条件单和网格交易功能
+
+## [Unreleased]
+
 ### Added
 - feat(chart): 实现 K 线图蜡烛图组件
 - feat(battle): 添加实战页面交易功能
