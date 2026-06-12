@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.3.0] - 2026-06-12
+
+### Added
+- feat(battle): 完善实战页面显示上证综指K线功能
+- feat(battle): 新增周期聚合器(PeriodAggregator)服务
+- feat(battle): 新增周期K线构建器(PeriodKlineBuilder)服务
+- feat(battle): 新增上证综指切换组件(ShanghaiIndexToggle)
+- feat(cache): 新增上证数据缓存管理器(IndexDataCacheManager)
+- feat(test): 新增上证综指相关单元测试和集成测试
+
+### Changed
+- refactor(battle): 更新战斗状态和Provider以支持上证综指显示
+- refactor(battle): 更新K线图表容器以支持双数据源切换
+
 ## [11.2.0] - 2026-06-12
 
 ### Added
