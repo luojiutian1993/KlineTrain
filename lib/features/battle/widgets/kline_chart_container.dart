@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kline_trainer/data/models/index_model.dart';
+import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/features/battle/trading_calculator.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
@@ -22,12 +24,34 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
     final state = ref.watch(battleProvider);
     final notifier = ref.read(battleProvider.notifier);
 
+    // [REQ-055] 获取当前周期的displayKlineState
+    final displayState = notifier.displayKlineState;
+
     // 计算平均成本用于 K 线图显示
     final avgPositionCost = state.hasPosition
         ? TradingCalculator.calculateAvgCost(
             totalPositionCost: state.positionCost,
             positionQuantity: state.positionQuantity)
         : null;
+
+    // Task-10: 透传上证数据
+    // - 仅当 showShanghaiIndex=true 时透传（避免无谓渲染）
+    // - 数据来源：notifier.displayShanghaiIndexData（已过滤周期）
+    final List<IndexModel>? shanghaiIndexData = state.showShanghaiIndex
+        ? notifier.displayShanghaiIndexData
+        : null;
+
+    // [REQ-055] 将KlineData转换为KlineChart所需的格式
+    final klineData = displayState.displayKlineData.map((k) {
+      return KlineData(
+        date: k.dateTime,
+        open: k.open,
+        high: k.high,
+        low: k.low,
+        close: k.close,
+        volume: k.volume,
+      );
+    }).toList();
 
     return Container(
       padding: const EdgeInsets.all(2),
@@ -41,15 +65,22 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
         onHorizontalDragStart: _onHorizontalDragStart,
         onHorizontalDragUpdate: _onHorizontalDragUpdate,
         child: KlineChart(
-          klineData: notifier.displayKlineData,
-          ma5: notifier.ma5Data,
-          ma10: notifier.ma10Data,
-          ma30: notifier.ma30Data,
-          volumes: notifier.displayVolumes,
-          macdData: notifier.displayMacdData,
-          tradePoints: notifier.visibleTradePoints,
-          currentOpenPrice: state.currentKline?.open,
+          klineData: klineData,
+          ma5: displayState.displayMa5,
+          ma10: displayState.displayMa10,
+          ma30: displayState.displayMa30,
+          volumes: displayState.displayVolumes,
+          macdData: displayState.displayMacd,
+          tradePoints: displayState.displayTradePoints,
+          currentOpenPrice: displayState.displayKlineData.isNotEmpty &&
+                  displayState.currentDisplayIndex <
+                      displayState.displayKlineData.length
+              ? displayState
+                  .displayKlineData[displayState.currentDisplayIndex].open
+              : state.currentKline?.open,
           positionCost: avgPositionCost,
+          // Task-10: 透传上证数据
+          shanghaiIndexData: shanghaiIndexData,
         ),
       ),
     );

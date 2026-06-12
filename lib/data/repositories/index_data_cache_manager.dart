@@ -4,6 +4,7 @@
 
 import 'dart:collection';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../models/index_model.dart';
 import '../database/database_service.dart';
 
@@ -19,14 +20,211 @@ class IndexDataCacheManager {
   IndexDataCacheManager({int cacheSize = 5000})
       : _amplitudeCache = LRUCache(cacheSize);
 
-  /// 生成缓存键：包含 symbol + date，避免不同股票数据混淆
-  String _generateCacheKey(String symbol, DateTime date) {
-    return '${symbol}_${_formatDate(date)}';
+  /// 生成缓存键：包含 symbol + period + date，避免不同周期/股票数据混淆
+  /// Task-01 改造：加入 period 参数支持多周期共存
+  @visibleForTesting
+  String debugGenerateCacheKey(String symbol, String period, DateTime date) {
+    return '${symbol}_${period}_${_formatDate(date)}';
+  }
+
+  String _generateCacheKey(String symbol, String period, DateTime date) {
+    return debugGenerateCacheKey(symbol, period, date);
+  }
+
+  /// Task-02 实现：周/月/季/年线聚合核心算法
+  /// 将日线数据按目标周期分桶聚合：
+  ///   open=桶内第一天open, close=桶内最后一天close
+  ///   high=桶内max(high), low=桶内min(low)
+  ///   volume=桶内sum, tradeDate=桶内最后一天
+  /// 桶键：week='yyyy-Www' | month='yyyy-MM' | quarter='yyyy-Qq' | year='yyyy'
+  /// 输入需已按 tradeDate 升序（或未排序，内部会排序）
+  @visibleForTesting
+  List<IndexModel> aggregateDailyToPeriod(
+      List<IndexModel> dailyData, String targetPeriod) {
+    if (dailyData.isEmpty) return [];
+    if (targetPeriod == 'day') return dailyData;
+
+    // 桶分组
+    final Map<String, List<IndexModel>> buckets = {};
+    for (final data in dailyData) {
+      final date = DateTime.parse(data.tradeDate);
+      final key = _getBucketKey(date, targetPeriod);
+      buckets.putIfAbsent(key, () => []).add(data);
+    }
+
+    // 桶内 OHLC 聚合
+    final result = <IndexModel>[];
+    for (final entry in buckets.entries) {
+      final bucket = entry.value;
+      if (bucket.isEmpty) continue;
+
+      // 桶内按 tradeDate 升序（防输入未排序）
+      bucket.sort((a, b) => a.tradeDate.compareTo(b.tradeDate));
+
+      final first = bucket.first;
+      final last = bucket.last;
+
+      result.add(IndexModel(
+        symbol: first.symbol,
+        period: targetPeriod,
+        tradeDate: last.tradeDate,
+        open: first.open,
+        close: last.close,
+        high: bucket.map((d) => d.high).reduce((a, b) => a > b ? a : b),
+        low: bucket.map((d) => d.low).reduce((a, b) => a < b ? a : b),
+        volume: bucket.map((d) => d.volume).fold(0.0, (a, b) => a + b),
+        amount: (bucket
+            .map((d) => d.amount ?? 0.0)
+            .fold<double>(0.0, (a, b) => a + b)),
+        prevClose: null,
+        marketCode: first.marketCode,
+        indexType: first.indexType,
+      ));
+    }
+
+    // 整体按 tradeDate 升序
+    result.sort((a, b) => a.tradeDate.compareTo(b.tradeDate));
+    return result;
+  }
+
+  /// Task-02 辅助：生成桶键
+  /// week='yyyy-Www' | month='yyyy-MM' | quarter='yyyy-Qq' | year='yyyy'
+  /// 周算法：以周一为周的开始，按周一所在年份+年内周数生成桶键
+  String _getBucketKey(DateTime date, String period) {
+    switch (period) {
+      case 'week':
+        // 以周一为周的开始
+        final monday = date.subtract(Duration(days: date.weekday - 1));
+        final jan1 = DateTime(monday.year, 1, 1);
+        final daysSinceJan1 = monday.difference(jan1).inDays;
+        final weekNumber = (daysSinceJan1 / 7).floor() + 1;
+        return '${monday.year}-W${weekNumber.toString().padLeft(2, '0')}';
+      case 'month':
+        return '${date.year}-${date.month.toString().padLeft(2, '0')}';
+      case 'quarter':
+        final quarter = ((date.month - 1) / 3).floor() + 1;
+        return '${date.year}-Q$quarter';
+      case 'year':
+        return '${date.year}';
+      default:
+        throw ArgumentError('不支持的周期: $period，仅支持 week/month/quarter/year');
+    }
+  }
+
+  /// Task-03 实现：五周期预加载（接受外部日线数据，绕过 DB，专为测试与轻量调用设计）
+  /// 流程：日线直存 → 内存聚合周/月/季/年 → 全部写入 _dataCache
+  /// 进度回调：5 周期各触发 1 次 onProgress(loaded, 5)
+  /// 边界：空数据时直接 return，不抛错
+  @visibleForTesting
+  void debugAggregateAndCacheAllPeriods(
+    String symbol,
+    List<IndexModel> dailyData,
+    void Function(int loaded, int total)? onProgress,
+  ) {
+    if (dailyData.isEmpty) {
+      onProgress?.call(0, 5);
+      return;
+    }
+
+    // 1. 日线直存
+    for (final data in dailyData) {
+      _cacheData(symbol, data);
+    }
+    onProgress?.call(1, 5);
+
+    // 2. 周线聚合
+    final weekly = aggregateDailyToPeriod(dailyData, 'week');
+    for (final data in weekly) {
+      _cacheData(symbol, data);
+    }
+    onProgress?.call(2, 5);
+
+    // 3. 月线聚合
+    final monthly = aggregateDailyToPeriod(dailyData, 'month');
+    for (final data in monthly) {
+      _cacheData(symbol, data);
+    }
+    onProgress?.call(3, 5);
+
+    // 4. 季线聚合
+    final quarterly = aggregateDailyToPeriod(dailyData, 'quarter');
+    for (final data in quarterly) {
+      _cacheData(symbol, data);
+    }
+    onProgress?.call(4, 5);
+
+    // 5. 年线聚合
+    final yearly = aggregateDailyToPeriod(dailyData, 'year');
+    for (final data in yearly) {
+      _cacheData(symbol, data);
+    }
+    onProgress?.call(5, 5);
+  }
+
+  /// Task-04 实现：按周期从缓存中获取数据（同步、只读）
+  /// 缓存未命中返回空列表（不抛错）
+  /// 返回 List.unmodifiable 包装的列表，调用方不可修改
+  @visibleForTesting
+  List<IndexModel> debugGetCachedDataByPeriod(String symbol, String period) {
+    return getCachedDataByPeriod(symbol, period);
+  }
+
+  /// Task-04 实现：按周期从缓存中获取数据（同步、只读）
+  /// 缓存未命中返回空列表（不抛错）
+  /// 返回 List.unmodifiable 包装的列表，调用方不可修改
+  List<IndexModel> getCachedDataByPeriod(String symbol, String period) {
+    final prefix = '${symbol}_${period}_';
+    final result = <IndexModel>[];
+    for (final entry in _dataCache.entries) {
+      if (entry.key.startsWith(prefix)) {
+        result.add(entry.value);
+      }
+    }
+    // 按 tradeDate 升序
+    result.sort((a, b) => a.tradeDate.compareTo(b.tradeDate));
+    return List.unmodifiable(result);
+  }
+
+  /// Task-03 实现：异步预加载五周期（生产路径，含 DB 查询 + 内存聚合 + 进度回调）
+  /// 流程：DB 查询日线 → 5 周期聚合 + 缓存 → 进度回调
+  /// 异常降级：DB 查询失败时记录日志、提前返回，不抛错
+  Future<void> preloadAllPeriods(
+    String symbol,
+    DateTime startDate,
+    DateTime endDate, {
+    void Function(int loaded, int total)? onProgress,
+  }) async {
+    if (_isLoading) {
+      print('⚠️ [IndexDataCacheManager.preloadAllPeriods] 预加载正在进行中，跳过');
+      return;
+    }
+    if (startDate.isAfter(endDate)) {
+      print(
+          '⚠️ [IndexDataCacheManager.preloadAllPeriods] 无效日期范围: $startDate > $endDate，跳过');
+      return;
+    }
+
+    _isLoading = true;
+    try {
+      print(
+          '📊 [IndexDataCacheManager.preloadAllPeriods] 开始预加载五周期: $startDate ~ $endDate');
+      final dailyData = await _getIndexDataRangeFromDb(
+          symbol, 'day', startDate, endDate);
+      debugAggregateAndCacheAllPeriods(symbol, dailyData, onProgress);
+
+      _loadedStartDate = startDate;
+      _loadedEndDate = endDate;
+      print('✅ [IndexDataCacheManager.preloadAllPeriods] 五周期预加载完成');
+    } catch (e) {
+      print('❌ [IndexDataCacheManager.preloadAllPeriods] 预加载失败: $e');
+    } finally {
+      _isLoading = false;
+    }
   }
 
   Future<IndexModel?> getIndexData(
       String symbol, DateTime date, String period) async {
-    final cacheKey = _generateCacheKey(symbol, date);
+    final cacheKey = _generateCacheKey(symbol, period, date);
 
     print(
         '🔍 [getIndexData] symbol=$symbol, date=$date, cacheKey=$cacheKey, 缓存包含=${_dataCache.containsKey(cacheKey)}');
@@ -109,7 +307,8 @@ class IndexDataCacheManager {
   }
 
   void _cacheData(String symbol, IndexModel data) {
-    final cacheKey = _generateCacheKey(symbol, DateTime.parse(data.tradeDate));
+    final cacheKey = _generateCacheKey(
+        symbol, data.period, DateTime.parse(data.tradeDate));
     if (!_dataCache.containsKey(cacheKey)) {
       _dataCache[cacheKey] = data;
       _loadedDates.add(cacheKey);
@@ -155,7 +354,7 @@ class IndexDataCacheManager {
       final prevDateStr = _getPreviousDate(dateStr);
       if (prevDateStr != null) {
         final prevDate = DateTime.parse(prevDateStr);
-        final prevCacheKey = _generateCacheKey(symbol, prevDate);
+        final prevCacheKey = _generateCacheKey(symbol, period, prevDate);
         print(
             '🔍 [calculateAmplitude] 查找前一天缓存: $prevCacheKey, 缓存包含=${_dataCache.containsKey(prevCacheKey)}');
         if (_dataCache.containsKey(prevCacheKey)) {

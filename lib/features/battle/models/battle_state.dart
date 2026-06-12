@@ -87,6 +87,18 @@ class BattleState {
   final bool isFinalized;
   final double? shanghaiAmplitude;
 
+  // Task-06 新增：上证指数对比功能
+  // - showShanghaiIndex: 复选框状态（默认 false）
+  // - shanghaiIndexPeriod: 上证显示周期，跟随 selectedPeriod
+  final bool showShanghaiIndex;
+  final String shanghaiIndexPeriod;
+
+  // [REQ-055] 多周期K线切换
+  // - klineTimeframe: 当前K线周期（日/周/月/季/年）
+  // - isKlineTimeframeLoading: 切周期时的加载状态
+  final KlineTimeframe klineTimeframe;
+  final bool isKlineTimeframeLoading;
+
   const BattleState({
     this.currentSymbol = AppConstants.klineSymbol,
     this.currentSymbolName = '',
@@ -140,6 +152,12 @@ class BattleState {
     this.isLoading = false,
     this.isFinalized = false,
     this.shanghaiAmplitude,
+    // Task-06 默认值：复选框未选中、周期与 K 线一致
+    this.showShanghaiIndex = false,
+    this.shanghaiIndexPeriod = '日K',
+    // [REQ-055] 默认值：日线、不加载
+    this.klineTimeframe = KlineTimeframe.day,
+    this.isKlineTimeframeLoading = false,
   });
 
   BattleState copyWith({
@@ -195,6 +213,12 @@ class BattleState {
     bool? isLoading,
     bool? isFinalized,
     double? shanghaiAmplitude,
+    // Task-06 copyWith 新增
+    bool? showShanghaiIndex,
+    String? shanghaiIndexPeriod,
+    // [REQ-055] copyWith
+    KlineTimeframe? klineTimeframe,
+    bool? isKlineTimeframeLoading,
   }) {
     return BattleState(
       currentSymbol: currentSymbol ?? this.currentSymbol,
@@ -250,7 +274,14 @@ class BattleState {
           selectedBottomIndicator ?? this.selectedBottomIndicator,
       isLoading: isLoading ?? this.isLoading,
       isFinalized: isFinalized ?? this.isFinalized,
-      shanghaiAmplitude: shanghaiAmplitude ?? this.shanghaiAmplitude,
+      shanghaiAmplitude: shanghaiAmplitude,
+      // Task-06 copyWith 同步
+      showShanghaiIndex: showShanghaiIndex ?? this.showShanghaiIndex,
+      shanghaiIndexPeriod: shanghaiIndexPeriod ?? this.shanghaiIndexPeriod,
+      // [REQ-055] copyWith 同步
+      klineTimeframe: klineTimeframe ?? this.klineTimeframe,
+      isKlineTimeframeLoading:
+          isKlineTimeframeLoading ?? this.isKlineTimeframeLoading,
     );
   }
 

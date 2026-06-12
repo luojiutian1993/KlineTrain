@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:kline_trainer/data/models/index_model.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart'
     show TradePoint;
@@ -17,6 +18,8 @@ class KlineChart extends StatelessWidget {
   final List<TradePoint>? tradePoints;
   final double? currentOpenPrice;
   final double? positionCost;
+  // Task-10 透传：上证指数数据
+  final List<IndexModel>? shanghaiIndexData;
 
   const KlineChart({
     super.key,
@@ -30,6 +33,7 @@ class KlineChart extends StatelessWidget {
     this.tradePoints,
     this.currentOpenPrice,
     this.positionCost,
+    this.shanghaiIndexData,
   });
 
   @override
@@ -75,6 +79,8 @@ class KlineChart extends StatelessWidget {
               tradePoints: tradePoints,
               currentOpenPrice: currentOpenPrice,
               positionCost: positionCost,
+              // Task-11: 透传上证数据到 CandleStickChart
+              shanghaiIndexData: shanghaiIndexData,
             ),
           ),
           Positioned(
@@ -277,6 +283,8 @@ class CandleStickChart extends StatelessWidget {
   final List<TradePoint>? tradePoints;
   final double? currentOpenPrice;
   final double? positionCost;
+  // Task-10 透传
+  final List<IndexModel>? shanghaiIndexData;
 
   const CandleStickChart({
     super.key,
@@ -290,6 +298,7 @@ class CandleStickChart extends StatelessWidget {
     this.tradePoints,
     this.currentOpenPrice,
     this.positionCost,
+    this.shanghaiIndexData,
   });
 
   @override
@@ -310,6 +319,7 @@ class CandleStickChart extends StatelessWidget {
               tradePoints: tradePoints,
               currentOpenPrice: currentOpenPrice,
               positionCost: positionCost,
+              shanghaiIndexData: shanghaiIndexData,
             ),
           ],
         ),
@@ -329,6 +339,8 @@ class CandleStickChartPainter extends StatelessWidget {
   final List<TradePoint>? tradePoints;
   final double? currentOpenPrice;
   final double? positionCost;
+  // Task-10 透传
+  final List<IndexModel>? shanghaiIndexData;
 
   const CandleStickChartPainter({
     super.key,
@@ -342,6 +354,7 @@ class CandleStickChartPainter extends StatelessWidget {
     this.tradePoints,
     this.currentOpenPrice,
     this.positionCost,
+    this.shanghaiIndexData,
   });
 
   @override
@@ -359,6 +372,7 @@ class CandleStickChartPainter extends StatelessWidget {
         tradePoints: tradePoints,
         currentOpenPrice: currentOpenPrice,
         positionCost: positionCost,
+        shanghaiIndexData: shanghaiIndexData,
       ),
     );
   }
@@ -375,6 +389,8 @@ class _CandleStickPainter extends CustomPainter {
   final List<TradePoint>? tradePoints;
   final double? currentOpenPrice;
   final double? positionCost;
+  // Task-10 透传（Task-11 在 paint() 中调用 _drawShanghaiIndexBars）
+  final List<IndexModel>? shanghaiIndexData;
 
   _CandleStickPainter({
     required this.klineData,
@@ -387,6 +403,7 @@ class _CandleStickPainter extends CustomPainter {
     this.tradePoints,
     this.currentOpenPrice,
     this.positionCost,
+    this.shanghaiIndexData,
   });
 
   @override
@@ -435,6 +452,11 @@ class _CandleStickPainter extends CustomPainter {
       );
     }
 
+    // Task-11: 在 K 线柱之后、MA 线之前绘制上证柱线图（AC-004, AC-005, AC-019）
+    if (shanghaiIndexData != null && shanghaiIndexData!.isNotEmpty) {
+      _drawShanghaiIndexBars(canvas, size);
+    }
+
     if (ma5 != null) _drawSmoothLine(canvas, size, ma5!, AppTheme.ma5);
     if (ma10 != null) _drawSmoothLine(canvas, size, ma10!, Colors.purple);
     if (ma20 != null) _drawSmoothLine(canvas, size, ma20!, Colors.orange);
@@ -452,6 +474,93 @@ class _CandleStickPainter extends CustomPainter {
 
     if (tradePoints != null && tradePoints!.isNotEmpty) {
       _drawTradePoints(canvas, size);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────
+  // Task-11: 上证柱线图叠加渲染（AC-004, AC-005, AC-016, AC-017, AC-018, AC-019, BR-003, BR-004）
+  // ─────────────────────────────────────────────────────
+  /// 上证柱线图颜色（BR-004：浅蓝色，固定不区分涨/跌）
+  static const Color _shanghaiIndexColor = Color(0xFF5DADE2);
+
+  /// 绘制上证柱线图（叠加在主图底部 1/3 区域）
+  /// - 颜色：浅蓝色 0xFF5DADE2（BR-004）
+  /// - X 轴：与个股 K 线同一公式 `i * candleWidth + candleWidth / 2`（AC-019）
+  /// - 柱体宽度：`candleWidth * 0.5`（略窄于个股 K 线）
+  /// - 高度压缩：`compressionRatio = 0.3`（主图底部 1/3，BR-003）
+  /// - Y 坐标：使用上证数据自身的 min/max 归一化（股票 25-30 vs 上证 3000+ 数值范围差异大）
+  void _drawShanghaiIndexBars(Canvas canvas, Size size) {
+    if (shanghaiIndexData == null || shanghaiIndexData!.isEmpty) return;
+
+    // 与个股 K 线完全相同的 X 轴算法 → AC-019 时间轴对齐
+    final double candleWidth = size.width / klineData.length;
+
+    // 计算上证数据自身的 min/max（BR-003 修正：不能用个股的 maxY/minY）
+    double indexHigh = double.negativeInfinity;
+    double indexLow = double.infinity;
+    for (final data in shanghaiIndexData!) {
+      if (data.high > indexHigh) indexHigh = data.high;
+      if (data.low < indexLow) indexLow = data.low;
+    }
+    final double indexRange = indexHigh - indexLow;
+    if (indexRange <= 0) return; // 防御：上证价格范围为 0 时跳过
+
+    // BR-003：高度压缩 1/3（柱体位于主图底部 1/3 区域）
+    const double compressionRatio = 0.3;
+    final double availableHeight = size.height * compressionRatio;
+    final double bottomOffset = size.height - availableHeight; // 底部 1/3 区域的顶部 Y
+
+    // BR-004：浅蓝色（不区分涨/跌）
+    final linePaint = Paint()
+      ..color = _shanghaiIndexColor
+      ..strokeWidth = 1
+      ..isAntiAlias = true;
+
+    final fillPaint = Paint()
+      ..color = _shanghaiIndexColor
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    // AC-016：用 OHLC 四字段绘制实体 + 影线
+    final int maxBars = shanghaiIndexData!.length < klineData.length
+        ? shanghaiIndexData!.length
+        : klineData.length;
+    for (int i = 0; i < maxBars; i++) {
+      final data = shanghaiIndexData![i];
+
+      // X 坐标：与个股 K 线同一公式
+      final double x = i * candleWidth + candleWidth / 2;
+
+      // Y 坐标：用上证数据自身 min/max 归一化到主图底部 1/3 区域
+      final double openY = bottomOffset +
+          availableHeight -
+          ((data.open - indexLow) / indexRange) * availableHeight;
+      final double closeY = bottomOffset +
+          availableHeight -
+          ((data.close - indexLow) / indexRange) * availableHeight;
+      final double highY = bottomOffset +
+          availableHeight -
+          ((data.high - indexLow) / indexRange) * availableHeight;
+      final double lowY = bottomOffset +
+          availableHeight -
+          ((data.low - indexLow) / indexRange) * availableHeight;
+
+      // 影线：high → low
+      canvas.drawLine(Offset(x, highY), Offset(x, lowY), linePaint);
+
+      // 柱体（实心矩形）
+      final double rectHeight = (closeY - openY).abs();
+      final double rectTop = closeY >= openY ? closeY : openY;
+      final double rectWidth = candleWidth * 0.5; // 略窄于个股 K 线
+
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(x, rectTop + rectHeight / 2),
+          width: rectWidth,
+          height: rectHeight > 1 ? rectHeight : 1,
+        ),
+        fillPaint,
+      );
     }
   }
 

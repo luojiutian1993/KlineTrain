@@ -16,6 +16,8 @@ import 'package:kline_trainer/features/battle/widgets/control_buttons.dart';
 import 'package:kline_trainer/features/battle/widgets/asset_info_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/indicator_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/kline_chart_container.dart';
+import 'package:kline_trainer/features/battle/widgets/shanghai_index_toggle.dart';
+import 'package:kline_trainer/features/battle/widgets/period_selector.dart';
 import 'package:kline_trainer/features/battle/widgets/trade_amount_sheet.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
@@ -200,6 +202,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             children: [
               const StockInfoBar(),
               _buildPeriodSelector(state),
+              // [REQ-055] 多周期K线选择器
+              const PeriodSelector(),
+              // [REQ-055] 加载微提示
+              _buildPeriodLoadingIndicator(state),
               Expanded(flex: 1, child: KlineChartContainer()),
               const ControlButtons(),
               const Expanded(flex: 1, child: IndicatorPanel()),
@@ -329,6 +335,24 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     );
   }
 
+  /// [REQ-055] 切周期加载微提示
+  Widget _buildPeriodLoadingIndicator(BattleState state) {
+    if (!state.isKlineTimeframeLoading) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      height: 24,
+      alignment: Alignment.center,
+      child: const SizedBox(
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+        ),
+      ),
+    );
+  }
+
   int _calculateWinCount(BattleState state) {
     final buyPoints = state.tradePoints.where((p) => p.isBuy).toList();
     final sellPoints = state.tradePoints.where((p) => !p.isBuy).toList();
@@ -372,6 +396,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             style: BattleTypography.period,
             isDense: true,
           ),
+          // Task-09: 上证指数对比 Checkbox（位于 DropdownButton 与 MA 显示之间）
+          const ShanghaiIndexToggle(),
           const Spacer(),
           _buildMaDisplays(state),
         ],
@@ -404,6 +430,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
 
   Widget _buildKlineChart(BattleState state) {
     final notifier = ref.read(battleProvider.notifier);
+    // Task-10: 透传上证数据
+    final shanghaiIndexData = state.showShanghaiIndex
+        ? notifier.displayShanghaiIndexData
+        : null;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -419,6 +449,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
         tradePoints: notifier.visibleTradePoints,
         currentOpenPrice: state.currentKline?.open,
         positionCost: state.hasPosition ? state.averageCost : null,
+        shanghaiIndexData: shanghaiIndexData,
       ),
     );
   }

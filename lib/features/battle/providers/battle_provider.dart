@@ -4,12 +4,14 @@
 
 import 'dart:math';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:kline_trainer/data/cache/replay_cache.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:intl/intl.dart';
 import 'package:kline_trainer/shared/utils/debug_log_manager.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
+import 'package:kline_trainer/data/models/index_model.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/data/repositories/kline_repository.dart';
@@ -38,12 +40,16 @@ import 'battle_initializer.dart';
 import 'battle_replay_service.dart';
 import 'package:kline_trainer/features/battle/services/condition_order_checker.dart';
 import 'package:kline_trainer/features/battle/models/grid_execution_result.dart';
+import 'package:kline_trainer/features/battle/services/period_aggregator_cache.dart';
+import 'package:kline_trainer/features/battle/services/period_kline_builder.dart';
 
 part 'battle_provider.g.dart';
 
 @riverpod
 class Battle extends _$Battle {
-  final KlineRepository _repository = KlineRepository();
+  // 字段改为 late final，允许子类按需懒初始化
+  // 修复：测试桩 Battle 子类在父类构造时不会触发 KlineRepository → dotenv
+  late final KlineRepository _repository = KlineRepository();
   late final TradingDayCalculator _tradingDayCalculator;
   late final DataSufficiencyChecker _sufficiencyChecker;
   late final StockSelector _stockSelector;
@@ -55,6 +61,11 @@ class Battle extends _$Battle {
   late final BattleNavigation _navigation;
   late final BattleInitializer _initializer;
   late final BattleReplayService _replayService;
+  late final ConditionOrderChecker _conditionOrderChecker;
+
+  /// [REQ-055] 多周期K线聚合缓存
+  late final PeriodAggregatorCache _periodCache;
+  late final PeriodKlineBuilder _periodBuilder;
 
   /// 当前训练会话 ID（[REQ-054] 用于条件单绑定）
   /// - 新训练开始时立即创建 active training_sessions 记录
@@ -141,6 +152,10 @@ class Battle extends _$Battle {
       db: DatabaseService.instance.db,
       userId: _currentUserId,
     );
+
+    // [REQ-055] 初始化多周期聚合缓存和构建器
+    _periodCache = PeriodAggregatorCache();
+    _periodBuilder = PeriodKlineBuilder(_periodCache);
   }
 
   Future<void> initializeWithSymbol({
@@ -486,6 +501,9 @@ class Battle extends _$Battle {
   Future<void> switchStock() async {
     // [REQ-054] 换股前先清理旧条件单
     await _expireActiveConditionalOrders();
+
+    // [REQ-055] 清空周期聚合缓存
+    _periodCache.clear(state.currentSymbol);
 
     // 委托给 BattleInitializer 判断是否可以换股
     if (!_initializer.shouldSwitchStock(isLoading: state.isLoading)) return;
@@ -1183,7 +1201,7 @@ class Battle extends _$Battle {
   }
 
   // ────── [REQ-054] 条件单监控 ──────
-  late final ConditionOrderChecker _conditionOrderChecker;
+  // _conditionOrderChecker 字段已统一在类顶部定义（line 62）
 
   /// [REQ-054] 在 nextDay 后检查并触发网格条件单
   ///
@@ -1597,6 +1615,96 @@ class Battle extends _$Battle {
     state = state.copyWith(selectedPeriod: period);
   }
 
+  // ────── [REQ-055] 多周期K线切换 ──────
+
+  /// 切换K线粒度周期
+  /// - 不写数据库
+  /// - 不触发"换股""条件单""清仓"等业务逻辑
+  /// - 不改变 currentDayIndex
+  void setKlineTimeframe(KlineTimeframe tf) {
+    if (state.klineTimeframe == tf) return;
+    state = state.copyWith(
+      klineTimeframe: tf,
+      isKlineTimeframeLoading: true,
+    );
+    // 下一帧异步设置 loading=false
+    Future.microtask(() {
+      state = state.copyWith(isKlineTimeframeLoading: false);
+    });
+  }
+
+  /// [REQ-055] 获取当前周期的displayKlineState
+  DisplayKlineState get displayKlineState {
+    return _periodBuilder.build(
+      allKlineData: state.allKlineData,
+      tradePoints: state.tradePoints,
+      precomputedMa5: state.precomputedMa5,
+      precomputedMa10: state.precomputedMa10,
+      precomputedMa30: state.precomputedMa30,
+      precomputedVolumes: state.precomputedVolumes,
+      precomputedMacd: state.precomputedMacd,
+      precomputedKdj: state.precomputedKdj,
+      precomputedRsi: state.precomputedRsi,
+      precomputedBoll: state.precomputedBoll,
+      precomputedDmi: state.precomputedDmi,
+      precomputedCci: state.precomputedCci,
+      precomputedWr: state.precomputedWr,
+      precomputedObv: state.precomputedObv,
+      precomputedDma: state.precomputedDma,
+      precomputedBbi: state.precomputedBbi,
+      currentDayIndex: state.currentDayIndex,
+      tf: state.klineTimeframe,
+    );
+  }
+
+  /// [REQ-055] 获取displayTradePoints
+  List<TradePoint> get displayTradePoints =>
+      displayKlineState.displayTradePoints;
+
+  // ────── [上证指数对比] Task-07 新增 ──────
+
+  /// Task-07: 切换"上证"复选框状态
+  /// - 仅更新 state.showShanghaiIndex，不触发预加载
+  /// - 预加载阶段已在 initializeWithSymbol 完成（Task-08）
+  void toggleShanghaiIndex(bool show) {
+    state = state.copyWith(showShanghaiIndex: show);
+  }
+
+  /// Task-07: 获取当前周期的上证数据
+  /// - 根据 state.shanghaiIndexPeriod 映射到 IndexDataCacheManager 的 period
+  /// - 同步返回 List<IndexModel>（来自缓存，未命中时返回空列表）
+  /// - 不做可视范围过滤（可视范围由 KlineChartContainer 在渲染时决定）
+  List<IndexModel> get displayShanghaiIndexData {
+    final periodKey = mapDisplayNameToPeriodKey(state.shanghaiIndexPeriod);
+    if (periodKey == null) return const [];
+    return _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
+  }
+
+  /// Task-07 + Task-13 辅助：显示名 → 缓存周期键映射
+  /// - '日K'  → 'day'
+  /// - '周K'  → 'week'
+  /// - '月K'  → 'month'
+  /// - '季K'  → 'quarter'
+  /// - '年K'  → 'year'
+  /// - 其他值 → null（视为未知周期，返回空列表）
+  @visibleForTesting
+  static String? mapDisplayNameToPeriodKey(String displayName) {
+    switch (displayName) {
+      case '日K':
+        return 'day';
+      case '周K':
+        return 'week';
+      case '月K':
+        return 'month';
+      case '季K':
+        return 'quarter';
+      case '年K':
+        return 'year';
+      default:
+        return null;
+    }
+  }
+
   void reset() {
     state = const BattleState();
   }
@@ -1713,19 +1821,22 @@ class Battle extends _$Battle {
   Future<void> _preloadShanghaiIndexData(List<KlineModel> klineData) async {
     if (klineData.isEmpty) return;
 
-    print('📊 [BattleProvider] 开始预加载上证指数数据...');
+    print('📊 [BattleProvider] 开始预加载五周期上证指数数据...');
 
     final startDate = klineData.first.dateTime;
     final endDate = klineData.last.dateTime;
 
-    await _indexCacheManager.preloadIndexData(
+    // Task-08: 切换为五周期一次性预加载
+    // 旧实现：preloadIndexData(symbol, 'day', ...) — 仅日线
+    // 新实现：preloadAllPeriods(symbol, ...) — 一次预加载 5 周期
+    // 性能：~88ms / 5000 条数据（Task-03 验证）
+    await _indexCacheManager.preloadAllPeriods(
       '000001.XSHG',
-      'day',
       startDate,
       endDate,
       onProgress: (loaded, total) {
         if (loaded == total) {
-          print('📊 [BattleProvider] 上证指数预加载完成: $loaded/$total 条');
+          print('📊 [BattleProvider] 上证指数五周期预加载完成: $loaded/$total 条');
         }
       },
     );

@@ -22,6 +22,22 @@ class IndexRepository {
     );
   }
 
+  /// Task-05 透传：仓库层暴露 preloadAllPeriods 一次性预加载五周期接口
+  /// 透传：参数与进度回调完整传递给 IndexDataCacheManager
+  Future<void> preloadAllPeriods(
+    String symbol,
+    DateTime startDate,
+    DateTime endDate, {
+    void Function(int loaded, int total)? onProgress,
+  }) {
+    return _cacheManager.preloadAllPeriods(
+      symbol,
+      startDate,
+      endDate,
+      onProgress: onProgress,
+    );
+  }
+
   Future<double?> calculateAmplitude(
     String symbol,
     DateTime date, {
