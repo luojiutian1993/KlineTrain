@@ -97,22 +97,24 @@ Future<void> _initializeIndexData() async {
   try {
     print('📥 [Main] 开始检查是否需要导入数据...');
     final importService = IndexDataImportService.instance;
-    final needs = await importService.needsImport();
-    print('📥 [Main] needsImport: $needs');
-
-    if (needs) {
-      print('📥 [Main] 数据为空，开始导入...');
-      appLogger.i('数据为空，开始导入...');
-      await importService.importFromAssets();
-      print('📥 [Main] 数据导入完成');
-      appLogger.i('数据导入完成');
+    
+    // 检查上证数据是否存在
+    final hasIndexData = await importService.hasIndexData();
+    print('📥 [Main] hasIndexData: $hasIndexData');
+    
+    if (!hasIndexData) {
+      print('📥 [Main] 上证数据缺失，开始单独导入...');
+      appLogger.i('上证数据缺失，开始单独导入...');
+      await importService.importIndexDataOnly();
+      print('📥 [Main] 上证数据单独导入完成');
+      appLogger.i('上证数据单独导入完成');
     } else {
-      print('📥 [Main] 数据已存在，跳过导入');
-      appLogger.i('数据已存在，跳过导入');
+      print('📥 [Main] 上证数据已存在，跳过导入');
+      appLogger.i('上证数据已存在，跳过导入');
     }
   } catch (e) {
-    print('❌ [Main] 数据初始化失败: $e');
-    appLogger.e('数据初始化失败', error: e);
+    print('❌ [Main] 上证数据初始化失败: $e');
+    appLogger.e('上证数据初始化失败', error: e);
   }
 }
 

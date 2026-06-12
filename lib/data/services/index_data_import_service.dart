@@ -36,7 +36,6 @@ class IndexDataImportService {
           )
           .getSingle();
       final klineCount = klineResult.data['cnt'] as int;
-      if (klineCount == 0) return true;
 
       final indexResult = await db
           .customSelect(
@@ -44,9 +43,9 @@ class IndexDataImportService {
           )
           .getSingle();
       final indexCount = indexResult.data['cnt'] as int;
-      if (indexCount == 0) return true;
 
-      return false;
+      // 任一表为空都需要导入
+      return klineCount == 0 || indexCount == 0;
     } catch (e) {
       print('❌ [IndexDataImportService] 检查数据失败: $e');
       return true;
@@ -163,6 +162,73 @@ class IndexDataImportService {
       print('❌ [IndexDataImportService] 导入失败: $e');
       print('❌ [IndexDataImportService] 堆栈: $stackTrace');
       rethrow;
+    }
+  }
+
+  /// 单独导入上证数据（用于修复 index_data 缺失的情况）
+  Future<void> importIndexDataOnly() async {
+    try {
+      print('📤 [IndexDataImportService] 开始单独导入上证数据...');
+
+      final ByteData data =
+          await rootBundle.load('assets/data/stock_data/stock_data.db');
+      final List<int> bytes =
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+      final tempDir = Directory.systemTemp;
+      final tempDbPath = '${tempDir.path}/temp_stock_data.db';
+      final tempFile = File(tempDbPath);
+      await tempFile.writeAsBytes(bytes);
+
+      final appDbPath = await _getAppDatabasePath();
+      final appDb = sqlite3.open(appDbPath);
+
+      try {
+        appDb.execute('ATTACH DATABASE "$tempDbPath" AS source');
+
+        print('📊 [IndexDataImportService] 开始复制index_data表...');
+        appDb.execute('''
+          INSERT OR REPLACE INTO index_data (symbol, market_code, index_type, period, trade_date, open, close, high, low, volume, amount, prev_close)
+          SELECT symbol, 
+                 COALESCE(market_code, '') as market_code,
+                 COALESCE(index_type, '') as index_type,
+                 period, trade_date, open, close, high, low,
+                 COALESCE(volume, 0.0) as volume,
+                 COALESCE(amount, 0.0) as amount,
+                 COALESCE(prev_close, 0.0) as prev_close
+          FROM source.index_data
+        ''');
+        final indexCount =
+            appDb.select('SELECT COUNT(*) FROM index_data').first[0];
+        print('✅ [IndexDataImportService] index_data表单独导入完成: $indexCount 条');
+
+        appDb.execute('DETACH DATABASE source');
+      } finally {
+        appDb.dispose();
+        await tempFile.delete();
+      }
+
+      print('✅ [IndexDataImportService] 上证数据单独导入完成');
+    } catch (e, stackTrace) {
+      print('❌ [IndexDataImportService] 单独导入上证数据失败: $e');
+      print('❌ [IndexDataImportService] 堆栈: $stackTrace');
+      rethrow;
+    }
+  }
+
+  /// 检查上证数据是否存在
+  Future<bool> hasIndexData() async {
+    try {
+      final db = DatabaseService.instance.db as AppDatabase;
+      final result = await db
+          .customSelect(
+            'SELECT COUNT(*) as cnt FROM index_data LIMIT 1',
+          )
+          .getSingle();
+      return (result.data['cnt'] as int) > 0;
+    } catch (e) {
+      print('❌ [IndexDataImportService] 检查上证数据失败: $e');
+      return false;
     }
   }
 
