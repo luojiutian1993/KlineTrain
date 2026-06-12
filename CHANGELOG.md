@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.2.0] - 2026-06-12
+
+### Added
+- feat(index): 新增上证数据单独导入功能
+- feat(index): 新增hasIndexData检查方法
+
+### Fixed
+- fix(index): 修复index_data缺失的检查逻辑
+
 ## [11.1.0] - 2026-06-07
 
 ### Changed
