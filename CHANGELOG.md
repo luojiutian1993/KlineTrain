@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.2.0] - 2026-06-13
+
+### Added
+- fix(battle): 修复需求池和Battle Provider
+- docs(battle): 新增多周期K线筛选功能说明文档
+
+### Changed
+- refactor(docs): 更新需求池文档
+
 ## [12.1.0] - 2026-06-13
 
 ### Added
