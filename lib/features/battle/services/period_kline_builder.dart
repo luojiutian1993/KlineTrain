@@ -245,54 +245,135 @@ class PeriodKlineBuilder {
       tf,
     );
 
+    // [v1.3 Bug-Fix] 过滤未来数据：只保留到 currentDisplayIndex 的数据
+    // AC-B1-010：不显示未来数据
+    // AC-B1-011：未完成周期显示到当前交易日
+    // [Bug-Fix] currentDisplayIndex 是基于 displayKlineData 计算的索引
+    // 直接使用 currentDisplayIndex + 1 作为过滤长度
+    final filteredLength =
+        (currentDisplayIndex + 1).clamp(0, displayKlineData.length);
+
+    final filteredDisplayKlineData = displayKlineData.length >= filteredLength
+        ? displayKlineData.sublist(0, filteredLength)
+        : displayKlineData;
+    final filteredDisplayMa5 = displayMa5.length >= filteredLength
+        ? displayMa5.sublist(0, filteredLength)
+        : displayMa5;
+    final filteredDisplayMa10 = displayMa10.length >= filteredLength
+        ? displayMa10.sublist(0, filteredLength)
+        : displayMa10;
+    final filteredDisplayMa30 = displayMa30.length >= filteredLength
+        ? displayMa30.sublist(0, filteredLength)
+        : displayMa30;
+    final filteredDisplayVolumes = displayVolumes.length >= filteredLength
+        ? displayVolumes.sublist(0, filteredLength)
+        : displayVolumes;
+    final filteredDisplayMacd = displayMacd.length >= filteredLength
+        ? displayMacd.sublist(0, filteredLength)
+        : displayMacd;
+    final filteredDisplayKdj = displayKdj.length >= filteredLength
+        ? displayKdj.sublist(0, filteredLength)
+        : displayKdj;
+    final filteredDisplayRsi = displayRsi.length >= filteredLength
+        ? displayRsi.sublist(0, filteredLength)
+        : displayRsi;
+    final filteredDisplayBoll = displayBoll.length >= filteredLength
+        ? displayBoll.sublist(0, filteredLength)
+        : displayBoll;
+    final filteredDisplayDmi = displayDmi.length >= filteredLength
+        ? displayDmi.sublist(0, filteredLength)
+        : displayDmi;
+    final filteredDisplayCci = displayCci.length >= filteredLength
+        ? displayCci.sublist(0, filteredLength)
+        : displayCci;
+    final filteredDisplayWr = displayWr.length >= filteredLength
+        ? displayWr.sublist(0, filteredLength)
+        : displayWr;
+    final filteredDisplayObv = displayObv.length >= filteredLength
+        ? displayObv.sublist(0, filteredLength)
+        : displayObv;
+    final filteredDisplayDma = displayDma.length >= filteredLength
+        ? displayDma.sublist(0, filteredLength)
+        : displayDma;
+    final filteredDisplayBbi = displayBbi.length >= filteredLength
+        ? displayBbi.sublist(0, filteredLength)
+        : displayBbi;
+
     // 5. 可视窗口自适应（使用传入的 visibleKlineCount，支持缩放）
-    // [Fix] 缩放时：始终从 currentDisplayIndex 计算，保持 currentDayIndex 在最右
-    // [Fix] 滑动时：如果传入了 visibleStartIndexOverride，使用它而非重新计算
+    // [v1.3 Bug-Fix] 使用过滤后的数据计算
     final effectiveVisibleKlineCount = math.min(
       visibleKlineCount,
-      displayKlineData.length,
+      filteredDisplayKlineData.length,
     );
     int effectiveVisibleStartIndex;
     if (visibleStartIndexOverride != null) {
-      // 滑动操作：使用传入的起始索引，保持用户滑动位置
-      effectiveVisibleStartIndex = visibleStartIndexOverride.clamp(
-        0,
-        math.max(0, displayKlineData.length - effectiveVisibleKlineCount),
-      );
+      // [Bug-Fix] 滑动操作时的索引处理
+      // 日线：直接使用 visibleStartIndexOverride，不需要转换
+      // 周/月/季/年线：将日线索引转换为周期K线索引
+      if (tf == KlineTimeframe.day) {
+        // 日线：直接使用原始索引
+        effectiveVisibleStartIndex = visibleStartIndexOverride.clamp(
+          0,
+          math.max(
+              0, filteredDisplayKlineData.length - effectiveVisibleKlineCount),
+        );
+        // [Debug] 日线滑动日志
+        // ignore: avoid_print
+        print(
+            '[PeriodKlineBuilder] 日线滑动: visibleStartIndexOverride=$visibleStartIndexOverride, effectiveVisibleStartIndex=$effectiveVisibleStartIndex');
+      } else {
+        // 周/月/季/年线：日线索引 → 日线日期 → 周期K线索引
+        // [Bug-Fix] 添加边界检查，防止数组越界
+        final clampedDayIndex =
+            visibleStartIndexOverride.clamp(0, allKlineData.length - 1);
+        final dayDate = allKlineData[clampedDayIndex].dateTime;
+        final mappedIndex = _mapDayDateToDisplayIndex(
+          dayDate,
+          filteredDisplayKlineData,
+          tf,
+        );
+        // [Bug-Fix] 不再限制 effectiveVisibleStartIndex，允许自由滑动
+        // effectiveVisibleStartIndex 将由 K 线图的裁剪逻辑处理
+        effectiveVisibleStartIndex = mappedIndex;
+      }
     } else {
-      // 缩放操作：从 currentDisplayIndex 计算，保持 currentDayIndex 在最右
+      // 缩放操作：从 filteredDisplayKlineData.length 计算，保持 currentDayIndex 在最右
       effectiveVisibleStartIndex = math.max(
         0,
-        currentDisplayIndex - effectiveVisibleKlineCount + 1,
+        filteredDisplayKlineData.length - effectiveVisibleKlineCount,
       );
+      // [Debug] 缩放日志
+      // ignore: avoid_print
+      print(
+          '[PeriodKlineBuilder] 缩放: effectiveVisibleStartIndex=$effectiveVisibleStartIndex, filteredDisplayKlineCount=${filteredDisplayKlineData.length}');
     }
 
     return DisplayKlineState(
-      displayKlineData: displayKlineData,
+      displayKlineData: filteredDisplayKlineData,
       displayTradePoints: displayTradePoints,
-      displayMa5: displayMa5,
-      displayMa10: displayMa10,
-      displayMa30: displayMa30,
-      displayVolumes: displayVolumes,
-      displayMacd: displayMacd,
-      displayKdj: displayKdj,
-      displayRsi: displayRsi,
-      displayBoll: displayBoll,
-      displayDmi: displayDmi,
-      displayCci: displayCci,
-      displayWr: displayWr,
-      displayObv: displayObv,
-      displayDma: displayDma,
-      displayBbi: displayBbi,
+      displayMa5: filteredDisplayMa5,
+      displayMa10: filteredDisplayMa10,
+      displayMa30: filteredDisplayMa30,
+      displayVolumes: filteredDisplayVolumes,
+      displayMacd: filteredDisplayMacd,
+      displayKdj: filteredDisplayKdj,
+      displayRsi: filteredDisplayRsi,
+      displayBoll: filteredDisplayBoll,
+      displayDmi: filteredDisplayDmi,
+      displayCci: filteredDisplayCci,
+      displayWr: filteredDisplayWr,
+      displayObv: filteredDisplayObv,
+      displayDma: filteredDisplayDma,
+      displayBbi: filteredDisplayBbi,
       currentDisplayIndex: currentDisplayIndex,
       effectiveVisibleKlineCount: effectiveVisibleKlineCount,
       effectiveVisibleStartIndex: effectiveVisibleStartIndex,
-      // [Bug-Fix] 使用 displayKlineData 而非 allKlineData
-      // effectiveVisibleStartIndex 是周期K线索引，不是日线索引
-      visibleStartDate: displayKlineData[effectiveVisibleStartIndex].dateTime,
-      visibleEndDate: displayKlineData[math.min(
+      // [Bug-Fix] 使用 filteredDisplayKlineData 而非 displayKlineData
+      visibleStartDate:
+          filteredDisplayKlineData[effectiveVisibleStartIndex].dateTime,
+      visibleEndDate: filteredDisplayKlineData[math.min(
               effectiveVisibleStartIndex + effectiveVisibleKlineCount - 1,
-              displayKlineData.length - 1)]
+              filteredDisplayKlineData.length - 1)]
           .dateTime,
       currentDayIndex: currentDayIndex,
     );
@@ -314,10 +395,15 @@ class PeriodKlineBuilder {
 
     final dayDate = daily[dayIndex].dateTime;
 
-    // 找到dayDate所属的display K线
+    // [Bug-Fix] 找到dayDate所属的display K线
+    // 使用精确的日期范围判断
     for (int i = 0; i < display.length; i++) {
-      final periodEnd = _getPeriodEndDate(display[i].dateTime, tf);
-      if (!dayDate.isAfter(periodEnd)) {
+      final periodStart = display[i].dateTime;
+      final periodEnd = _getPeriodEndDate(periodStart, tf);
+      final actualPeriodStart = _getPeriodStartDate(periodStart, tf);
+
+      // dayDate 应该在 [actualPeriodStart, periodEnd] 范围内
+      if (!dayDate.isBefore(actualPeriodStart) && !dayDate.isAfter(periodEnd)) {
         return i;
       }
     }
@@ -325,24 +411,89 @@ class PeriodKlineBuilder {
     return display.length - 1;
   }
 
-  /// 获取指定周期类型的结束日期
-  DateTime _getPeriodEndDate(DateTime periodStart, KlineTimeframe tf) {
+  /// [Bug-Fix] 日线日期 → 周期K线索引
+  /// 用于将日线可见起始索引转换为周期K线索引
+  int _mapDayDateToDisplayIndex(
+    DateTime dayDate,
+    List<KlineModel> display,
+    KlineTimeframe tf,
+  ) {
+    // 日线直接透传
+    if (tf == KlineTimeframe.day) {
+      // 对于日线，需要找到对应的日线索引
+      for (int i = 0; i < display.length; i++) {
+        if (!dayDate.isAfter(display[i].dateTime)) {
+          return i;
+        }
+      }
+      return display.length - 1;
+    }
+
+    // [Bug-Fix] 找到包含 dayDate 的周期K线
+    // 使用精确的日期范围判断
+    for (int i = 0; i < display.length; i++) {
+      final periodStart = display[i].dateTime;
+      final periodEnd = _getPeriodEndDate(periodStart, tf);
+
+      // 判断 dayDate 是否在 [periodStart, periodEnd] 范围内
+      // 对于周/月/季/年线，periodStart 是周期内最后一个交易日
+      // 需要向前推算周期起始日期
+      final actualPeriodStart = _getPeriodStartDate(periodStart, tf);
+
+      // dayDate 应该在 [actualPeriodStart, periodEnd] 范围内
+      if (!dayDate.isBefore(actualPeriodStart) && !dayDate.isAfter(periodEnd)) {
+        return i;
+      }
+    }
+
+    // 如果找不到精确匹配，返回最后一个
+    return display.length - 1;
+  }
+
+  /// [Bug-Fix] 获取指定周期类型的起始日期
+  /// 参数 lastTradingDay 是周/月/季/年内的最后一个交易日
+  /// 例如：周线的 lastTradingDay 是周内最后一个交易日（如周四）
+  DateTime _getPeriodStartDate(DateTime lastTradingDay, KlineTimeframe tf) {
     switch (tf) {
       case KlineTimeframe.day:
-        return periodStart;
+        return lastTradingDay;
       case KlineTimeframe.week:
-        // 周结束于周日
-        return periodStart.add(const Duration(days: 6));
+        // lastTradingDay 是周内最后交易日，计算该周的周一
+        // dateTime.weekday: 1=周一, 7=周日
+        final daysSinceMonday = (lastTradingDay.weekday - 1) % 7;
+        return DateTime(lastTradingDay.year, lastTradingDay.month,
+            lastTradingDay.day - daysSinceMonday);
       case KlineTimeframe.month:
-        // 月结束于当月最后一天
-        return DateTime(periodStart.year, periodStart.month + 1, 0);
+        // 月的第一个交易日：月初
+        return DateTime(lastTradingDay.year, lastTradingDay.month, 1);
       case KlineTimeframe.quarter:
-        // 季度结束于当季最后一天
-        final quarterEndMonth = ((periodStart.month - 1) ~/ 3 + 1) * 3;
-        return DateTime(periodStart.year, quarterEndMonth + 1, 0);
+        // 季度的第一个交易日：季初
+        final quarterStartMonth = ((lastTradingDay.month - 1) ~/ 3) * 3 + 1;
+        return DateTime(lastTradingDay.year, quarterStartMonth, 1);
       case KlineTimeframe.year:
-        // 年结束于12月31日
-        return DateTime(periodStart.year, 12, 31);
+        // 年的第一个交易日：年初
+        return DateTime(lastTradingDay.year, 1, 1);
+    }
+  }
+
+  /// [Bug-Fix] 获取指定周期类型的结束日期
+  /// 参数 lastTradingDay 是周/月/季/年内的最后一个交易日
+  DateTime _getPeriodEndDate(DateTime lastTradingDay, KlineTimeframe tf) {
+    switch (tf) {
+      case KlineTimeframe.day:
+        return lastTradingDay;
+      case KlineTimeframe.week:
+        // lastTradingDay 是周内最后交易日，该日期就是周期结束日期
+        return lastTradingDay;
+      case KlineTimeframe.month:
+        // 月的最后交易日：该日期就是周期结束日期
+        return lastTradingDay;
+      case KlineTimeframe.quarter:
+        // 季度的最后交易日：该日期就是周期结束日期
+        return lastTradingDay;
+      case KlineTimeframe.year:
+        // 年的最后交易日：该日期就是周期结束日期
+        return lastTradingDay;
     }
   }
 
@@ -415,6 +566,13 @@ class PeriodKlineBuilder {
     if (tf == KlineTimeframe.day) return dailyVolumes;
     if (dailyVolumes.isEmpty) return [];
 
+    // [Debug] 日志检查聚合逻辑
+    // ignore: avoid_print
+    if (tf != KlineTimeframe.day) {
+      print(
+          '[PeriodKlineBuilder] _pickLastValueOfPeriodVolumes: tf=$tf, daily.length=${daily.length}, display.length=${display.length}, dailyVolumes.length=${dailyVolumes.length}');
+    }
+
     final result = <VolumeData>[];
     int dayIdx = 0;
 
@@ -432,6 +590,19 @@ class PeriodKlineBuilder {
       } else if (dailyVolumes.isNotEmpty) {
         result.add(dailyVolumes.last);
       }
+
+      // [Debug] 每10个输出一次日志
+      if (i % 10 == 0 || i == display.length - 1) {
+        // ignore: avoid_print
+        print(
+            '[PeriodKlineBuilder] Volumes[$i]: displayDate=${display[i].dateTime}, dayIdx=$dayIdx, dailyDate=${dayIdx < daily.length ? daily[dayIdx].dateTime : "N/A"}');
+      }
+    }
+
+    // [Debug] 日志检查结果
+    // ignore: avoid_print
+    if (tf != KlineTimeframe.day) {
+      print('[PeriodKlineBuilder] Volumes: result.length=${result.length}');
     }
 
     return result;

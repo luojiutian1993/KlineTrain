@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
@@ -16,20 +15,10 @@ class PeriodSelector extends ConsumerStatefulWidget {
 }
 
 class _PeriodSelectorState extends ConsumerState<PeriodSelector> {
-  Timer? _debounce;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    super.dispose();
-  }
-
   void _onSelect(KlineTimeframe? tf) {
     if (tf == null) return;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 50), () {
-      ref.read(battleProvider.notifier).setKlineTimeframe(tf);
-    });
+    // [Bug-Fix] 移除 debounce，直接触发状态更新以确保 UI 及时响应
+    ref.read(battleProvider.notifier).setKlineTimeframe(tf);
   }
 
   @override

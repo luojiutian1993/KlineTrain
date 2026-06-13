@@ -1774,9 +1774,11 @@ class Battle extends _$Battle {
     final displayKlineData = effectiveDisplayState.displayKlineData;
     if (displayKlineData.isEmpty) return const [];
 
-    // [v1.2 BR-024] 使用 visibleStartDate/visibleEndDate 过滤
-    final startDate = effectiveDisplayState.visibleStartDate;
-    final endDate = effectiveDisplayState.visibleEndDate;
+    // [v1.2 BR-024] 获取可见范围的起始索引和数量
+    final startIndex = effectiveDisplayState.effectiveVisibleStartIndex;
+    final visibleCount = effectiveDisplayState.effectiveVisibleKlineCount;
+    final endIndex =
+        (startIndex + visibleCount).clamp(0, displayKlineData.length);
 
     // [v1.2 BR-024] 获取日线上证数据
     final allShanghaiData =
@@ -1809,31 +1811,57 @@ class Battle extends _$Battle {
       shanghaiKlineData,
     );
 
-    // [v1.2 BR-024] 使用 visibleStartDate/visibleEndDate 过滤
-    final filteredShanghai = aggregatedShanghai.where((k) {
-      return !k.dateTime.isBefore(startDate) && !k.dateTime.isAfter(endDate);
-    }).toList();
+    // [v1.2 BR-024] 将上证数据按日期存入 Map
+    final shanghaiDateMap = <String, KlineModel>{};
+    for (final sh in aggregatedShanghai) {
+      final dateStr = sh.dateTime.toIso8601String().substring(0, 10);
+      shanghaiDateMap[dateStr] = sh;
+    }
 
-    // [Debug] 验证日期范围
+    // [v1.2 BR-024] 根据 displayKlineData 的日期，对齐上证数据
+    // 返回的长度应等于 visibleCount
+    final result = <IndexModel>[];
+    for (int i = startIndex; i < endIndex; i++) {
+      final kline = displayKlineData[i];
+      final dateStr = kline.dateTime.toIso8601String().substring(0, 10);
+      final sh = shanghaiDateMap[dateStr];
+
+      if (sh != null) {
+        result.add(IndexModel(
+          symbol: sh.symbol,
+          tradeDate: dateStr,
+          open: sh.open,
+          high: sh.high,
+          low: sh.low,
+          close: sh.close,
+          volume: sh.volume,
+          period: state.klineTimeframe.value,
+          marketCode: 'XSHG',
+          indexType: 'shanghai',
+        ));
+      } else {
+        // [v1.2 BR-024] 如果该日期没有上证数据，填充空数据
+        result.add(IndexModel(
+          symbol: '000001.XSHG',
+          tradeDate: dateStr,
+          open: 0,
+          high: 0,
+          low: 0,
+          close: 0,
+          volume: 0,
+          period: state.klineTimeframe.value,
+          marketCode: 'XSHG',
+          indexType: 'shanghai',
+        ));
+      }
+    }
+
+    // [Debug] 验证日期范围和长度
     print(
-        '🔍 [displayShanghaiIndexData] BR-024 上证日期过滤: $startDate ~ $endDate, 过滤后数量=${filteredShanghai.length}');
+        '🔍 [displayShanghaiIndexData] BR-024 上证对齐: displayKlineData.length=${displayKlineData.length}, '
+        'startIndex=$startIndex, visibleCount=$visibleCount, result.length=${result.length}');
 
-    // [v1.2 BR-024] 返回过滤后的上证数据
-    // 长度应等于 effectiveDisplayState.effectiveVisibleKlineCount
-    return filteredShanghai
-        .map((k) => IndexModel(
-              symbol: k.symbol,
-              tradeDate: k.dateTime.toIso8601String().substring(0, 10),
-              open: k.open,
-              high: k.high,
-              low: k.low,
-              close: k.close,
-              volume: k.volume,
-              period: state.klineTimeframe.value,
-              marketCode: 'XSHG',
-              indexType: 'shanghai',
-            ))
-        .toList();
+    return result;
   }
 
   /// Task-07 + Task-13 辅助：显示名 → 缓存周期键映射
@@ -1865,7 +1893,7 @@ class Battle extends _$Battle {
     state = const BattleState();
   }
 
-  // 通用显示数据获取方法
+  // 通用显示数据获取方法（日线专用）
   List<T> _getDisplayData<T>(List<T> source) {
     if (state.allKlineData.isEmpty || source.isEmpty) return [];
     final endIndex =
@@ -1876,6 +1904,97 @@ class Battle extends _$Battle {
         .skip(startIndex)
         .take(min(state.visibleKlineCount, endIndex - startIndex))
         .toList();
+  }
+
+  // 非日线显示数据获取方法（周/月/季/年专用）
+  // 使用 _mapDayIndexToDisplayIndex 将日线索引转换为周期K线索引
+  List<T> _getPeriodDisplayData<T>(List<T> source) {
+    if (source.isEmpty) return [];
+    if (state.klineTimeframe == KlineTimeframe.day) {
+      return _getDisplayData(source);
+    }
+    final periodState = displayKlineState;
+    if (periodState == null) return [];
+
+    final displayDataLength = periodState.displayKlineData.length;
+    if (displayDataLength == 0) return [];
+
+    // 将日线索引转换为周期K线索引
+    final periodEndIndex = _mapDayIndexToDisplayIndex(state.currentDayIndex);
+
+    // 计算周期K线的起始索引
+    // 日线 visibleStartIndex 对应到周期K线的起始索引
+    final periodStartIndex =
+        _mapDayIndexToDisplayIndex(state.visibleStartIndex);
+
+    // 确保在有效范围内
+    final safeStart = periodStartIndex.clamp(0, displayDataLength).toInt();
+    final safeEnd = min(periodEndIndex + 1, displayDataLength);
+    final count = max(0, safeEnd - safeStart).toInt();
+
+    if (safeStart >= source.length || count <= 0) return [];
+    return source.sublist(safeStart, safeStart + count);
+  }
+
+  // 将日线索引转换为周期K线索引
+  int _mapDayIndexToDisplayIndex(int dayIndex) {
+    if (state.klineTimeframe == KlineTimeframe.day) return dayIndex;
+    final periodState = displayKlineState;
+    if (periodState == null) return dayIndex;
+
+    final daily = state.allKlineData;
+    final display = periodState.displayKlineData;
+    final tf = state.klineTimeframe;
+
+    // 边界检查
+    if (dayIndex >= daily.length) return display.length - 1;
+    if (dayIndex < 0) return 0;
+
+    final dayDate = daily[dayIndex].dateTime;
+
+    // 找到 dayDate 所属的 display K 线
+    for (int i = 0; i < display.length; i++) {
+      final periodStart = display[i].dateTime;
+      // 使用 _getPeriodEndDate 的相同逻辑
+      DateTime periodEnd;
+      switch (tf) {
+        case KlineTimeframe.week:
+          // 找到下一个周五
+          final daysUntilFriday = (DateTime.friday - periodStart.weekday) % 7;
+          periodEnd = periodStart.add(Duration(days: daysUntilFriday));
+          break;
+        case KlineTimeframe.month:
+          periodEnd = DateTime(periodStart.year, periodStart.month + 1, 0);
+          break;
+        case KlineTimeframe.quarter:
+          final quarterEndMonth = ((periodStart.month - 1) ~/ 3 + 1) * 3;
+          periodEnd = DateTime(periodStart.year, quarterEndMonth + 1, 0);
+          break;
+        case KlineTimeframe.year:
+          periodEnd = DateTime(periodStart.year, 12, 31);
+          break;
+        default:
+          periodEnd = periodStart;
+      }
+
+      DateTime actualPeriodStart;
+      switch (tf) {
+        case KlineTimeframe.week:
+          final daysFromMonday = periodStart.weekday - DateTime.monday;
+          actualPeriodStart =
+              periodStart.subtract(Duration(days: daysFromMonday));
+          break;
+        default:
+          actualPeriodStart = DateTime(periodStart.year, periodStart.month, 1);
+      }
+
+      // dayDate 应该在 [actualPeriodStart, periodEnd] 范围内
+      if (!dayDate.isBefore(actualPeriodStart) && !dayDate.isAfter(periodEnd)) {
+        return i;
+      }
+    }
+
+    return display.length - 1;
   }
 
   List<KlineData> get displayKlineData {
@@ -1924,21 +2043,118 @@ class Battle extends _$Battle {
         .toList();
   }
 
-  List<MacdData> get displayMacdData => _getDisplayData(state.precomputedMacd);
-  List<VolumeData> get displayVolumes =>
-      _getDisplayData(state.precomputedVolumes);
-  List<double> get ma5Data => _getDisplayData(state.precomputedMa5);
-  List<double> get ma10Data => _getDisplayData(state.precomputedMa10);
-  List<double> get ma30Data => _getDisplayData(state.precomputedMa30);
-  List<KdjData> get displayKdjData => _getDisplayData(state.precomputedKdj);
-  List<double> get displayRsiData => _getDisplayData(state.precomputedRsi);
-  List<BollData> get displayBollData => _getDisplayData(state.precomputedBoll);
-  List<DmiData> get displayDmiData => _getDisplayData(state.precomputedDmi);
-  List<double> get displayCciData => _getDisplayData(state.precomputedCci);
-  List<double> get displayWrData => _getDisplayData(state.precomputedWr);
-  List<double> get displayObvData => _getDisplayData(state.precomputedObv);
-  List<DmaData> get displayDmaData => _getDisplayData(state.precomputedDma);
-  List<double> get displayBbiData => _getDisplayData(state.precomputedBbi);
+  // [Bug-Fix] 使用 displayKlineState 的指标数据，支持周期切换
+  List<MacdData> get displayMacdData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayMacd);
+    }
+    return _getDisplayData(state.precomputedMacd);
+  }
+
+  List<VolumeData> get displayVolumes {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayVolumes);
+    }
+    return _getDisplayData(state.precomputedVolumes);
+  }
+
+  List<double> get ma5Data {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayMa5);
+    }
+    return _getDisplayData(state.precomputedMa5);
+  }
+
+  List<double> get ma10Data {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayMa10);
+    }
+    return _getDisplayData(state.precomputedMa10);
+  }
+
+  List<double> get ma30Data {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayMa30);
+    }
+    return _getDisplayData(state.precomputedMa30);
+  }
+
+  List<KdjData> get displayKdjData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayKdj);
+    }
+    return _getDisplayData(state.precomputedKdj);
+  }
+
+  List<double> get displayRsiData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayRsi);
+    }
+    return _getDisplayData(state.precomputedRsi);
+  }
+
+  List<BollData> get displayBollData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayBoll);
+    }
+    return _getDisplayData(state.precomputedBoll);
+  }
+
+  List<DmiData> get displayDmiData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayDmi);
+    }
+    return _getDisplayData(state.precomputedDmi);
+  }
+
+  List<double> get displayCciData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayCci);
+    }
+    return _getDisplayData(state.precomputedCci);
+  }
+
+  List<double> get displayWrData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayWr);
+    }
+    return _getDisplayData(state.precomputedWr);
+  }
+
+  List<double> get displayObvData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayObv);
+    }
+    return _getDisplayData(state.precomputedObv);
+  }
+
+  List<DmaData> get displayDmaData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayDma);
+    }
+    return _getDisplayData(state.precomputedDma);
+  }
+
+  List<double> get displayBbiData {
+    if (state.klineTimeframe != KlineTimeframe.day) {
+      // 非日线：使用聚合后的数据，但仍然需要根据 visibleStartIndex 切片显示
+      return _getPeriodDisplayData(displayKlineState.displayBbi);
+    }
+    return _getDisplayData(state.precomputedBbi);
+  }
 
   Future<double?> _fetchShanghaiAmplitude(
       List<KlineModel> klineData, int dayIndex,

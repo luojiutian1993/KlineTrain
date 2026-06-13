@@ -2,9 +2,10 @@ import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 class PeriodAggregator {
-  static List<KlineModel> aggregate(List<KlineModel> dailyData, KlineTimeframe timeframe) {
+  static List<KlineModel> aggregate(
+      List<KlineModel> dailyData, KlineTimeframe timeframe) {
     if (dailyData.isEmpty) return [];
-    
+
     switch (timeframe) {
       case KlineTimeframe.day:
         return dailyData;
@@ -21,7 +22,7 @@ class PeriodAggregator {
 
   static List<KlineModel> _aggregateByWeek(List<KlineModel> dailyData) {
     final List<KlineModel> result = [];
-    
+
     if (dailyData.isEmpty) return result;
 
     int currentWeekStart = _getWeekNumber(dailyData.first.dateTime);
@@ -35,7 +36,7 @@ class PeriodAggregator {
     for (int i = 1; i < dailyData.length; i++) {
       final day = dailyData[i];
       final weekNum = _getWeekNumber(day.dateTime);
-      
+
       if (weekNum != currentWeekStart) {
         result.add(_createAggregatedKline(
           dailyData.first.symbol,
@@ -47,7 +48,7 @@ class PeriodAggregator {
           weekVolume,
           weekTurnover,
         ));
-        
+
         currentWeekStart = weekNum;
         weekOpen = day.open;
         weekHigh = day.high;
@@ -80,7 +81,7 @@ class PeriodAggregator {
 
   static List<KlineModel> _aggregateByMonth(List<KlineModel> dailyData) {
     final List<KlineModel> result = [];
-    
+
     if (dailyData.isEmpty) return result;
 
     int currentMonth = dailyData.first.dateTime.month;
@@ -94,7 +95,8 @@ class PeriodAggregator {
 
     for (int i = 1; i < dailyData.length; i++) {
       final day = dailyData[i];
-      if (day.dateTime.month != currentMonth || day.dateTime.year != currentYear) {
+      if (day.dateTime.month != currentMonth ||
+          day.dateTime.year != currentYear) {
         result.add(_createAggregatedKline(
           dailyData.first.symbol,
           dailyData[i - 1].dateTime,
@@ -105,7 +107,7 @@ class PeriodAggregator {
           monthVolume,
           monthTurnover,
         ));
-        
+
         currentMonth = day.dateTime.month;
         currentYear = day.dateTime.year;
         monthOpen = day.open;
@@ -139,7 +141,7 @@ class PeriodAggregator {
 
   static List<KlineModel> _aggregateByQuarter(List<KlineModel> dailyData) {
     final List<KlineModel> result = [];
-    
+
     if (dailyData.isEmpty) return result;
 
     int currentQuarter = _getQuarter(dailyData.first.dateTime);
@@ -165,7 +167,7 @@ class PeriodAggregator {
           quarterVolume,
           quarterTurnover,
         ));
-        
+
         currentQuarter = quarter;
         currentYear = day.dateTime.year;
         quarterOpen = day.open;
@@ -199,7 +201,7 @@ class PeriodAggregator {
 
   static List<KlineModel> _aggregateByYear(List<KlineModel> dailyData) {
     final List<KlineModel> result = [];
-    
+
     if (dailyData.isEmpty) return result;
 
     int currentYear = dailyData.first.dateTime.year;
@@ -223,7 +225,7 @@ class PeriodAggregator {
           yearVolume,
           yearTurnover,
         ));
-        
+
         currentYear = day.dateTime.year;
         yearOpen = day.open;
         yearHigh = day.high;
@@ -260,11 +262,11 @@ class PeriodAggregator {
     final firstMonday = dayOfWeek <= DateTime.monday
         ? jan1
         : jan1.add(Duration(days: DateTime.monday - dayOfWeek + 7));
-    
+
     if (date.isBefore(firstMonday)) {
       return _getWeekNumber(DateTime(date.year - 1, 12, 31));
     }
-    
+
     return ((date.difference(firstMonday).inDays) ~/ 7) + 1;
   }
 

@@ -11,12 +11,8 @@ class BattleViewController {
     int visibleStartIndex,
     DateTime? lastZoomBoundaryTime,
   ) {
-    final newCount = (currentVisibleCount / BattleConfig.zoomFactor)
-        .round()
-        .clamp(BattleConfig.minVisibleKlineCount,
-            BattleConfig.maxVisibleKlineCount);
-
-    if (newCount <= BattleConfig.minVisibleKlineCount) {
+    // 如果已经达到最小可见数量，无法继续放大
+    if (currentVisibleCount <= BattleConfig.minVisibleKlineCount) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
       return (
         shouldAlert,
@@ -24,6 +20,11 @@ class BattleViewController {
         visibleStartIndex
       );
     }
+
+    final newCount = (currentVisibleCount / BattleConfig.zoomFactor)
+        .round()
+        .clamp(BattleConfig.minVisibleKlineCount,
+            BattleConfig.maxVisibleKlineCount);
 
     final newStart = max(0, currentDayIndex - newCount + 1);
     return (false, newCount.clamp(1, currentDayIndex + 1), newStart);
@@ -36,12 +37,8 @@ class BattleViewController {
     int visibleStartIndex,
     DateTime? lastZoomBoundaryTime,
   ) {
-    final newCount = (currentVisibleCount * BattleConfig.zoomFactor)
-        .round()
-        .clamp(BattleConfig.minVisibleKlineCount,
-            BattleConfig.maxVisibleKlineCount);
-
-    if (newCount >= BattleConfig.maxVisibleKlineCount) {
+    // 如果已经达到最大可见数量，无法继续缩小
+    if (currentVisibleCount >= BattleConfig.maxVisibleKlineCount) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
       return (
         shouldAlert,
@@ -49,6 +46,11 @@ class BattleViewController {
         visibleStartIndex
       );
     }
+
+    final newCount = (currentVisibleCount * BattleConfig.zoomFactor)
+        .round()
+        .clamp(BattleConfig.minVisibleKlineCount,
+            BattleConfig.maxVisibleKlineCount);
 
     final newStart = max(0, currentDayIndex - newCount + 1);
     return (false, newCount.clamp(1, currentDayIndex + 1), newStart);
@@ -61,7 +63,10 @@ class BattleViewController {
     int visibleKlineCount,
     DateTime? lastLeftBoundaryTime,
   ) {
-    final leftBoundary = max(0, initialStartIndex - visibleKlineCount + 1);
+    // [Bug-Fix] 左滑边界改为 0，允许滑动到预加载最左侧才提示到头
+    // 原逻辑：leftBoundary = max(0, initialStartIndex - visibleKlineCount + 1)
+    // 会导致只能左滑到 initialStartIndex - visibleKlineCount，而不是索引 0
+    const leftBoundary = 0;
     final newStart = visibleStartIndex - BattleConfig.slideStepCount;
 
     if (newStart <= leftBoundary) {
