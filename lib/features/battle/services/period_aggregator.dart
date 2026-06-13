@@ -1,172 +1,296 @@
-import '../../../data/models/kline_model.dart';
-import '../../../shared/constants/app_constants.dart';
+import 'package:kline_trainer/data/models/kline_model.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 
-/// 多周期K线聚合器
-///
-/// 将483天日线数据按自然周/月/季/年聚合为更粗粒度的K线数组。
-/// 聚合规则：
-/// - 开=周期内第一个交易日开盘价
-/// - 收=周期内最后一个交易日收盘价
-/// - 高=周期内最高价
-/// - 低=周期内最低价
-/// - 量=周期内成交量累计
 class PeriodAggregator {
-  /// 聚合周线（自然周，周一至周日）
-  /// 中国A股: 周一为周首日，周日为周末日
-  static List<KlineModel> aggregateWeek(List<KlineModel> daily) {
-    if (daily.isEmpty) return [];
-
-    final result = <KlineModel>[];
-    int weekStart = 0;
-
-    for (int i = 1; i <= daily.length; i++) {
-      // 按"是否同一自然周"分组
-      final isWeekBoundary = i == daily.length ||
-          !_isSameWeek(daily[i].dateTime, daily[i - 1].dateTime);
-      if (isWeekBoundary) {
-        // 聚合 [weekStart, i) 区间
-        result.add(_aggregateRange(daily, weekStart, i));
-        weekStart = i;
-      }
-    }
-    return result;
-  }
-
-  /// 聚合月线（自然月，1日-末日）
-  static List<KlineModel> aggregateMonth(List<KlineModel> daily) {
-    if (daily.isEmpty) return [];
-
-    final result = <KlineModel>[];
-    int monthStart = 0;
-
-    for (int i = 1; i <= daily.length; i++) {
-      final isMonthBoundary = i == daily.length ||
-          daily[i].dateTime.year != daily[i - 1].dateTime.year ||
-          daily[i].dateTime.month != daily[i - 1].dateTime.month;
-      if (isMonthBoundary) {
-        result.add(_aggregateRange(daily, monthStart, i));
-        monthStart = i;
-      }
-    }
-    return result;
-  }
-
-  /// 聚合季线（1-3月=Q1, 4-6月=Q2, 7-9月=Q3, 10-12月=Q4）
-  static List<KlineModel> aggregateQuarter(List<KlineModel> daily) {
-    if (daily.isEmpty) return [];
-
-    final result = <KlineModel>[];
-    int quarterStart = 0;
-
-    for (int i = 1; i <= daily.length; i++) {
-      final currentQuarter = _getQuarter(daily[i - 1].dateTime);
-      final isQuarterBoundary =
-          i == daily.length || _getQuarter(daily[i].dateTime) != currentQuarter;
-      if (isQuarterBoundary) {
-        result.add(_aggregateRange(daily, quarterStart, i));
-        quarterStart = i;
-      }
-    }
-    return result;
-  }
-
-  /// 聚合年线（1-12月）
-  static List<KlineModel> aggregateYear(List<KlineModel> daily) {
-    if (daily.isEmpty) return [];
-
-    final result = <KlineModel>[];
-    int yearStart = 0;
-
-    for (int i = 1; i <= daily.length; i++) {
-      final isYearBoundary = i == daily.length ||
-          daily[i].dateTime.year != daily[i - 1].dateTime.year;
-      if (isYearBoundary) {
-        result.add(_aggregateRange(daily, yearStart, i));
-        yearStart = i;
-      }
-    }
-    return result;
-  }
-
-  /// 统一入口
-  static List<KlineModel> aggregate(
-    List<KlineModel> dailyData,
-    KlineTimeframe tf,
-  ) {
-    switch (tf) {
+  static List<KlineModel> aggregate(List<KlineModel> dailyData, KlineTimeframe timeframe) {
+    if (dailyData.isEmpty) return [];
+    
+    switch (timeframe) {
       case KlineTimeframe.day:
-        return dailyData; // 透传，不复制
+        return dailyData;
       case KlineTimeframe.week:
-        return aggregateWeek(dailyData);
+        return _aggregateByWeek(dailyData);
       case KlineTimeframe.month:
-        return aggregateMonth(dailyData);
+        return _aggregateByMonth(dailyData);
       case KlineTimeframe.quarter:
-        return aggregateQuarter(dailyData);
+        return _aggregateByQuarter(dailyData);
       case KlineTimeframe.year:
-        return aggregateYear(dailyData);
+        return _aggregateByYear(dailyData);
     }
   }
 
-  /// 判断两个DateTime是否在同一自然周（周一为周首日）
-  static bool _isSameWeek(DateTime a, DateTime b) {
-    return _weekStart(a) == _weekStart(b);
+  static List<KlineModel> _aggregateByWeek(List<KlineModel> dailyData) {
+    final List<KlineModel> result = [];
+    
+    if (dailyData.isEmpty) return result;
+
+    int currentWeekStart = _getWeekNumber(dailyData.first.dateTime);
+    double weekOpen = dailyData.first.open;
+    double weekHigh = dailyData.first.high;
+    double weekLow = dailyData.first.low;
+    double weekClose = dailyData.first.close;
+    double weekVolume = dailyData.first.volume;
+    double weekTurnover = dailyData.first.turnover;
+
+    for (int i = 1; i < dailyData.length; i++) {
+      final day = dailyData[i];
+      final weekNum = _getWeekNumber(day.dateTime);
+      
+      if (weekNum != currentWeekStart) {
+        result.add(_createAggregatedKline(
+          dailyData.first.symbol,
+          dailyData[i - 1].dateTime,
+          weekOpen,
+          weekHigh,
+          weekLow,
+          weekClose,
+          weekVolume,
+          weekTurnover,
+        ));
+        
+        currentWeekStart = weekNum;
+        weekOpen = day.open;
+        weekHigh = day.high;
+        weekLow = day.low;
+        weekClose = day.close;
+        weekVolume = day.volume;
+        weekTurnover = day.turnover;
+      } else {
+        weekHigh = weekHigh > day.high ? weekHigh : day.high;
+        weekLow = weekLow < day.low ? weekLow : day.low;
+        weekClose = day.close;
+        weekVolume += day.volume;
+        weekTurnover += day.turnover;
+      }
+    }
+
+    result.add(_createAggregatedKline(
+      dailyData.first.symbol,
+      dailyData.last.dateTime,
+      weekOpen,
+      weekHigh,
+      weekLow,
+      weekClose,
+      weekVolume,
+      weekTurnover,
+    ));
+
+    return result;
   }
 
-  /// 获取指定日期所在周的第一天（周一）
-  static DateTime _weekStart(DateTime d) {
-    // 周一为第1天，周日为第7天
-    final daysFromMonday = (d.weekday - DateTime.monday) % 7;
-    return DateTime(d.year, d.month, d.day)
-        .subtract(Duration(days: daysFromMonday));
+  static List<KlineModel> _aggregateByMonth(List<KlineModel> dailyData) {
+    final List<KlineModel> result = [];
+    
+    if (dailyData.isEmpty) return result;
+
+    int currentMonth = dailyData.first.dateTime.month;
+    int currentYear = dailyData.first.dateTime.year;
+    double monthOpen = dailyData.first.open;
+    double monthHigh = dailyData.first.high;
+    double monthLow = dailyData.first.low;
+    double monthClose = dailyData.first.close;
+    double monthVolume = dailyData.first.volume;
+    double monthTurnover = dailyData.first.turnover;
+
+    for (int i = 1; i < dailyData.length; i++) {
+      final day = dailyData[i];
+      if (day.dateTime.month != currentMonth || day.dateTime.year != currentYear) {
+        result.add(_createAggregatedKline(
+          dailyData.first.symbol,
+          dailyData[i - 1].dateTime,
+          monthOpen,
+          monthHigh,
+          monthLow,
+          monthClose,
+          monthVolume,
+          monthTurnover,
+        ));
+        
+        currentMonth = day.dateTime.month;
+        currentYear = day.dateTime.year;
+        monthOpen = day.open;
+        monthHigh = day.high;
+        monthLow = day.low;
+        monthClose = day.close;
+        monthVolume = day.volume;
+        monthTurnover = day.turnover;
+      } else {
+        monthHigh = monthHigh > day.high ? monthHigh : day.high;
+        monthLow = monthLow < day.low ? monthLow : day.low;
+        monthClose = day.close;
+        monthVolume += day.volume;
+        monthTurnover += day.turnover;
+      }
+    }
+
+    result.add(_createAggregatedKline(
+      dailyData.first.symbol,
+      dailyData.last.dateTime,
+      monthOpen,
+      monthHigh,
+      monthLow,
+      monthClose,
+      monthVolume,
+      monthTurnover,
+    ));
+
+    return result;
   }
 
-  /// 获取日期所在季度
-  static int _getQuarter(DateTime d) {
-    return ((d.month - 1) ~/ 3) + 1;
+  static List<KlineModel> _aggregateByQuarter(List<KlineModel> dailyData) {
+    final List<KlineModel> result = [];
+    
+    if (dailyData.isEmpty) return result;
+
+    int currentQuarter = _getQuarter(dailyData.first.dateTime);
+    int currentYear = dailyData.first.dateTime.year;
+    double quarterOpen = dailyData.first.open;
+    double quarterHigh = dailyData.first.high;
+    double quarterLow = dailyData.first.low;
+    double quarterClose = dailyData.first.close;
+    double quarterVolume = dailyData.first.volume;
+    double quarterTurnover = dailyData.first.turnover;
+
+    for (int i = 1; i < dailyData.length; i++) {
+      final day = dailyData[i];
+      final quarter = _getQuarter(day.dateTime);
+      if (quarter != currentQuarter || day.dateTime.year != currentYear) {
+        result.add(_createAggregatedKline(
+          dailyData.first.symbol,
+          dailyData[i - 1].dateTime,
+          quarterOpen,
+          quarterHigh,
+          quarterLow,
+          quarterClose,
+          quarterVolume,
+          quarterTurnover,
+        ));
+        
+        currentQuarter = quarter;
+        currentYear = day.dateTime.year;
+        quarterOpen = day.open;
+        quarterHigh = day.high;
+        quarterLow = day.low;
+        quarterClose = day.close;
+        quarterVolume = day.volume;
+        quarterTurnover = day.turnover;
+      } else {
+        quarterHigh = quarterHigh > day.high ? quarterHigh : day.high;
+        quarterLow = quarterLow < day.low ? quarterLow : day.low;
+        quarterClose = day.close;
+        quarterVolume += day.volume;
+        quarterTurnover += day.turnover;
+      }
+    }
+
+    result.add(_createAggregatedKline(
+      dailyData.first.symbol,
+      dailyData.last.dateTime,
+      quarterOpen,
+      quarterHigh,
+      quarterLow,
+      quarterClose,
+      quarterVolume,
+      quarterTurnover,
+    ));
+
+    return result;
   }
 
-  /// 区间聚合：[start, end) → 1根K线
-  /// 规则：
-  /// - 开=区间内第一个交易日开盘价
-  /// - 收=区间内最后交易日收盘价
-  /// - 高=区间内最高价
-  /// - 低=区间内最低价
-  /// - 量=区间内成交量累计
-  /// - 时间戳=区间内第一个交易日时间戳
-  static KlineModel _aggregateRange(
-    List<KlineModel> daily,
-    int start,
-    int end,
+  static List<KlineModel> _aggregateByYear(List<KlineModel> dailyData) {
+    final List<KlineModel> result = [];
+    
+    if (dailyData.isEmpty) return result;
+
+    int currentYear = dailyData.first.dateTime.year;
+    double yearOpen = dailyData.first.open;
+    double yearHigh = dailyData.first.high;
+    double yearLow = dailyData.first.low;
+    double yearClose = dailyData.first.close;
+    double yearVolume = dailyData.first.volume;
+    double yearTurnover = dailyData.first.turnover;
+
+    for (int i = 1; i < dailyData.length; i++) {
+      final day = dailyData[i];
+      if (day.dateTime.year != currentYear) {
+        result.add(_createAggregatedKline(
+          dailyData.first.symbol,
+          dailyData[i - 1].dateTime,
+          yearOpen,
+          yearHigh,
+          yearLow,
+          yearClose,
+          yearVolume,
+          yearTurnover,
+        ));
+        
+        currentYear = day.dateTime.year;
+        yearOpen = day.open;
+        yearHigh = day.high;
+        yearLow = day.low;
+        yearClose = day.close;
+        yearVolume = day.volume;
+        yearTurnover = day.turnover;
+      } else {
+        yearHigh = yearHigh > day.high ? yearHigh : day.high;
+        yearLow = yearLow < day.low ? yearLow : day.low;
+        yearClose = day.close;
+        yearVolume += day.volume;
+        yearTurnover += day.turnover;
+      }
+    }
+
+    result.add(_createAggregatedKline(
+      dailyData.first.symbol,
+      dailyData.last.dateTime,
+      yearOpen,
+      yearHigh,
+      yearLow,
+      yearClose,
+      yearVolume,
+      yearTurnover,
+    ));
+
+    return result;
+  }
+
+  static int _getWeekNumber(DateTime date) {
+    final jan1 = DateTime(date.year, 1, 1);
+    final dayOfWeek = jan1.weekday;
+    final firstMonday = dayOfWeek <= DateTime.monday
+        ? jan1
+        : jan1.add(Duration(days: DateTime.monday - dayOfWeek + 7));
+    
+    if (date.isBefore(firstMonday)) {
+      return _getWeekNumber(DateTime(date.year - 1, 12, 31));
+    }
+    
+    return ((date.difference(firstMonday).inDays) ~/ 7) + 1;
+  }
+
+  static int _getQuarter(DateTime date) {
+    return ((date.month - 1) ~/ 3) + 1;
+  }
+
+  static KlineModel _createAggregatedKline(
+    String symbol,
+    DateTime dateTime,
+    double open,
+    double high,
+    double low,
+    double close,
+    double volume,
+    double turnover,
   ) {
-    final slice = daily.sublist(start, end);
-
-    // 找到最高价和最低价
-    double maxHigh = double.negativeInfinity;
-    double minLow = double.infinity;
-    for (final k in slice) {
-      if (k.high > maxHigh) maxHigh = k.high;
-      if (k.low < minLow) minLow = k.low;
-    }
-
-    // 累计成交量和成交额
-    double totalVolume = 0;
-    double totalTurnover = 0;
-    for (final k in slice) {
-      totalVolume += k.volume;
-      totalTurnover += k.turnover;
-    }
-
     return KlineModel(
-      symbol: slice.first.symbol,
-      timestamp: slice.first.timestamp,
-      open: slice.first.open,
-      high: maxHigh,
-      low: minLow,
-      close: slice.last.close,
-      volume: totalVolume,
-      turnover: totalTurnover,
-      turnoverRate: slice.first.turnoverRate,
-      amount: slice.first.amount,
+      symbol: symbol,
+      timestamp: dateTime.millisecondsSinceEpoch,
+      open: open,
+      high: high,
+      low: low,
+      close: close,
+      volume: volume,
+      turnover: turnover,
     );
   }
 }

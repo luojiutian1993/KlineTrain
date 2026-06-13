@@ -244,12 +244,23 @@ class Battle extends _$Battle {
       // 因为 3 段式数据加载 = 33 预热(不展示) + 300 历史(可滑动) + 150 训练(用户步进)
       // 训练周期 150 不变
       // Task-10: randomStartDay 传入时优先于默认逻辑
+      // 将 DateTime randomStartDay 转换为索引
+      int? randomStartDayIndex;
+      if (randomStartDay != null) {
+        randomStartDayIndex = klineData.indexWhere((k) {
+          final kDate = k.dateTime;
+          return kDate.year == randomStartDay.year &&
+              kDate.month == randomStartDay.month &&
+              kDate.day == randomStartDay.day;
+        });
+        if (randomStartDayIndex < 0) randomStartDayIndex = null;
+      }
       final initialIndices = _initializer.computeInitialIndices(
         klineData: klineData,
         defaultTrainingDays: BattleConfig.defaultTrainingDays,
         defaultHistoryDays: BattleConfig.defaultHistoryDays,
         visibleKlineCount: BattleConfig.defaultVisibleKlineCount,
-        startDayIndex: randomStartDay,
+        randomStartDay: randomStartDayIndex,
       );
       final startDayIndex = initialIndices.currentDayIndex;
       final trainingDays = initialIndices.trainingDays;
@@ -1635,6 +1646,7 @@ class Battle extends _$Battle {
   bool slideLeft() {
     final result = _viewController.slideLeft(
       state.visibleStartIndex,
+      state.initialStartIndex,
       state.visibleKlineCount,
       state.lastLeftBoundaryTime,
     );
@@ -1655,9 +1667,6 @@ class Battle extends _$Battle {
       state.currentDayIndex,
       state.visibleKlineCount,
       state.lastRightBoundaryTime,
-      maxAllowedIndex: state.isReplayMode
-          ? state.allKlineData.length - 1
-          : state.currentDayIndex,
     );
     if (result.$1) {
       state = state.copyWith(

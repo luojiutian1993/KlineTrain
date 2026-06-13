@@ -126,50 +126,54 @@ void main() {
     test('正常左滑：起始位置减少 stepCount', () {
       final (shouldAlert, newStart) = controller.slideLeft(
         50, // visibleStartIndex
+        100, // initialStartIndex
         60, // visibleKlineCount
         null, // lastLeftBoundaryTime
       );
-      // leftBoundary = 0
+      // leftBoundary = max(0, 100-60+1) = 41
       // newStart = 50 - 5 = 45
       expect(shouldAlert, isFalse);
       expect(newStart, equals(45));
     });
 
     test('左滑到达左边界：返回 leftBoundary', () {
-      // 从边界附近 (1) 开始左滑
-      // newStart = 1-5=-4 < 0 → 到达边界
+      // 从边界附近 (41) 开始左滑
+      // newStart = 41-5=36 < 41 → 到达边界
       final (shouldAlert, newStart) = controller.slideLeft(
-        1, // visibleStartIndex
+        41, // visibleStartIndex
+        100, // initialStartIndex
         60, // visibleKlineCount
         null, // lastLeftBoundaryTime
       );
       expect(shouldAlert, isTrue);
-      expect(newStart, equals(0));
+      expect(newStart, equals(41));
     });
 
     test('已是最左边界再次左滑：仍提示', () {
       final (shouldAlert, newStart) = controller.slideLeft(
-        0,
+        41,
+        100,
         60,
         null,
       );
       expect(shouldAlert, isTrue);
-      expect(newStart, equals(0));
+      expect(newStart, equals(41));
     });
 
     test('边界防抖：上次提示后 1 秒内不重复提示', () {
       final now = DateTime.now();
-      final (shouldAlert, _) = controller.slideLeft(0, 60, now);
+      final (shouldAlert, _) = controller.slideLeft(41, 100, 60, now);
       expect(shouldAlert, isFalse);
     });
 
-    test('左滑不会超出负数边界', () {
+    test('initialStartIndex 较小时不会左滑出负数', () {
       final (_, newStart) = controller.slideLeft(
         20,
+        10, // initialStartIndex < visibleKlineCount
         60,
         null,
       );
-      // leftBoundary = 0
+      // leftBoundary = max(0, 10-60+1) = 0
       // newStart = 20-5 = 15 > 0 → 正常左滑
       expect(newStart, equals(15));
     });

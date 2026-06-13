@@ -21,7 +21,8 @@
 | S5 | 复盘/Tab/换股兼容 | 多场景状态保持 | AC-013, AC-014, AC-017, AC-018, AC-019 | 3 |
 | S6 | 业务规则纯前端 | 切周期不写库不触发业务 | AC-024, AC-025 | 1 |
 | S7 | 端到端验证 | 集成测试 | AC-012, AC-026, AC-027 | 1 |
-| **合计** | - | - | **27 AC 全部覆盖** | **20 任务** |
+| S8 | 上证五周期同步 | 上证数据预加载+周期切换同步 | AC-028~AC-032 | 3 |
+| **合计** | - | - | **32 AC 全部覆盖** | **23 任务** |
 
 ---
 
@@ -37,22 +38,25 @@ graph TB
     S5[S5: 多场景兼容]
     S6[S6: 业务规则验证]
     S7[S7: 集成测试]
+    S8[S8: 上证五周期同步]
 
     S0 --> S1
     S1 --> S2
     S2 --> S3
     S3 --> S4
     S3 --> S5
+    S3 --> S8
     S4 --> S6
     S5 --> S6
     S6 --> S7
+    S8 --> S7
 
     classDef critical fill:#ff6b6b,stroke:#333,stroke-width:2px,color:#fff
     class S1,S2,S3 critical
 ```
 
 **🔒 关键路径**：S1 → S2 → S3（核心引擎与状态层）
-**⚠️ 技术难点**：S2 的 `_pickLastValueOfPeriod`（指标取点）、S2 的 `_mapDayIndexToDisplayIndex`（联动定位）
+**⚠️ 技术难点**：S2 的 `_pickLastValueOfPeriod`（指标取点）、S2 的 `_mapDayIndexToDisplayIndex`（联动定位）、S8 的日期对齐算法
 
 ---
 
@@ -350,6 +354,49 @@ graph TB
 
 ---
 
+### S8 - 上证五周期同步
+
+#### T8.1 上证数据五周期预加载
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 确保 `IndexDataCacheManager.preloadAllPeriods` 在股票预加载阶段被调用，一次性加载日/周/月/季/年五周期上证数据 |
+| **关联章节** | 技术方案 §5.12 |
+| **关联 AC** | AC-028, BR-016 |
+| **预计工时** | 0.5h |
+| **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
+| **验证标准** | **用例1（五周期预加载）**：进入实战页 → `IndexDataCacheManager.preloadAllPeriods` 被调用，参数为 `000001.XSHG` + 股票数据日期范围。**用例2（缓存检查）**：预加载完成后 → `getCachedDataByPeriod('000001.XSHG', 'quarter')` 返回非空列表。**用例3（年线缓存）**：预加载完成后 → `getCachedDataByPeriod('000001.XSHG', 'year')` 返回非空列表 |
+| **TDD 步骤** | 🔴 写 3 个预加载测试 → 🟢 验证 `_preloadShanghaiIndexData` 调用 `preloadAllPeriods` → 🔵 不需重构 |
+| **完成标准** | 上证五周期预加载 3 个场景全绿 |
+
+#### T8.2 切换周期时上证同步
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 确保 `setKlineTimeframe` 切换股票周期时，`shanghaiIndexPeriod` 同步更新，上证柱线图随股票周期切换 |
+| **关联章节** | 技术方案 §5.7, §5.12 |
+| **关联 AC** | AC-030, BR-018 |
+| **预计工时** | 0.5h |
+| **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
+| **验证标准** | **用例1（季K同步）**：股票切换到季K → `state.shanghaiIndexPeriod == '季K'`。**用例2（年K同步）**：股票切换到年K → `state.shanghaiIndexPeriod == '年K'`。**用例3（上证数据切换）**：切换周期后 → `displayShanghaiIndexData()` 返回对应周期数据 |
+| **TDD 步骤** | 🔴 写 3 个同步测试 → 🟢 验证 `setKlineTimeframe` 正确设置 `shanghaiIndexPeriod`（季K/年K）→ 🔵 不需重构 |
+| **完成标准** | 上证周期同步 3 个场景全绿 |
+
+#### T8.3 上证与股票K线垂直对齐
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 确保上证柱线图与股票K线使用同一交易日历索引，在同一X轴位置垂直对齐 |
+| **关联章节** | 技术方案 §5.12 |
+| **关联 AC** | AC-032, BR-020 |
+| **预计工时** | 1h |
+| **文件位置** | `lib/features/battle/providers/battle_provider.dart`, `lib/features/battle/widgets/kline_chart_container.dart` |
+| **验证标准** | **用例1（日期匹配）**：股票第N根K线对应日期T → 上证第N根柱线也对应日期T。**用例2（长度一致）**：`displayShanghaiIndexData()` 返回数据长度 == `displayKlineData.length`。**用例3（垂直对齐）**：渲染验证（集成测试）→ 上证柱线与股票K线在同一X轴位置 |
+| **TDD 步骤** | 🔴 写 3 个对齐测试 → 🟢 验证 `displayShanghaiIndexData` 按日期匹配过滤 → 🔵 优化匹配算法 |
+| **完成标准** | 上证与股票K线垂直对齐 3 个场景全绿 |
+
+---
+
 ## 4. 任务工时汇总
 
 | 切片 | 任务数 | 预计工时 |
@@ -362,7 +409,8 @@ graph TB
 | S5 多场景兼容 | 3 | 1.5h |
 | S6 业务规则验证 | 1 | 0.5h |
 | S7 端到端测试 | 1 | 2h |
-| **合计** | **20** | **16h ≈ 2 人天** |
+| S8 上证五周期同步 | 3 | 2h |
+| **合计** | **23** | **18h ≈ 2.25 人天** |
 
 ---
 
@@ -397,8 +445,13 @@ graph TB
 | AC-025 (不触发业务) | T6.1 |
 | AC-026 (5 类元素完整) | T2.1, T7.1 |
 | AC-027 (切回不漂移) | T2.2, T3.2, T7.1 |
+| AC-028 (上证五周期预加载) | T8.1 |
+| AC-029 (上证日线聚合) | T8.1 |
+| AC-030 (周期切换上证同步) | T8.2 |
+| AC-031 (换股上证同步) | T8.1, T8.3 |
+| AC-032 (上证与股票K线对齐) | T8.3 |
 
-**AC 覆盖率**：27/27 = 100% ✅
+**AC 覆盖率**：32/32 = 100% ✅
 
 ---
 
@@ -416,7 +469,11 @@ graph TB
 - 多场景兼容 + 业务隔离验证
 - 修复发现的问题
 
-**Phase D（端到端）**：S7
+**Phase D（上证五周期同步）**：S8
+- 上证数据五周期预加载 + 周期切换同步 + K线垂直对齐
+- 确保上证与股票周期同步
+
+**Phase E（端到端）**：S7
 - 集成测试 + 性能调优
 - 准备发布
 
@@ -431,11 +488,16 @@ graph TB
 | 现有 KLineChart 接收 displayKlineData 渲染异常 | T2.1 + T4.3 | 集成测试 + 实际跑模拟器 |
 | 切周期时触发整页重绘卡顿 | T3.3 | 用 `ref.watch(..., (s) => s.klineTimeframe)` 精确订阅 |
 | 复盘模式下 PeriodSelector 被错误禁用 | T5.1 | 显式 widget 测试 |
+| 上证季线/年线数据缺失或聚合错误 | T8.1 | 验证 `preloadAllPeriods` 返回完整五周期数据 |
+| 上证与股票 K 线日期错位 | T8.3 | 日期匹配算法 + 长度一致性检查 |
+| 周期切换时上证数据未同步 | T8.2 | 验证 `setKlineTimeframe` 同步更新 `shanghaiIndexPeriod` |
 
 ---
 
 ## 8. 附录：变更记录
 
 | 日期 | 变更内容 | 原因 |
+|------|---------|------|
+| 2026-06-13 | 新增 S8 上证五周期同步切片（T8.1~T8.3），补充 AC-028~AC-032 覆盖 | 与"换股随机性与上证走势同步"需求统一对齐，扩展上证数据支持五周期 |
 |------|---------|------|
 | 2026-06-12 | 初始版本，完成多周期 K 线切换 TDD 任务清单 | 基于 REQ-055 需求文档 + 技术方案拆分 |

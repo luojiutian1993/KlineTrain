@@ -1,7 +1,3 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -55,14 +51,8 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
-  /// 构造：使用指定 QueryExecutor（仅用于单元测试）
-  ///
-  /// [REQ-054] 提供给条件单相关单元测试，避免污染本地文件。
-  /// 生产代码请使用默认构造 [AppDatabase]。
-  AppDatabase.forTesting(super.executor);
-
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -116,15 +106,6 @@ class AppDatabase extends _$AppDatabase {
                 trainingSessions, trainingSessions.initialStartIndex);
             // 老数据不需要回填，复盘时会通过 session.startDate 计算得出
             print('🔧 [Migration] initial_start_index 字段添加完成');
-          }
-          // REQ-054: 新增 conditional_orders.parameters 字段
-          // 用于存储网格交易条件单的档位列表和失败信息
-          if (from < 8) {
-            print('🔧 [Migration] conditional_orders 表增加 parameters 字段');
-            await m.database.customStatement(
-              'ALTER TABLE conditional_orders ADD COLUMN parameters TEXT',
-            );
-            print('🔧 [Migration] parameters 字段添加完成');
           }
           print('✅ [Migration] onUpgrade: 完成');
         },

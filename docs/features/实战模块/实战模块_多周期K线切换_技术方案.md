@@ -856,8 +856,13 @@ Column(
 | AC-025 | 切周期不触发业务逻辑 | `setKlineTimeframe` 仅 state 字段更新 | §5.7, BR-012 |
 | AC-026 | 5 类元素完整展示 | `PeriodKlineBuilder.build` 输出 | §5.4 |
 | AC-027 | 切回原周期不漂移 | currentDayIndex 不变 | §5.4, §5.7, BR-008 |
+| AC-028 | 上证数据预加载覆盖五周期 | `IndexDataCacheManager.preloadAllPeriods` | §5.12, BR-016 |
+| AC-029 | 上证数据从日线聚合 | `IndexDataCacheManager.aggregateDailyToPeriod` | §5.12, BR-017 |
+| AC-030 | 切换周期时上证柱线图同步 | `BattleProvider.setKlineTimeframe` 更新 `shanghaiIndexPeriod` | §5.7, BR-018 |
+| AC-031 | 换股后上证数据同步 | `BattleProvider._preloadShanghaiIndexData` | §5.12, BR-019 |
+| AC-032 | 上证与股票 K 线垂直对齐 | `displayShanghaiIndexData` 按日期匹配 | §5.12, BR-020 |
 
-**AC 覆盖率**：27/27 = 100% ✅
+**AC 覆盖率**：32/32 = 100% ✅
 
 ---
 
@@ -959,3 +964,4 @@ Column(
 | 日期 | 变更内容 | 原因 |
 |------|---------|------|
 | 2026-06-12 | 初始版本，完成多周期 K 线切换技术方案 | 基于 REQ-055 需求文档设计 |
+| 2026-06-13 | 更新 AC 覆盖总表，补充 AC-028~AC-032 | 与需求文档 v1.1 版本同步，涵盖上证指数五周期同步功能 |

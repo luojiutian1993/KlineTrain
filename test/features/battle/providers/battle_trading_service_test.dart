@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
-import 'package:kline_trainer/features/battle/models/position_lot.dart';
 import 'package:kline_trainer/features/battle/providers/battle_trading_service.dart';
 
 /// 创建一个测试用的 BattleState
@@ -31,23 +30,10 @@ BattleState _makeState({
       turnover: 10000.0,
     ),
   );
-
-  // 根据 positionCost 和 positionQuantity 自动生成 positionLots，
-  // 使其与状态保持一致（FIFO 算法依赖 positionLots）
-  final positionLots = positionQuantity > 0 && positionCost > 0
-      ? [
-          PositionLot(
-            price: positionCost / positionQuantity,
-            quantity: positionQuantity,
-          ),
-        ]
-      : <PositionLot>[];
-
   return BattleState(
     accountBalance: accountBalance,
     positionQuantity: positionQuantity,
     positionCost: positionCost,
-    positionLots: positionLots,
     isReplayMode: isReplayMode,
     currentDayIndex: currentDayIndex,
     visibleKlineCount: visibleKlineCount,
@@ -68,9 +54,9 @@ void main() {
       expect(result.$2, equals(99000.0)); // newBalance
       expect(result.$3, equals(100.0)); // newPositionQuantity
       expect(result.$4, equals(1000.0)); // newPositionCost
-      expect(result.$6, isNotNull); // newTradePoint
-      expect(result.$6!.isBuy, isTrue);
-      expect(result.$6!.price, equals(10.0));
+      expect(result.$5, isNotNull); // newTradePoint
+      expect(result.$5!.isBuy, isTrue);
+      expect(result.$5!.price, equals(10.0));
     });
 
     test('买入累积：在已有持仓上累加', () {
@@ -95,7 +81,7 @@ void main() {
       expect(result.$2, equals(500.0));
       expect(result.$3, equals(0.0));
       expect(result.$4, equals(0.0));
-      expect(result.$6, isNull);
+      expect(result.$5, isNull);
     });
 
     test('复盘模式下拒绝买入', () {
@@ -103,7 +89,7 @@ void main() {
       final result = service.buy(state, 10.0, 100.0);
       expect(result.$1, isFalse);
       expect(result.$2, equals(100000.0));
-      expect(result.$6, isNull);
+      expect(result.$5, isNull);
     });
 
     test('数量为 0：拒绝买入', () {
@@ -129,8 +115,8 @@ void main() {
       final state = _makeState(accountBalance: 100000.0);
       final result = service.buy(state, 10.0, 100.0);
       // label 形如 'B1'（买1）
-      expect(result.$6!.label, startsWith('B'));
-      expect(result.$6!.isBuy, isTrue);
+      expect(result.$5!.label, startsWith('B'));
+      expect(result.$5!.isBuy, isTrue);
     });
   });
 
@@ -151,8 +137,8 @@ void main() {
       expect(result.$2, equals(50600.0)); // newBalance
       expect(result.$3, equals(50.0)); // newPositionQuantity
       expect(result.$4, equals(500.0)); // newPositionCost (剩余)
-      expect(result.$6, equals(100.0)); // profit
-      expect(result.$7, isNotNull); // newTradePoint
+      expect(result.$5, equals(100.0)); // profit
+      expect(result.$6, isNotNull);
     });
 
     test('全部卖出：清空持仓', () {
@@ -167,7 +153,7 @@ void main() {
       expect(result.$2, equals(51200.0));
       expect(result.$3, equals(0.0));
       expect(result.$4, equals(0.0));
-      expect(result.$6, equals(200.0));
+      expect(result.$5, equals(200.0));
     });
 
     test('亏损卖出：利润为负', () {
@@ -179,7 +165,7 @@ void main() {
       // 8 元卖出 50 股，收入 400，对应成本 500，亏损 100
       final result = service.sell(state, 8.0, 50.0);
       expect(result.$1, isTrue);
-      expect(result.$6, equals(-100.0));
+      expect(result.$5, equals(-100.0));
     });
 
     test('复盘模式下拒绝卖出', () {

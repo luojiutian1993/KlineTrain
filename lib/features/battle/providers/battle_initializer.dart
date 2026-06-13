@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:kline_trainer/data/models/kline_model.dart';
-import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 
 /// 初始化参数结果
@@ -66,19 +65,13 @@ class BattleInitializer {
   /// - initialStartIndex: 初始起始索引
   /// - visibleStartIndex: 可见窗口起始索引
   /// - trainingDays: 训练天数
-  ///
-  /// [startDayIndex]（Task-09）: 外部指定的训练起始日（DateTime）。
-  /// - 传入时：内部按"年-月-日"匹配 K线数据中对应的索引作为 currentDayIndex。
-  /// - 未传入或匹配不到时：降级到数据范围内最近有效索引。
-  /// - 完全不传时：使用原逻辑（基于 defaultHistoryDays）。
+  /// - [randomStartDay] 可选参数，用于指定起始日索引（换股场景）
   InitializationIndices computeInitialIndices({
     required List<KlineModel> klineData,
     required int defaultTrainingDays,
     required int defaultHistoryDays,
-    // CR-004: 默认参数引用 BattleConfig.defaultVisibleKlineCount (100) 替代魔数 60
-    int visibleKlineCount = BattleConfig.defaultVisibleKlineCount,
-    // Task-09: 外部指定的训练起始日（用于换股后的随机起始日）
-    DateTime? startDayIndex,
+    int visibleKlineCount = 60,
+    int? randomStartDay,
   }) {
     if (klineData.isEmpty) {
       return const InitializationIndices(
@@ -89,49 +82,24 @@ class BattleInitializer {
       );
     }
 
-    int startIdx;
-    if (startDayIndex != null) {
-      // Task-09: 使用外部指定的起始日
-      // 1) 找到日期精确匹配的索引（按"年-月-日"比较，忽略时间部分）
-      final matchedIndex = klineData.indexWhere(
-        (k) {
-          final dt = k.dateTime;
-          return dt.year == startDayIndex.year &&
-              dt.month == startDayIndex.month &&
-              dt.day == startDayIndex.day;
-        },
-      );
-
-      if (matchedIndex >= 0) {
-        startIdx = matchedIndex;
-      } else {
-        // 2) 匹配不到 → 降级到数据范围内最近有效索引
-        final tFirst = klineData.first.dateTime;
-        final tLast = klineData.last.dateTime;
-        if (startDayIndex.isBefore(tFirst)) {
-          startIdx = 0;
-        } else if (startDayIndex.isAfter(tLast)) {
-          startIdx = klineData.length - 1;
-        } else {
-          // 落在范围内但日期不精确匹配（如节假日缺失），
-          // 退而求其次用数据中点（保守降级）
-          startIdx = klineData.length ~/ 2;
-        }
-      }
+    int startDayIndex;
+    if (randomStartDay != null) {
+      // 优先使用指定的起始日索引
+      startDayIndex = randomStartDay.clamp(0, klineData.length - 1);
     } else if (klineData.length >= defaultHistoryDays) {
-      startIdx = defaultHistoryDays;
+      startDayIndex = defaultHistoryDays;
     } else {
       // 数据不足时从中间开始
-      startIdx = klineData.length ~/ 2;
+      startDayIndex = klineData.length ~/ 2;
     }
 
     final trainingDays = defaultTrainingDays;
 
-    final visibleStartIndex = max(0, startIdx - visibleKlineCount + 1);
+    final visibleStartIndex = max(0, startDayIndex - visibleKlineCount + 1);
 
     return InitializationIndices(
-      currentDayIndex: startIdx,
-      initialStartIndex: startIdx,
+      currentDayIndex: startDayIndex,
+      initialStartIndex: startDayIndex,
       visibleStartIndex: visibleStartIndex,
       trainingDays: trainingDays,
     );

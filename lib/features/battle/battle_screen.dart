@@ -16,6 +16,7 @@ import 'package:kline_trainer/features/battle/widgets/control_buttons.dart';
 import 'package:kline_trainer/features/battle/widgets/asset_info_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/indicator_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/kline_chart_container.dart';
+import 'package:kline_trainer/features/battle/widgets/period_selector.dart';
 import 'package:kline_trainer/features/battle/widgets/shanghai_index_toggle.dart';
 import 'package:kline_trainer/features/battle/widgets/trade_amount_sheet.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
@@ -381,30 +382,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
               Border(bottom: BorderSide(color: AppTheme.border, width: 0.5))),
       child: Row(
         children: [
-          DropdownButton<String>(
-            value: state.selectedPeriod,
-            items: ['日K', '周K', '月K', '季K', '年K']
-                .map((p) => DropdownMenuItem(
-                    value: p, child: Text(p, style: BattleTypography.period)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) {
-                ref.read(battleProvider.notifier).updatePeriod(v);
-                final tf = switch (v) {
-                  '日K' => KlineTimeframe.day,
-                  '周K' => KlineTimeframe.week,
-                  '月K' => KlineTimeframe.month,
-                  '季K' => KlineTimeframe.quarter,
-                  '年K' => KlineTimeframe.year,
-                  _ => KlineTimeframe.day,
-                };
-                ref.read(battleProvider.notifier).setKlineTimeframe(tf);
-              }
-            },
-            underline: const SizedBox(),
-            style: BattleTypography.period,
-            isDense: true,
-          ),
+          const PeriodSelector(),
           // Task-09: 上证指数对比 Checkbox（位于 DropdownButton 与 MA 显示之间）
           const ShanghaiIndexToggle(),
           const Spacer(),
