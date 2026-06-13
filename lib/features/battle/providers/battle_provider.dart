@@ -2,6 +2,7 @@
 // 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
 // 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
 
+import 'dart:async';
 import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -29,6 +30,7 @@ import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
 import 'package:kline_trainer/features/battle/services/performance_monitor_service.dart';
+import 'package:kline_trainer/features/battle/services/random_start_date_calculator.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
@@ -158,11 +160,18 @@ class Battle extends _$Battle {
     _periodBuilder = PeriodKlineBuilder(_periodCache);
   }
 
+  /// [REQ-056] Task-10: 初始化股票
+  ///
+  /// [randomStartDay]: 由 StockCandidatePoolService.pickRandomStartDate 计算的随机训练起始日。
+  /// 传入时优先于原 computedInitialIndices 的默认逻辑，
+  /// 用于实现"每次换股都是完全随机日期"的 AC-002。
   Future<void> initializeWithSymbol({
     required String symbol,
     String? name,
     String? marketCode,
     DateTime? startDate,
+    // Task-10: 随机起始日（由 pickRandomStartDate 计算）
+    DateTime? randomStartDay,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
@@ -230,15 +239,17 @@ class Battle extends _$Battle {
         return;
       }
 
-      // 委托给 BattleInitializer 计算初始索引
+      // Task-10: 委托给 BattleInitializer 计算初始索引
       // CR-004: computeInitialIndices 的 defaultTrainingDays 应是训练周期(150)而非总数(483)
       // 因为 3 段式数据加载 = 33 预热(不展示) + 300 历史(可滑动) + 150 训练(用户步进)
       // 训练周期 150 不变
+      // Task-10: randomStartDay 传入时优先于默认逻辑
       final initialIndices = _initializer.computeInitialIndices(
         klineData: klineData,
         defaultTrainingDays: BattleConfig.defaultTrainingDays,
         defaultHistoryDays: BattleConfig.defaultHistoryDays,
         visibleKlineCount: BattleConfig.defaultVisibleKlineCount,
+        startDayIndex: randomStartDay,
       );
       final startDayIndex = initialIndices.currentDayIndex;
       final trainingDays = initialIndices.trainingDays;
@@ -306,6 +317,10 @@ class Battle extends _$Battle {
         shanghaiAmplitude: shanghaiAmplitude,
         // B5-v3 修复：确保换股时上证周期与股票周期同步
         shanghaiIndexPeriod: '日K',
+        // Task-10: 同步 usedSymbols、randomStartDate、poolRefreshTrigger
+        usedSymbols: {...state.usedSymbols, currentSymbol},
+        randomStartDate: randomStartDay,
+        poolRefreshTrigger: state.poolRefreshTrigger,
       );
       print('🔵 [BattleProvider] initializeWithSymbol: 状态更新完成');
     } catch (e, stackTrace) {
@@ -540,9 +555,17 @@ class Battle extends _$Battle {
     }
   }
 
-  /// 场景1/3:从随机候选池换股
+  /// 场景1/3:从随机候选池换股（Task-10 重构）
+  ///
+  /// AC-007: 异步补充池容量（unawaited，不阻塞主流程）
+  /// AC-002: pickRandomStartDate 计算随机起始日
+  /// AC-008: markUsed 跟踪已用股票
   Future<void> _switchFromRandomPool() async {
     final pool = StockCandidatePoolService.instance;
+
+    // Task-10: 异步补充池容量到 15 只（AC-007）
+    unawaited(pool.refillPool(targetSize: 15));
+
     final next = await pool.pickNext(excludeSymbol: state.currentSymbol);
     if (next == null) {
       state = state.copyWith(
@@ -552,7 +575,35 @@ class Battle extends _$Battle {
       );
       return;
     }
-    await _resetAndLoadNewStock(next);
+
+    // Task-10: 标记已用（AC-008）
+    pool.markUsed(next.symbol);
+
+    // Task-10: 先加载数据，再在加载范围内计算随机起始日（避免日期不匹配）
+    DateTime? randomStartDay;
+    try {
+      // 先加载数据（使用默认的483天范围）
+      final klineData = await _dataProcessor.loadKlineData(next.symbol, null);
+
+      // 在已加载的数据范围内计算随机起始日（AC-002）
+      final calculator = RandomStartDateCalculator();
+      randomStartDay = calculator.compute(
+        klineData: klineData,
+        minBufferDays: 33,
+        trainingDays: BattleConfig.defaultTrainingDays,
+      );
+
+      print(
+          '🔵 [BattleProvider] _switchFromRandomPool: ${next.symbol} 随机起始日=$randomStartDay (数据范围: ${klineData.first.dateTime} ~ ${klineData.last.dateTime})');
+    } catch (e) {
+      print('⚠️ [BattleProvider] _switchFromRandomPool: 计算随机起始日失败: $e');
+      // 降级：不传 randomStartDay，使用默认逻辑
+    }
+
+    await _resetAndLoadNewStock(
+      next,
+      randomStartDay: randomStartDay,
+    );
   }
 
   /// 场景2:从选股条件候选池换股
@@ -624,10 +675,15 @@ class Battle extends _$Battle {
     return result.items;
   }
 
-  /// 重置交易状态并加载新股票
+  /// 重置交易状态并加载新股票（Task-10 重构）
   /// 失败时自动从候选池移除该股票,并递归尝试下一只(深度限制 3)
-  Future<void> _resetAndLoadNewStock(CandidateStock next,
-      {int retryDepth = 0}) async {
+  /// [randomStartDay]: 随机起始日（由 pickRandomStartDate 计算，AC-002）
+  Future<void> _resetAndLoadNewStock(
+    CandidateStock next, {
+    int retryDepth = 0,
+    // Task-10: 随机起始日
+    DateTime? randomStartDay,
+  }) async {
     // B3 修复：设置 loading 状态，UI 显示"换股中..."
     state = state.copyWith(isLoading: true, errorMessage: null);
 
@@ -688,10 +744,12 @@ class Battle extends _$Battle {
     );
 
     try {
+      // Task-10: 传入 randomStartDay 控制训练起始日（AC-002）
       await initializeWithSymbol(
         symbol: next.symbol,
         name: next.symbolName,
         marketCode: next.marketCode,
+        randomStartDay: randomStartDay,
       );
       // 检查数据是否有效
       if (!state.hasAvailableData) {
@@ -708,7 +766,8 @@ class Battle extends _$Battle {
           );
           return;
         }
-        await _resetAndLoadNewStock(nextStock, retryDepth: retryDepth + 1);
+        await _resetAndLoadNewStock(nextStock,
+            retryDepth: retryDepth + 1, randomStartDay: randomStartDay);
       }
     } catch (e) {
       print('🔴 [BattleProvider] _resetAndLoadNewStock 异常: $e');
@@ -721,7 +780,8 @@ class Battle extends _$Battle {
         );
         return;
       }
-      await _resetAndLoadNewStock(nextStock, retryDepth: retryDepth + 1);
+      await _resetAndLoadNewStock(nextStock,
+          retryDepth: retryDepth + 1, randomStartDay: randomStartDay);
     }
   }
 

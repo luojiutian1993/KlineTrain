@@ -368,12 +368,12 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
   /// 直接从 kline_data 表查询有足够数据的股票列表
   /// 用于随机选股功能 - 不依赖 symbols 表
   ///
-  /// [minDays]: 最少需要的日线数据天数（默认210天：150天训练 + 60天预热）
+  /// [minDays]: 最少需要的日线数据天数（默认483天：33指标缓冲 + 300历史 + 150训练）
   ///
   /// 返回: 包含 symbol（纯数字格式）和 market_code 的列表
   /// → AC-006, AC-007
   Future<List<Map<String, String>>> getSymbolsWithMinKlineData({
-    int minDays = 210,
+    int minDays = 483,
   }) async {
     print('🟣🟣🟣 [getSymbolsWithMinKlineData] 开始查询, minDays=$minDays');
 

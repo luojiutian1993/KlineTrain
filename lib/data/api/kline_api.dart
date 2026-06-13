@@ -5,7 +5,18 @@ import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/shared/constants/api_endpoints.dart';
 
 class KlineApi {
-  final Dio _dio = DioClient.createDio();
+  /// 构造：默认创建 Dio 客户端
+  KlineApi() : _dio = DioClient.createDio();
+
+  /// 工厂方法：注入 Dio（仅用于测试）
+  /// REQ-056: 换股随机性与上证走势同步 — pickRandomStartDate 测试需要
+  factory KlineApi.withDio(Dio dio) {
+    return KlineApi._withDio(dio);
+  }
+
+  KlineApi._withDio(Dio this._dio);
+
+  final Dio _dio;
 
   Future<List<KlineModel>> fetchKlineData({
     String symbol = 'SH600000',

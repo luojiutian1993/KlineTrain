@@ -41,19 +41,42 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
             positionQuantity: state.positionQuantity)
         : null;
 
-    // Task-10: 透传上证数据
+    // Task-11: 透传上证数据（先获取全量数据，再按可视窗口切片）
     // - 仅当 showShanghaiIndex=true 时透传（避免无谓渲染）
     // - 数据来源：notifier.displayShanghaiIndexData（已过滤周期）
-    final List<IndexModel>? shanghaiIndexData =
+    final List<IndexModel>? allShanghaiData =
         state.showShanghaiIndex ? notifier.displayShanghaiIndexData : null;
 
     // [REQ-055] 将KlineData转换为KlineChart所需的格式（按可视范围过滤）
     final displayKlineData = displayState.displayKlineData;
-    final visibleKlineData = displayKlineData.sublist(
-      startIndex.clamp(0, displayKlineData.length),
-      endIndex.clamp(0, displayKlineData.length),
-    );
-    final klineData = visibleKlineData.map((k) {
+    final klineStartIndex = startIndex.clamp(0, displayKlineData.length);
+    final klineEndIndex = endIndex.clamp(0, displayKlineData.length);
+    final rawVisibleKlineData =
+        displayKlineData.sublist(klineStartIndex, klineEndIndex);
+
+    // Task-11: 按可视窗口切片上证数据，确保与股票数据对齐
+    // AC-004: 相同索引范围切片，AC-017: 数据长度不一致时对齐到较短长度
+    List<IndexModel>? visibleShanghaiData;
+    int alignedLength = rawVisibleKlineData.length;
+    if (allShanghaiData != null && allShanghaiData.isNotEmpty) {
+      final shanghaiStartIndex = startIndex.clamp(0, allShanghaiData.length);
+      final shanghaiEndIndex = endIndex.clamp(0, allShanghaiData.length);
+      final slicedShanghai = allShanghaiData.sublist(
+        shanghaiStartIndex,
+        shanghaiEndIndex,
+      );
+
+      // 只有当上证数据有效时才进行对齐
+      if (slicedShanghai.isNotEmpty) {
+        alignedLength = rawVisibleKlineData.length < slicedShanghai.length
+            ? rawVisibleKlineData.length
+            : slicedShanghai.length;
+        visibleShanghaiData = slicedShanghai.sublist(0, alignedLength);
+      }
+    }
+
+    // Task-11: 对齐到较短长度后，再转换为 KlineData
+    final klineData = rawVisibleKlineData.sublist(0, alignedLength).map((k) {
       return KlineData(
         date: k.dateTime,
         open: k.open,
@@ -119,8 +142,8 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
               ? displayKlineData[displayState.currentDisplayIndex].open
               : state.currentKline?.open,
           positionCost: avgPositionCost,
-          // Task-10: 透传上证数据
-          shanghaiIndexData: shanghaiIndexData,
+          // Task-11: 透传切片后的上证数据
+          shanghaiIndexData: visibleShanghaiData,
         ),
       ),
     );

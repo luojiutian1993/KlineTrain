@@ -7,4 +7,18 @@ class AppStrings {
   static const String tradeSell = 'sell';
   static const String tradeBuyLabel = 'B';
   static const String tradeSellLabel = 'S';
+
+  // Task-13: 新增 UI 提示文案
+  /// 暂无可训练股票
+  static const String noMoreStocks = '暂无可训练股票';
+
+  /// 候选股票不足
+  static String poolDegraded(int actualSize) => '候选股票不足：仅 $actualSize 只可用';
+
+  /// 换股中提示
+  static const String switching = '换股中...';
+
+  /// 训练起始日信息
+  static String randomStartDateInfo(DateTime date) =>
+      '训练起始日: ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

@@ -23,12 +23,23 @@ class DatabaseService {
   static final DatabaseService _instance = DatabaseService._internal();
   static DatabaseService get instance => _instance;
 
+  /// 工厂方法：注入指定 AppDatabase（仅用于测试）
+  /// REQ-056: 换股随机性与上证走势同步 — pickRandomStartDate 测试需要
+  static DatabaseService fromDatabase(AppDatabase testDb) {
+    return DatabaseService._(testDb);
+  }
+
+  /// 私有构造：仅供 fromDatabase 使用
+  DatabaseService._(AppDatabase testDb) : db = testDb {
+    _status = InitializationStatus.completed;
+  }
+
+  DatabaseService._internal();
+
   late final AppDatabase db;
 
   InitializationStatus _status = InitializationStatus.uninitialized;
   bool _isInitializing = false;
-
-  DatabaseService._internal();
 
   InitializationStatus get status => _status;
 

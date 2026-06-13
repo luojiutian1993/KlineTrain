@@ -21,6 +21,15 @@ class CandidateStockPoolStats {
     required this.minSize,
     this.isDepleted = false,
   });
+
+  /// [REQ-056] Task-08: 候选池是否降级（currentSize < minSize）
+  /// 当数据库中数据充足的股票少于 minSize 时即为降级
+  bool get isDegraded => currentSize < minSize;
+
+  /// [REQ-056] Task-08: 降级提示文案
+  /// 仅在降级时返回非空字符串
+  String? get warningMessage =>
+      isDegraded ? '候选股票不足：仅 $currentSize 只可用（目标 $minSize）' : null;
 }
 
 class BattleState {
@@ -99,6 +108,14 @@ class BattleState {
   final KlineTimeframe klineTimeframe;
   final bool isKlineTimeframeLoading;
 
+  // [REQ-056] Task-08: 换股随机性与上证走势同步
+  // - usedSymbols: 当前训练会话已用股票（同会话优先不重复）
+  // - randomStartDate: 换股随机起始日（每次换股重新计算）
+  // - poolRefreshTrigger: 池刷新触发器（换股后递增，触发依赖该值的 Provider 重新计算）
+  final Set<String> usedSymbols;
+  final DateTime? randomStartDate;
+  final int poolRefreshTrigger;
+
   const BattleState({
     this.currentSymbol = AppConstants.klineSymbol,
     this.currentSymbolName = '',
@@ -158,6 +175,10 @@ class BattleState {
     // [REQ-055] 默认值：日线、不加载
     this.klineTimeframe = KlineTimeframe.day,
     this.isKlineTimeframeLoading = false,
+    // [REQ-056] Task-08 默认值
+    this.usedSymbols = const <String>{},
+    this.randomStartDate,
+    this.poolRefreshTrigger = 0,
   });
 
   BattleState copyWith({
@@ -219,6 +240,10 @@ class BattleState {
     // [REQ-055] copyWith
     KlineTimeframe? klineTimeframe,
     bool? isKlineTimeframeLoading,
+    // [REQ-056] Task-08 copyWith
+    Set<String>? usedSymbols,
+    DateTime? randomStartDate,
+    int? poolRefreshTrigger,
   }) {
     return BattleState(
       currentSymbol: currentSymbol ?? this.currentSymbol,
@@ -282,6 +307,10 @@ class BattleState {
       klineTimeframe: klineTimeframe ?? this.klineTimeframe,
       isKlineTimeframeLoading:
           isKlineTimeframeLoading ?? this.isKlineTimeframeLoading,
+      // [REQ-056] Task-08 copyWith 同步
+      usedSymbols: usedSymbols ?? this.usedSymbols,
+      randomStartDate: randomStartDate ?? this.randomStartDate,
+      poolRefreshTrigger: poolRefreshTrigger ?? this.poolRefreshTrigger,
     );
   }
 

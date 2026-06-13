@@ -23,6 +23,9 @@ class BattleConfig {
   static const int slideStepCount = 5;
   static const double zoomFactor = 1.2;
 
+  /// 线性缩放步长（每次缩放增加/减少的K线数量）
+  static const int zoomStep = 10;
+
   static const String defaultPeriod = '日K';
   static const String defaultTopIndicator = '成交量';
   static const String defaultBottomIndicator = 'MACD';

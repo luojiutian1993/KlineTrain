@@ -105,6 +105,81 @@ void main() {
     });
   });
 
+  group('BattleInitializer - Task-09 startDayIndex 参数', () {
+    final initializer = BattleInitializer();
+    final baseDate = DateTime(2024, 1, 1);
+
+    List<KlineModel> _generateKlineData(int count, DateTime base) {
+      return List<KlineModel>.generate(
+        count,
+        (i) => KlineModel(
+          symbol: 'TEST',
+          timestamp: base.add(Duration(days: i)).millisecondsSinceEpoch,
+          open: 10.0,
+          high: 11.0,
+          low: 9.0,
+          close: 10.5,
+          volume: 1000.0,
+          turnover: 10000.0,
+        ),
+      );
+    }
+
+    test('传入 startDayIndex=2024-06-15 → currentDayIndex 找到该日期对应索引', () {
+      final klineData = _generateKlineData(500, baseDate);
+      // 2024-06-15 = baseDate + 166 天
+      final targetDate = baseDate.add(const Duration(days: 166));
+
+      final result = initializer.computeInitialIndices(
+        klineData: klineData,
+        defaultTrainingDays: 150,
+        defaultHistoryDays: 300,
+        startDayIndex: targetDate,
+      );
+
+      // 找到与 targetDate 最近的 K线索引
+      final expectedIndex = klineData.indexWhere(
+        (k) =>
+            DateTime.fromMillisecondsSinceEpoch(k.timestamp).year == 2024 &&
+            DateTime.fromMillisecondsSinceEpoch(k.timestamp).month == 6 &&
+            DateTime.fromMillisecondsSinceEpoch(k.timestamp).day == 15,
+      );
+      expect(result.currentDayIndex, expectedIndex);
+      expect(result.initialStartIndex, expectedIndex);
+    });
+
+    test('不传 startDayIndex → 使用原逻辑（基于 klineData 长度）', () {
+      final klineData = _generateKlineData(500, baseDate);
+
+      final result = initializer.computeInitialIndices(
+        klineData: klineData,
+        defaultTrainingDays: 150,
+        defaultHistoryDays: 300,
+        // startDayIndex 未传 → 走原逻辑
+      );
+
+      // 原逻辑：startDayIndex = 300
+      expect(result.currentDayIndex, 300);
+    });
+
+    test('传入超出数据范围的 startDayIndex → 降级到最近有效日期', () {
+      final klineData = _generateKlineData(500, baseDate);
+      final farFuture = DateTime(2030, 1, 1); // 数据范围 2024-01-01 ~ 2025-05-14
+
+      final result = initializer.computeInitialIndices(
+        klineData: klineData,
+        defaultTrainingDays: 150,
+        defaultHistoryDays: 300,
+        startDayIndex: farFuture,
+      );
+
+      // 降级到数据最后索引或默认逻辑
+      // 这里期望：result.currentDayIndex 仍在有效范围内
+      expect(result.currentDayIndex, lessThan(klineData.length));
+      expect(result.currentDayIndex, greaterThanOrEqualTo(0));
+    });
+  });
+
   group('BattleInitializer - shouldSwitchFromFilteredPool', () {
     final initializer = BattleInitializer();
 

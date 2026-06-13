@@ -22,11 +22,24 @@ KlineRepository klineRepository(KlineRepositoryRef ref) {
 }
 
 class KlineRepository {
-  final KlineApi _api = KlineApi();
+  final KlineApi? _api;
   final CacheManager _cacheManager = CacheManager();
   DatabaseService? _dbService;
   // K线数据范围缓存: symbol_period_start_end -> List<KlineModel>
   final Map<String, List<KlineModel>> _klineRangeCache = {};
+
+  /// 工厂方法：注入指定 AppDatabase（仅用于测试）
+  /// REQ-056: 换股随机性与上证走势同步 — pickRandomStartDate 测试需要
+  static KlineRepository forTesting(AppDatabase db) {
+    return KlineRepository._(db);
+  }
+
+  /// 私有构造：仅供 forTesting 使用
+  KlineRepository._(AppDatabase testDb) : _api = null {
+    _dbService = DatabaseService.fromDatabase(testDb);
+  }
+
+  KlineRepository() : _api = KlineApi();
 
   Future<DatabaseService> _getDbService() async {
     if (_dbService == null) {
@@ -236,27 +249,32 @@ class KlineRepository {
         }
       }
 
-      final apiData = await _api.fetchKlineData(
-        symbol: symbol,
-        timeframe: timeframe,
-        limit: limit,
-      );
+      if (_api != null) {
+        final apiData = await _api.fetchKlineData(
+          symbol: symbol,
+          timeframe: timeframe,
+          limit: limit,
+        );
 
-      if (apiData.isNotEmpty) {
-        if (_validateKlineData(apiData)) {
-          await _saveToDatabase(apiData, timeframe);
-          await _cacheManager.setWithNamespace(
-            CacheNamespaces.kline,
-            cacheKey,
-            apiData,
-            ttl: CacheTtl.medium,
-          );
-          return apiData;
-        } else {
-          return _generateMockData(symbol, limit);
+        if (apiData.isNotEmpty) {
+          if (_validateKlineData(apiData)) {
+            await _saveToDatabase(apiData, timeframe);
+            await _cacheManager.setWithNamespace(
+              CacheNamespaces.kline,
+              cacheKey,
+              apiData,
+              ttl: CacheTtl.medium,
+            );
+            return apiData;
+          } else {
+            return _generateMockData(symbol, limit);
+          }
         }
+
+        return _generateMockData(symbol, limit);
       }
 
+      // _api 为 null（测试场景）：直接返回 mock 数据
       return _generateMockData(symbol, limit);
     } catch (e) {
       return _generateMockData(symbol, limit);
@@ -307,6 +325,7 @@ class KlineRepository {
 
   Future<List<KlineModel>> fetchRealtimeKline(String symbol) async {
     try {
+      if (_api == null) return _generateMockData(symbol, 1);
       return await _api.fetchRealtimeKline(symbol);
     } catch (e) {
       return _generateMockData(symbol, 1);
