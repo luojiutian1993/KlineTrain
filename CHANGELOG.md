@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.6.0] - 2026-06-13
+
+### Added
+- feat(battle): 优化K线图表容器显示逻辑
+- feat(battle): 完善周期K线构建器
+
+### Changed
+- refactor(battle): 更新战斗Provider配置
+- refactor(chart): 优化上证综指显示逻辑
+
 ## [11.5.0] - 2026-06-13
 
 ### Added
