@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.0.0] - 2026-06-13
+
+### Added
+- feat(battle): 完善初始化流程，优化K线图表
+- feat(chart): 优化周期聚合器和K线构建器
+- test(battle): 新增周期聚合器单元测试
+
+### Changed
+- refactor(provider): 更新Battle Provider初始化逻辑
+- refactor(chart): 优化K线图表容器显示
+- refactor(docs): 更新实战模块多周期K线筛选文档
+
 ## [11.9.0] - 2026-06-13
 
 ### Added
