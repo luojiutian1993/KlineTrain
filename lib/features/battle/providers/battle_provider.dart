@@ -1762,7 +1762,10 @@ class Battle extends _$Battle {
     if (periodKey == null) return const [];
     final allShanghaiData =
         _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
-    if (allShanghaiData.isEmpty) return const [];
+    if (allShanghaiData.isEmpty) {
+      print('⚠️ [displayShanghaiIndexData] 上证数据为空');
+      return const [];
+    }
 
     // 获取股票的可见K线数据（已按日期对齐）
     final displayState = displayKlineState;
@@ -1782,19 +1785,35 @@ class Battle extends _$Battle {
 
     if (visibleKlines.isEmpty) return const [];
 
+    // [Debug] 验证日期范围
+    print(
+        '🔍 [displayShanghaiIndexData] 股票可见范围: ${visibleKlines.first.dateTime} ~ ${visibleKlines.last.dateTime}, 数量=${visibleKlines.length}');
+    print(
+        '🔍 [displayShanghaiIndexData] 上证数据范围: ${allShanghaiData.first.tradeDate} ~ ${allShanghaiData.last.tradeDate}, 数量=${allShanghaiData.length}');
+
     // 将上证数据按日期存入 Map（用于快速查找）
     final shanghaiDateMap = <String, IndexModel>{};
     for (final sh in allShanghaiData) {
       shanghaiDateMap[sh.tradeDate] = sh;
     }
+    print('🔍 [displayShanghaiIndexData] 上证日期Map大小: ${shanghaiDateMap.length}');
 
     // 根据股票K线的日期，查找对应的上证数据
-    // 如果上证某天没有数据，返回 null（K线图会显示为空）
+    int matchCount = 0;
+    int nullCount = 0;
     final result = <IndexModel?>[];
     for (final kline in visibleKlines) {
       final dateStr = kline.dateTime.toIso8601String().substring(0, 10);
-      result.add(shanghaiDateMap[dateStr]);
+      final sh = shanghaiDateMap[dateStr];
+      result.add(sh);
+      if (sh != null) {
+        matchCount++;
+      } else {
+        nullCount++;
+      }
     }
+
+    print('🔍 [displayShanghaiIndexData] 日期匹配: 成功=$matchCount, 失败=$nullCount');
 
     // 返回结果，包含 null 值表示该日期无上证数据
     // KlineChart 需要支持显示 null 值为空
