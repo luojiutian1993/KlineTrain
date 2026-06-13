@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.4.0] - 2026-06-13
+
+### Added
+- feat(battle): 完善上证综指K线功能优化
+- feat(cache): 优化上证数据缓存管理
+- feat(provider): 优化战斗Provider逻辑
+
+### Changed
+- refactor(index): 更新索引仓库和缓存管理器
+- refactor(battle): 更新战斗页面和K线图表容器
+- refactor(test): 更新相关单元测试用例
+
 ## [11.3.0] - 2026-06-12
 
 ### Added
