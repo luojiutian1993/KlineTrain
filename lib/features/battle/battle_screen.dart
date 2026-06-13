@@ -441,7 +441,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     final notifier = ref.read(battleProvider.notifier);
     // Task-10: 透传上证数据
     final shanghaiIndexData =
-        state.showShanghaiIndex ? notifier.displayShanghaiIndexData : null;
+        state.showShanghaiIndex ? notifier.displayShanghaiIndexData() : null;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(

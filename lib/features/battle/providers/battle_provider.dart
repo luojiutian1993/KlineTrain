@@ -1757,7 +1757,8 @@ class Battle extends _$Battle {
   /// - 同步返回 List<IndexModel>（来自缓存，未命中时返回空列表）
   /// - 按可视范围过滤：根据股票K线的日期范围，查找对应的上证数据
   /// - [Bug-Fix] 按日期匹配而非索引匹配，确保上证和股票按日对齐
-  List<IndexModel> get displayShanghaiIndexData {
+  /// - [Bug-Fix] 接收 displayKlineState 参数，确保可见范围一致
+  List<IndexModel> displayShanghaiIndexData({DisplayKlineState? displayState}) {
     final periodKey = mapDisplayNameToPeriodKey(state.shanghaiIndexPeriod);
     if (periodKey == null) return const [];
     final allShanghaiData =
@@ -1767,14 +1768,15 @@ class Battle extends _$Battle {
       return const [];
     }
 
-    // 获取股票的可见K线数据（已按日期对齐）
-    final displayState = displayKlineState;
-    final displayKlineData = displayState.displayKlineData;
+    // 使用传入的 displayState 或自动获取
+    final effectiveDisplayState = displayState ?? this.displayKlineState;
+    final displayKlineData = effectiveDisplayState.displayKlineData;
     if (displayKlineData.isEmpty) return const [];
 
     // 从 displayKlineState 获取可见范围（基于日期）
-    final effectiveStartIndex = displayState.effectiveVisibleStartIndex;
-    final effectiveCount = displayState.effectiveVisibleKlineCount;
+    final effectiveStartIndex =
+        effectiveDisplayState.effectiveVisibleStartIndex;
+    final effectiveCount = effectiveDisplayState.effectiveVisibleKlineCount;
 
     // 获取可见范围的股票K线
     final visibleKlines =

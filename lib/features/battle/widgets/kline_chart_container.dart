@@ -41,11 +41,13 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
             positionQuantity: state.positionQuantity)
         : null;
 
-    // Task-11: 透传上证数据（先获取全量数据，再按可视窗口切片）
+    // Task-11: 透传上证数据（displayShanghaiIndexData 已按日期匹配）
     // - 仅当 showShanghaiIndex=true 时透传（避免无谓渲染）
     // - 数据来源：notifier.displayShanghaiIndexData（已过滤周期）
-    final List<IndexModel>? allShanghaiData =
-        state.showShanghaiIndex ? notifier.displayShanghaiIndexData : null;
+    // - [Bug-Fix] 传递 displayState 参数，确保可见范围一致
+    final List<IndexModel>? allShanghaiData = state.showShanghaiIndex
+        ? notifier.displayShanghaiIndexData(displayState: displayState)
+        : null;
 
     // [REQ-055] 将KlineData转换为KlineChart所需的格式（按可视范围过滤）
     final displayKlineData = displayState.displayKlineData;
@@ -54,18 +56,11 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
     final rawVisibleKlineData =
         displayKlineData.sublist(klineStartIndex, klineEndIndex);
 
-    // Task-11: 按可视窗口切片上证数据，确保与股票数据对齐
-    // AC-004: 相同索引范围切片，AC-017: 数据长度不一致时，股票K线保持完整
-    // [Bug-Fix] 不要用上证数据长度截断股票K线长度！
-    List<IndexModel>? visibleShanghaiData;
-    if (allShanghaiData != null && allShanghaiData.isNotEmpty) {
-      final shanghaiStartIndex = startIndex.clamp(0, allShanghaiData.length);
-      final shanghaiEndIndex = endIndex.clamp(0, allShanghaiData.length);
-      visibleShanghaiData = allShanghaiData.sublist(
-        shanghaiStartIndex,
-        shanghaiEndIndex,
-      );
-    }
+    // Task-11: 透传上证数据（displayShanghaiIndexData 已按日期匹配）
+    // 注意：displayShanghaiIndexData 已经返回与股票可见K线数量相同的数据
+    // 不需要再切片！否则会导致索引错位
+    // AC-004: 日期匹配对齐，AC-017: 数据长度一致
+    final List<IndexModel>? visibleShanghaiData = allShanghaiData;
 
     // 股票K线数据保持完整，不受上证数据长度影响
     final klineData = rawVisibleKlineData.map((k) {
