@@ -88,21 +88,24 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
     }).toList();
 
     // 按可视范围过滤指标数据
-    final visibleMa5 = displayState.displayMa5.length > endIndex
-        ? displayState.displayMa5.sublist(startIndex, endIndex)
-        : displayState.displayMa5;
-    final visibleMa10 = displayState.displayMa10.length > endIndex
-        ? displayState.displayMa10.sublist(startIndex, endIndex)
-        : displayState.displayMa10;
-    final visibleMa30 = displayState.displayMa30.length > endIndex
-        ? displayState.displayMa30.sublist(startIndex, endIndex)
-        : displayState.displayMa30;
-    final visibleVolumes = displayState.displayVolumes.length > endIndex
-        ? displayState.displayVolumes.sublist(startIndex, endIndex)
-        : displayState.displayVolumes;
-    final visibleMacd = displayState.displayMacd.length > endIndex
-        ? displayState.displayMacd.sublist(startIndex, endIndex)
-        : displayState.displayMacd;
+    // [P1-Fix] 正确处理边界情况：当指标数据长度不足时进行安全切片
+    // 逻辑：先 clamp 到有效范围，再切片
+    List<T> _sliceIndicator<T>(List<T> data, int start, int end) {
+      final safeStart = start.clamp(0, data.length);
+      final safeEnd = end.clamp(safeStart, data.length);
+      return data.sublist(safeStart, safeEnd);
+    }
+
+    final visibleMa5 =
+        _sliceIndicator(displayState.displayMa5, startIndex, endIndex);
+    final visibleMa10 =
+        _sliceIndicator(displayState.displayMa10, startIndex, endIndex);
+    final visibleMa30 =
+        _sliceIndicator(displayState.displayMa30, startIndex, endIndex);
+    final visibleVolumes =
+        _sliceIndicator(displayState.displayVolumes, startIndex, endIndex);
+    final visibleMacd =
+        _sliceIndicator(displayState.displayMacd, startIndex, endIndex);
 
     // 过滤tradePoints（基于displayIndex）
     final visibleTradePoints = displayState.displayTradePoints

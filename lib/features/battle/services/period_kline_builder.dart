@@ -116,6 +116,7 @@ class PeriodKlineBuilder {
     required int currentDayIndex,
     required KlineTimeframe tf,
     int visibleKlineCount = AppConstants.defaultVisibleKlineCount,
+    int? visibleStartIndex, // 新增：用户滑动后的起始索引，null时自动计算
   }) {
     if (allKlineData.isEmpty) {
       return _emptyState();
@@ -233,10 +234,26 @@ class PeriodKlineBuilder {
       visibleKlineCount,
       displayKlineData.length,
     );
-    final effectiveVisibleStartIndex = math.max(
-      0,
-      currentDisplayIndex - effectiveVisibleKlineCount + 1,
-    );
+
+    // [P0-Fix] 使用传入的 visibleStartIndex 保持用户滑动位置
+    // - 滑动时：zoomIn/zoomOut 会先更新 visibleStartIndex 到正确位置
+    // - 缩放时：zoomIn/zoomOut 会重新计算 visibleStartIndex 保持 currentDayIndex 在最右
+    // - null 时才自动计算（兼容旧调用）
+    int effectiveStart;
+    if (visibleStartIndex != null) {
+      // 用户已滑动，使用用户的位置，但确保不超过有效范围
+      effectiveStart = visibleStartIndex.clamp(
+        0,
+        math.max(0, displayKlineData.length - effectiveVisibleKlineCount),
+      );
+    } else {
+      // 首次加载或兼容旧逻辑：从 currentDisplayIndex 计算
+      effectiveStart = math.max(
+        0,
+        currentDisplayIndex - effectiveVisibleKlineCount + 1,
+      );
+    }
+    final effectiveVisibleStartIndex = effectiveStart;
 
     return DisplayKlineState(
       displayKlineData: displayKlineData,

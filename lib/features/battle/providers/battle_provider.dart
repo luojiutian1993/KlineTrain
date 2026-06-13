@@ -1732,6 +1732,8 @@ class Battle extends _$Battle {
       currentDayIndex: state.currentDayIndex,
       tf: state.klineTimeframe,
       visibleKlineCount: state.visibleKlineCount,
+      // [P0-Fix] 传递 visibleStartIndex 保持用户滑动位置
+      visibleStartIndex: state.visibleStartIndex,
     );
   }
 
