@@ -69,6 +69,27 @@ class Battle extends _$Battle {
   late final PeriodAggregatorCache _periodCache;
   late final PeriodKlineBuilder _periodBuilder;
 
+  /// [性能优化] displayKlineState 缓存
+  /// 避免每次访问都重新计算所有指标
+  DisplayKlineState? _cachedDisplayKlineState;
+  int? _cachedCurrentDayIndex;
+  int? _cachedVisibleStartIndex;
+  int? _cachedVisibleKlineCount;
+  KlineTimeframe? _cachedTimeframe;
+  int? _cachedTradePointsHash;
+  String? _cachedSymbol;
+
+  /// [性能优化] 清除 displayKlineState 缓存
+  void _clearDisplayKlineStateCache() {
+    _cachedDisplayKlineState = null;
+    _cachedCurrentDayIndex = null;
+    _cachedVisibleStartIndex = null;
+    _cachedVisibleKlineCount = null;
+    _cachedTimeframe = null;
+    _cachedTradePointsHash = null;
+    _cachedSymbol = null;
+  }
+
   /// 当前训练会话 ID（[REQ-054] 用于条件单绑定）
   /// - 新训练开始时立即创建 active training_sessions 记录
   /// - 复盘模式时直接使用传入的 sessionId
@@ -532,6 +553,9 @@ class Battle extends _$Battle {
 
     // [REQ-055] 清空周期聚合缓存
     _periodCache.clear(state.currentSymbol);
+
+    // [性能优化] 清空 displayKlineState 缓存
+    _clearDisplayKlineStateCache();
 
     // 委托给 BattleInitializer 判断是否可以换股
     if (!_initializer.shouldSwitchStock(isLoading: state.isLoading)) return;
@@ -1722,8 +1746,25 @@ class Battle extends _$Battle {
   /// [REQ-055] 获取当前周期的displayKlineState
   ///
   /// [Bug-Fix] 传递 visibleStartIndexOverride 以支持滑动操作时保持位置
+  /// [性能优化] 使用缓存，避免每次访问都重新计算所有指标
   DisplayKlineState get displayKlineState {
-    return _periodBuilder.build(
+    // 缓存有效性检查
+    final currentSymbol =
+        state.allKlineData.isNotEmpty ? state.allKlineData.first.symbol : null;
+    final currentTradePointsHash = state.tradePoints.length;
+
+    if (_cachedDisplayKlineState != null &&
+        _cachedCurrentDayIndex == state.currentDayIndex &&
+        _cachedVisibleStartIndex == state.visibleStartIndex &&
+        _cachedVisibleKlineCount == state.visibleKlineCount &&
+        _cachedTimeframe == state.klineTimeframe &&
+        _cachedTradePointsHash == currentTradePointsHash &&
+        _cachedSymbol == currentSymbol) {
+      return _cachedDisplayKlineState!;
+    }
+
+    // 重新计算
+    final result = _periodBuilder.build(
       allKlineData: state.allKlineData,
       tradePoints: state.tradePoints,
       precomputedMa5: state.precomputedMa5,
@@ -1746,6 +1787,17 @@ class Battle extends _$Battle {
       // [Bug-Fix] 滑动操作时传入 visibleStartIndexOverride，保持滑动位置
       visibleStartIndexOverride: state.visibleStartIndex,
     );
+
+    // 更新缓存
+    _cachedDisplayKlineState = result;
+    _cachedCurrentDayIndex = state.currentDayIndex;
+    _cachedVisibleStartIndex = state.visibleStartIndex;
+    _cachedVisibleKlineCount = state.visibleKlineCount;
+    _cachedTimeframe = state.klineTimeframe;
+    _cachedTradePointsHash = currentTradePointsHash;
+    _cachedSymbol = currentSymbol;
+
+    return result;
   }
 
   /// [REQ-055] 获取displayTradePoints

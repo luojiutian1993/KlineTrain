@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.1.0] - 2026-06-13
+
+### Added
+- refactor(provider): 优化Battle Provider，完善多周期K线逻辑
+- refactor(chart): 优化K线图表和周期选择器
+- refactor(docs): 更新实战模块多周期K线筛选文档
+
+### Changed
+- refactor(battle): 更新ViewController和周期聚合器
+- refactor(docs): 更新需求池和文档结构
+
 ## [12.0.0] - 2026-06-13
 
 ### Added
