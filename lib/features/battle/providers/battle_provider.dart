@@ -1646,11 +1646,17 @@ class Battle extends _$Battle {
   }
 
   bool zoomOut() {
+    // [Bug-Fix] 获取原始数据长度，用于缩放边界检查
+    // 使用 totalDataLength，确保可以缩小到显示全部数据（类似左滑到最左端）
+    final displayState = displayKlineState;
+    final totalDataLength = displayState.totalDataLength;
+
     final result = _viewController.zoomOut(
       state.visibleKlineCount,
       state.currentDayIndex,
       state.visibleStartIndex,
       state.lastZoomBoundaryTime,
+      totalDataLength: totalDataLength,
     );
     if (result.$1) {
       state = state.copyWith(
@@ -1979,12 +1985,19 @@ class Battle extends _$Battle {
     final periodStartIndex =
         _mapDayIndexToDisplayIndex(state.visibleStartIndex);
 
+    // [Bug-Fix] 确保 safeStart 从 0 开始，而不是超出范围的值
+    // 如果 periodStartIndex >= displayDataLength，说明 visibleStartIndex 对应的是未来数据
+    // 应该从索引 0 开始显示
+    final effectiveStartIndex = periodStartIndex < displayDataLength
+        ? periodStartIndex
+        : max(0, displayDataLength - 1);
+
     // 确保在有效范围内
-    final safeStart = periodStartIndex.clamp(0, displayDataLength).toInt();
+    final safeStart = max(0, effectiveStartIndex).toInt();
     final safeEnd = min(periodEndIndex + 1, displayDataLength);
     final count = max(0, safeEnd - safeStart).toInt();
 
-    if (safeStart >= source.length || count <= 0) return [];
+    if (source.length < safeStart || count <= 0) return [];
     return source.sublist(safeStart, safeStart + count);
   }
 

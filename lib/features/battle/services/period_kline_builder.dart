@@ -73,6 +73,10 @@ class DisplayKlineState {
   /// v1.2 新增：当前日线索引（用于虚线定位）
   final int currentDayIndex;
 
+  /// [性能优化] 原始聚合数据长度（用于缩放边界检查）
+  /// 不受未来数据过滤影响，用于判断是否可以继续缩小
+  final int totalDataLength;
+
   const DisplayKlineState({
     required this.displayKlineData,
     required this.displayTradePoints,
@@ -96,6 +100,7 @@ class DisplayKlineState {
     required this.visibleStartDate,
     required this.visibleEndDate,
     required this.currentDayIndex,
+    required this.totalDataLength,
   });
 }
 
@@ -376,6 +381,8 @@ class PeriodKlineBuilder {
               filteredDisplayKlineData.length - 1)]
           .dateTime,
       currentDayIndex: currentDayIndex,
+      // [性能优化] 原始聚合数据长度，用于缩放边界检查
+      totalDataLength: displayKlineData.length,
     );
   }
 
@@ -789,6 +796,8 @@ class PeriodKlineBuilder {
       visibleStartDate: now,
       visibleEndDate: now,
       currentDayIndex: 0,
+      // [性能优化] 空状态的数据长度为0
+      totalDataLength: 0,
     );
   }
 }

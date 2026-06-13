@@ -31,27 +31,28 @@ class BattleViewController {
   }
 
   /// 缩放缩小
+  /// [Bug-Fix] 添加 totalDataLength 参数，确保可以缩小到显示全部数据
   (bool shouldAlert, int newCount, int newStart) zoomOut(
     int currentVisibleCount,
     int currentDayIndex,
     int visibleStartIndex,
-    DateTime? lastZoomBoundaryTime,
-  ) {
-    // 如果已经达到最大可见数量，无法继续缩小
-    if (currentVisibleCount >= BattleConfig.maxVisibleKlineCount) {
+    DateTime? lastZoomBoundaryTime, {
+    int totalDataLength = 0,
+  }) {
+    // [Bug-Fix] 如果已经达到全部数据量，提示"到了最小"
+    // 允许缩小到显示全部数据（类似左滑到最左端的逻辑）
+    // newStart 设为 0，显示从预加载最左侧开始的全部数据
+    if (currentVisibleCount >= totalDataLength) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
-      return (
-        shouldAlert,
-        BattleConfig.maxVisibleKlineCount,
-        visibleStartIndex
-      );
+      return (shouldAlert, totalDataLength, 0); // newStart = 0，显示从最左侧开始
     }
 
+    // 计算缩小后的数量
     final newCount = (currentVisibleCount * BattleConfig.zoomFactor)
         .round()
-        .clamp(BattleConfig.minVisibleKlineCount,
-            BattleConfig.maxVisibleKlineCount);
+        .clamp(BattleConfig.minVisibleKlineCount, totalDataLength);
 
+    // 计算新起始位置（保持 currentDayIndex 在最右侧）
     final newStart = max(0, currentDayIndex - newCount + 1);
     return (false, newCount.clamp(1, currentDayIndex + 1), newStart);
   }
