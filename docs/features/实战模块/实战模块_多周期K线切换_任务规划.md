@@ -3,8 +3,9 @@
 > **关联文档**:
 > - 需求文档：[实战模块_多周期K线切换_需求.md](./实战模块_多周期K线切换_需求.md)
 > - 技术方案：[实战模块_多周期K线切换_技术方案.md](./实战模块_多周期K线切换_技术方案.md)
-> **版本**: v1.0
+> **版本**: v1.2
 > **创建日期**: 2026-06-12
+> **最后更新**: 2026-06-13
 > **状态**: 📝 待评审
 
 ---
@@ -16,13 +17,16 @@
 | S0 | （基础设施）| KlineTimeframe 枚举 + 常量 | AC-001, AC-002, AC-022 | 1 |
 | S1 | 5 周期聚合数据 | PeriodAggregator 纯函数 + 缓存 | AC-003, AC-012, AC-016, AC-023, BR-002~006, BR-015 | 3 |
 | S2 | 周期切换联动展示 | PeriodKlineBuilder 衍生 display 状态 | AC-005~AC-011, AC-026, AC-027, BR-007~010, BR-015 | 4 |
+| **S2b** | **可视化范围精确同步 (v1.2)** | **_computeDisplayRange 日期匹配算法** | **AC-033~AC-037, BR-021, BR-022** | **2** |
 | S3 | 状态层贯通 | BattleState + BattleProvider + 衍生 Provider | AC-002, AC-005, AC-012, AC-014, AC-019, AC-027, BR-011, BR-012 | 3 |
-| S4 | 用户能切周期 | PeriodSelector 组件 + 集成 + 加载提示 | AC-001, AC-002, AC-020, AC-021, AC-022 | 4 |
+| S4 | 用户能切周期 | PeriodSelector 组件（下拉样式）+ 集成 + 加载提示 | AC-001, AC-002, AC-020, AC-021, AC-022 | 4 |
 | S5 | 复盘/Tab/换股兼容 | 多场景状态保持 | AC-013, AC-014, AC-017, AC-018, AC-019 | 3 |
 | S6 | 业务规则纯前端 | 切周期不写库不触发业务 | AC-024, AC-025 | 1 |
-| S7 | 端到端验证 | 集成测试 | AC-012, AC-026, AC-027 | 1 |
-| S8 | 上证五周期同步 | 上证数据预加载+周期切换同步 | AC-028~AC-032 | 3 |
-| **合计** | - | - | **32 AC 全部覆盖** | **23 任务** |
+| **S6b** | **指标严格对齐 (v1.2)** | **_buildDisplayVolumes/Macd 等方法** | **AC-038, AC-039, BR-023** | **1** |
+| **S6c** | **虚线按日线定位 (v1.2)** | **开盘价/成本价虚线定位逻辑** | **AC-041, AC-042, AC-043, BR-025** | **2** |
+| S7 | 端到端验证 | 集成测试 | AC-012, AC-026, AC-027, AC-033~AC-043 | 1 |
+| S8 | 上证五周期同步 | 上证数据预加载+周期切换同步+K线垂直对齐 | AC-028~AC-032, AC-040, BR-016~020, BR-024 | 3 |
+| **合计** | - | - | **43 AC 全部覆盖** | **28 任务** |
 
 ---
 
@@ -33,30 +37,38 @@ graph TB
     S0[S0: KlineTimeframe 枚举]
     S1[S1: PeriodAggregator + Cache]
     S2[S2: PeriodKlineBuilder]
+    S2b[S2b: 可视化范围同步 v1.2]
     S3[S3: State + Provider 集成]
     S4[S4: PeriodSelector UI]
     S5[S5: 多场景兼容]
     S6[S6: 业务规则验证]
+    S6b[S6b: 指标严格对齐 v1.2]
     S7[S7: 集成测试]
     S8[S8: 上证五周期同步]
 
     S0 --> S1
     S1 --> S2
-    S2 --> S3
+    S2 --> S2b
+    S2b --> S3
+    S2 --> S6b
     S3 --> S4
     S3 --> S5
     S3 --> S8
     S4 --> S6
     S5 --> S6
     S6 --> S7
+    S6b --> S7
     S8 --> S7
 
     classDef critical fill:#ff6b6b,stroke:#333,stroke-width:2px,color:#fff
+    classDef v12 fill:#4ecdc4,stroke:#333,stroke-width:2px,color:#fff
     class S1,S2,S3 critical
+    class S2b,S6b v12
 ```
 
-**🔒 关键路径**：S1 → S2 → S3（核心引擎与状态层）
-**⚠️ 技术难点**：S2 的 `_pickLastValueOfPeriod`（指标取点）、S2 的 `_mapDayIndexToDisplayIndex`（联动定位）、S8 的日期对齐算法
+**🔒 关键路径**：S1 → S2 → S2b → S3（核心引擎与状态层）
+**⚠️ 技术难点**：S2b 的 `_computeDisplayRange`（日期范围匹配）、S2 的 `_mapDayIndexToDisplayIndex`（联动定位）、S8 的日期对齐算法
+**🆕 v1.2 新增**：S2b（可视化范围精确同步）、S6b（指标严格对齐）
 
 ---
 
@@ -133,7 +145,7 @@ graph TB
 | **关联 AC** | AC-009, AC-010, AC-011, AC-026, BR-007, BR-008, BR-009, BR-010, BR-015 |
 | **预计工时** | 1.5h |
 | **文件位置** | `lib/features/battle/services/period_kline_builder.dart`（新建） |
-| **验证标准** | **用例1（日线透传）**：`build(tf=day)` → displayKlineData 长度 = allKlineData 长度。**用例2（周线聚合）**：`build(tf=week)` → displayKlineData 是周线数组（长度 < 100）。**用例3（指标字段透传）**：`build(tf=day)` → displayMa5 == precomputedMa5。**用例4（输出结构完整）**：`build` 返回 DisplayKlineState 包含全部 15 个字段（K 线 + 买卖点 + 11 指标 + 3 索引） |
+| **验证标准** | **用例1（日线透传）**：`build(tf=day)` → displayKlineData 长度 = allKlineData 长度。**用例2（周线聚合）**：`build(tf=week)` → displayKlineData 是周线数组（长度 < 100）。**用例3（指标字段透传）**：`build(tf=day)` → displayMa5 == precomputedMa5。**用例4（输出结构完整）**：`build` 返回 DisplayKlineState 包含全部字段（K 线 + 买卖点 + 11 指标 + 索引 + 日期范围） |
 | **TDD 步骤** | 🔴 写 builder 主流程测试（透传 + 字段完整性）→ 🟢 实现 builder 骨架（先调 T2.2~T2.4 的辅助方法，留 stub）→ 🔵 调通完整数据流 |
 | **完成标准** | build 方法返回完整 DisplayKlineState，单测覆盖日线透传 + 周线聚合 |
 
@@ -168,13 +180,99 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 写一个"窗口适配器"：年线只有 2 根 K 线，窗口大小就显示 2 根（不要显示 100 根空窗） |
-| **关联章节** | 技术方案 §5.8 |
+| **关联章节** | 技术方案 §5.9 |
 | **关联 AC** | AC-015, AC-018, BR-008 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/services/period_kline_builder.dart` |
 | **验证标准** | **用例1（年线）**：displayKlineData.length=2 → effectiveVisibleKlineCount=2。**用例2（季线）**：displayKlineData.length=5 → effectiveVisibleKlineCount=5。**用例3（月线）**：displayKlineData.length=16 → effectiveVisibleKlineCount=16。**用例4（周线/日线）**：displayKlineData.length≥100 → effectiveVisibleKlineCount=100。**用例5（窗口起点）**：currentDisplayIndex=80, effectiveVisibleKlineCount=100 → effectiveVisibleStartIndex=0（不能为负）；currentDisplayIndex=80, effectiveVisibleKlineCount=16 → effectiveVisibleStartIndex=65 |
 | **TDD 步骤** | 🔴 写 5 个窗口场景测试 → 🟢 实现窗口计算（math.min + math.max）→ 🔵 不需重构 |
 | **完成标准** | 窗口自适应 5 个场景全绿 |
+
+---
+
+### S2b - 可视化范围精确同步（v1.2 新增）
+
+#### T2.5 _computeDisplayRange 日期匹配算法（v1.2 核心）
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | **核心变更**：写一个"日期范围匹配器"，日线 visibleStartIndex=250 → 周线显示到**相同日期范围**，而非相同的索引范围 |
+| **关联章节** | 技术方案 §5.4 (v1.2) |
+| **关联 AC** | AC-033, AC-034, AC-035, AC-036, AC-037, BR-021, BR-022 |
+| **预计工时** | 2h |
+| **文件位置** | `lib/features/battle/services/period_kline_builder.dart` |
+| **验证标准** | **用例1（日线索引≠周期索引）**：日线 visibleStartIndex=250（2023-01-15）→ 周线显示范围 = 包含 2023-01-15 的那一周到包含结束日期的那一周。**用例2（左滑到最早日期）**：日线左滑到最早日期 → 周线也显示到相同最早日期。**用例3（切换周期）**：日线切换到周/月/季/年 → 所有周期显示到相同日期范围。**用例4（训练推进）**：点击"下一步" → 所有周期的显示范围同步扩展。**用例5（滑动同步）**：滑动 K 线图 → 所有周期同步更新 |
+| **TDD 步骤** | 🔴 写 5 个日期范围匹配测试 → 🟢 实现 `_computeDisplayRange`（根据日期范围计算周期K线索引）→ 🟢 实现 `_getPeriodEndDate`（获取周期结束日期）→ 🔵 优化查找算法 |
+| **完成标准** | 日期范围匹配 5 个场景全绿 |
+
+#### T2.6 visibleStartIndexOverride 参数集成
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 在 `build` 方法中添加 `visibleStartIndexOverride` 参数，支持滑动时传入日线的 visibleStartIndex |
+| **关联章节** | 技术方案 §5.4 (v1.2) |
+| **关联 AC** | AC-033, AC-034, AC-036, BR-021, BR-022 |
+| **预计工时** | 0.5h |
+| **文件位置** | `lib/features/battle/services/period_kline_builder.dart` |
+| **验证标准** | **用例1（滑动时传入）**：visibleStartIndexOverride=200 → 使用传入值而非从 currentDayIndex 反推。**用例2（未传入）**：visibleStartIndexOverride=null → 从 currentDayIndex 反推。**用例3（BattleProvider 集成）**：BattleProvider 将 state.visibleStartIndex 传入 build |
+| **TDD 步骤** | 🔴 写 3 个参数测试 → 🟢 在 build 方法中添加参数 → 🟢 在 BattleProvider 中传入 |
+| **完成标准** | 参数集成 3 个场景全绿 |
+
+---
+
+### S2b - 指标严格对齐（v1.2 新增）
+
+#### T2.7 _buildDisplayVolumes 成交量严格对齐
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 成交量柱与周K线严格对齐：每个成交量柱对应一根周期K线，成交量=周期内累计 |
+| **关联章节** | 技术方案 §5.5 (v1.2) |
+| **关联 AC** | AC-038, BR-023 |
+| **预计工时** | 1h |
+| **文件位置** | `lib/features/battle/services/period_kline_builder.dart` |
+| **验证标准** | **用例1（周线成交量）**：日线成交量 [v1,v2,v3,v4,v5]（前 3 天同一周，后 2 天下一周）→ 周线成交量 = [v1+v2+v3, v4+v5]。**用例2（长度一致）**：displayVolumes.length == displayKlineData.length。**用例3（日线透传）**：tf=day → 返回原始成交量数组 |
+| **TDD 步骤** | 🔴 写 3 个成交量对齐测试 → 🟢 实现 `_buildDisplayVolumes` → 🔵 不需重构 |
+| **完成标准** | 成交量对齐 3 个场景全绿 |
+
+#### T2.8 _buildDisplayMacd 等副图指标严格对齐
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | MACD/KDJ/RSI 等副图指标与周K线严格对齐：每个指标柱对应一根周期K线 |
+| **关联章节** | 技术方案 §5.5 (v1.2) |
+| **关联 AC** | AC-039, BR-023 |
+| **预计工时** | 1.5h |
+| **文件位置** | `lib/features/battle/services/period_kline_builder.dart` |
+| **验证标准** | **用例1（周线 MACD）**：日线 MACD 预计算 [d1,d2,...,d22]（前 3 天同一周，后 2 天下一周）→ 周线 MACD = [d3, d5]。**用例2（长度一致）**：displayMacd.length == displayKlineData.length。**用例3（日线透传）**：tf=day → 返回原始 MACD 数组。**用例4（KDJ/RSI/BOLL 等）**：所有 11 个指标的对齐逻辑一致 |
+| **TDD 步骤** | 🔴 写 4 个指标对齐测试 → 🟢 实现 `_buildDisplayMacd` 等方法 → 🔵 抽取泛型方法 |
+| **完成标准** | 指标对齐 4 个场景全绿 |
+
+#### T2.9 开盘价/成本价虚线按日线推进位置定位（BR-025）
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 在周/月/季/年视图下，开盘价和成本价虚线基于 `currentDayIndex`（日线推进位置）定位到对应的周期K线柱，而非周期内首交易日 |
+| **关联章节** | 技术方案 §5.6 (v1.2) |
+| **关联 AC** | AC-041, AC-042, AC-043, BR-025 |
+| **预计工时** | 1h |
+| **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
+| **验证标准** | **用例1（周线开盘价定位）**：currentDayIndex=100（第100天），周线第14根包含该天 → 开盘价虚线在第14根柱上，价格=第100天开盘价。**用例2（月线成本价定位）**：currentDayIndex=150（第150天），持仓成本=12.50 → 成本价虚线在包含第150天的月K线柱上。**用例3（训练推进移动）**：currentDayIndex 从100增到101（跨周）→ 虚线从第14根柱移动到第15根柱 |
+| **TDD 步骤** | 🔴 写 3 个虚线定位测试 → 🟢 实现虚线定位逻辑（基于 currentDayIndex）→ 🔵 不需重构 |
+| **完成标准** | 虚线定位 3 个场景全绿 |
+
+#### T2.10 虚线定位集成测试
+
+| 字段 | 内容 |
+|------|------|
+| **通俗解释** | 集成测试：验证虚线在周/月/季/年视图下跟随 currentDayIndex 正确移动 |
+| **关联章节** | 技术方案 §5.6 (v1.2) |
+| **关联 AC** | AC-041, AC-042, AC-043, BR-025 |
+| **预计工时** | 0.5h |
+| **文件位置** | `integration_test/period_kline_switching_test.dart` |
+| **验证标准** | **集成测试**：在日→周→月→季→年 5 个视图中分别验证：① 虚线位置与 currentDayIndex 对应；② 训练推进后虚线正确移动 |
+| **TDD 步骤** | 🔴 写集成测试 → 🟢 运行测试验证 → 🔵 不需重构 |
+| **完成标准** | 集成测试全绿 |
 
 ---
 
@@ -185,7 +283,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 训练状态模型里加 2 个字段：当前选中的周期 + 是否在切周期 |
-| **关联章节** | 技术方案 §5.6 |
+| **关联章节** | 技术方案 §5.7 |
 | **关联 AC** | AC-002, AC-014, AC-019, AC-021 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/models/battle_state.dart` |
@@ -198,7 +296,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 写 Provider 的"切换指令"：用户点周期 tab 时调用，状态更新但不动数据库、不动 currentDayIndex、不动其他业务 |
-| **关联章节** | 技术方案 §5.7 |
+| **关联章节** | 技术方案 §5.8 |
 | **关联 AC** | AC-005, AC-027, BR-011, BR-012, BR-014 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
@@ -211,11 +309,11 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 写一个"自动重算"：klineTimeframe 或 currentDayIndex 变 → display 状态自动重新算（无需手动调） |
-| **关联章节** | 技术方案 §5.7 |
+| **关联章节** | 技术方案 §5.8 |
 | **关联 AC** | AC-012, AC-026 |
 | **预计工时** | 1h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart`（衍生 Provider） |
-| **验证标准** | **用例1（依赖追踪）**：`ref.watch(battleProvider)` + `ref.watch(klineTimeframe)` + `ref.watch(currentDayIndex)` → display 状态在三者任一变化时重算。**用例2（日线透传）**：klineTimeframe=day → displayKlineData 长度 = allKlineData 长度。**用例3（周线聚合）**：klineTimeframe=week → displayKlineData 是周线数组。**用例4（pure 派生）**：派生 Provider 自身不存储状态，状态变化时通过 ref.watch 触发重算 |
+| **验证标准** | **用例1（依赖追踪）**：`ref.watch(battleProvider)` + `ref.watch(klineTimeframe)` + `ref.watch(currentDayIndex)` → display 状态在三者任一变化时重算。**用例2（日线透传）**：klineTimeframe=day → displayKlineData 长度 = allKlineData 长度。**用例3（周线聚合）**：klineTimeframe=week → displayKlineData 是周线数组。**用例4（v1.2 日期范围）**：displayState 包含 visibleStartDate 和 visibleEndDate |
 | **TDD 步骤** | 🔴 写衍生 Provider 测试（用 ProviderContainer）→ 🟢 实现 `@riverpod DisplayKlineState displayKlineData(...)` → 🔵 不需重构 |
 | **完成标准** | 衍生 Provider 自动响应上游变化，4 个场景全绿 |
 
@@ -223,17 +321,17 @@ graph TB
 
 ### S4 - 用户能切周期
 
-#### T4.1 PeriodSelector 组件（5 选项 tab + 选中样式）
+#### T4.1 PeriodSelector 组件（下拉选择样式 + 选中样式）
 
 | 字段 | 内容 |
 |------|------|
-| **通俗解释** | 画一个 5 选项 tab 控件：日/周/月/季/年，当前选中的有蓝色边框+底部高亮 |
-| **关联章节** | 技术方案 §5.13 |
+| **通俗解释** | 画一个下拉选择器控件：点击显示日K、周K、月K、季K、年K 选项，当前选中的有视觉标识 |
+| **关联章节** | 技术方案 §5.15 |
 | **关联 AC** | AC-001, AC-002, AC-022 |
 | **预计工时** | 1h |
 | **文件位置** | `lib/features/battle/widgets/period_selector.dart`（新建） |
-| **验证标准** | **Widget 测试用例1（5 选项渲染）**：`pumpWidget(PeriodSelector())` → 找到 5 个 tab 文本（"日"/"周"/"月"/"季"/"年"）。**用例2（默认选中"日"）**：当前 klineTimeframe=day → "日" tab 有 selected 样式（蓝边框）。**用例3（点击回调）**：点击"周" → 触发 `onSelect(KlineTimeframe.week)`。**用例4（选中态样式）**：mock klineTimeframe=week → "周" tab 蓝边框+底部高亮，其他 tab 灰色 |
-| **TDD 步骤** | 🔴 写 4 个 widget 测试 → 🟢 实现组件（Row + _PeriodTab）→ 🔵 调样式对齐设计 |
+| **验证标准** | **Widget 测试用例1（下拉展开）**：点击下拉箭头 → 显示 5 个选项（日K/周K/月K/季K/年K）。**用例2（默认选中"日"）**：当前 klineTimeframe=day → 下拉显示"日K"。**用例3（点击回调）**：点击"周K" → 触发 `onSelect(KlineTimeframe.week)`。**用例4（选中态样式）**：mock klineTimeframe=week → 下拉显示"周K" |
+| **TDD 步骤** | 🔴 写 4 个 widget 测试 → 🟢 实现 DropdownButton 组件 → 🔵 调样式对齐设计 |
 | **完成标准** | PeriodSelector 4 个 widget 测试全绿 |
 
 #### T4.2 PeriodSelector 50ms debounce
@@ -241,7 +339,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 给点击加 50ms 防抖：用户狂点不会触发一堆切换 |
-| **关联章节** | 技术方案 §5.10 |
+| **关联章节** | 技术方案 §5.12 |
 | **关联 AC** | AC-020 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/widgets/period_selector.dart` |
@@ -249,25 +347,25 @@ graph TB
 | **TDD 步骤** | 🔴 写 3 个 debounce 测试 → 🟢 实现 `Timer? _debounce` + 50ms 延迟 → 🔵 不需重构 |
 | **完成标准** | debounce 3 个场景全绿 |
 
-#### T4.3 BattleScreen 集成（K 线图正上方插入）
+#### T4.3 BattleScreen 集成（K 线图正上方插入 + 保留上证复选框）
 
 | 字段 | 内容 |
 |------|------|
-| **通俗解释** | 把 PeriodSelector 控件放到实战页 K 线图正上方，让用户能看到 |
-| **关联章节** | 技术方案 §5.13 |
-| **关联 AC** | AC-001 |
+| **通俗解释** | 把 PeriodSelector 控件放到实战页 K 线图正上方，保留上证指数复选框 |
+| **关联章节** | 技术方案 §5.15 |
+| **关联 AC** | AC-001, AC-002 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/battle_screen.dart` |
-| **验证标准** | **集成测试用例1（渲染）**：`pumpWidget(BattleScreen())` → 找到 PeriodSelector。**用例2（位置）**：PeriodSelector 在 KlineChart 之前（z-order 上方）。**用例3（不破坏现有布局）**：其他元素（StockInfoBar、IndicatorPanel、TradingPanel）位置不变 |
-| **TDD 步骤** | 🔴 写 3 个集成测试 → 🟢 在 Column children 顺序中插入 PeriodSelector → 🔵 调整 padding 适配 |
-| **完成标准** | PeriodSelector 在 K 线图正上方，集成测试 3 个场景全绿 |
+| **验证标准** | **集成测试用例1（渲染）**：`pumpWidget(BattleScreen())` → 找到 PeriodSelector 和 ShanghaiIndexToggle。**用例2（位置）**：PeriodSelector 在 KlineChart 之前（z-order 上方）。**用例3（不破坏现有布局）**：其他元素（StockInfoBar、IndicatorPanel、TradingPanel）位置不变 |
+| **TDD 步骤** | 🔴 写 3 个集成测试 → 🟢 在 Row children 中插入 PeriodSelector 和 ShanghaiIndexToggle → 🔵 调整 padding 适配 |
+| **完成标准** | PeriodSelector 和 ShanghaiIndexToggle 在 K 线图正上方，集成测试 3 个场景全绿 |
 
 #### T4.4 加载微提示 isKlineTimeframeLoading
 
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 切周期瞬间在 K 线图中央显示一个小转圈（≤200ms），让用户知道"在切了别动" |
-| **关联章节** | 技术方案 §5.9 |
+| **关联章节** | 技术方案 §5.11 |
 | **关联 AC** | AC-021 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/battle_screen.dart` |
@@ -284,7 +382,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 从记录页跳入复盘时，也能用周期选择器（但"下一步"按钮保持禁用） |
-| **关联章节** | 技术方案 §5.11 |
+| **关联章节** | 技术方案 §5.13 |
 | **关联 AC** | AC-013, AC-017 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/battle_screen.dart` |
@@ -297,7 +395,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 用户在实战页选"周" → 切到"记录" Tab → 切回"实战" → 仍是"周" |
-| **关联章节** | 技术方案 §5.12 |
+| **关联章节** | 技术方案 §5.14 |
 | **关联 AC** | AC-014, BR-014 |
 | **预计工时** | 0.5h |
 | **文件位置** | （无需修改，仅验证） |
@@ -310,7 +408,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 用户在"月"线视图 → 换股到新股票 → 仍是月线视图（不重置为日线） |
-| **关联章节** | 技术方案 §5.12, §5.7 |
+| **关联章节** | 技术方案 §5.14, §5.8 |
 | **关联 AC** | AC-019, BR-014 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
@@ -327,7 +425,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 切周期纯粹是 UI 状态变化，不会偷偷存数据库、不会偷偷触发换股/条件单/清仓 |
-| **关联章节** | 技术方案 §5.7 |
+| **关联章节** | 技术方案 §5.8 |
 | **关联 AC** | AC-024, AC-025, BR-011, BR-012 |
 | **预计工时** | 0.5h |
 | **文件位置** | （验证 `setKlineTimeframe` 实现） |
@@ -339,18 +437,18 @@ graph TB
 
 ### S7 - 端到端验证
 
-#### T7.1 完整切换流程集成测试
+#### T7.1 完整切换流程集成测试（包含 v1.2 验证）
 
 | 字段 | 内容 |
 |------|------|
-| **通俗解释** | 跑一遍完整流程：日 → 周 → 月 → 季 → 年 → 日，确认没崩、没残留、没漂移 |
+| **通俗解释** | 跑一遍完整流程：日 → 周 → 月 → 季 → 年 → 日，确认没崩、没残留、没漂移，日期范围一致 |
 | **关联章节** | （验证整个技术方案） |
-| **关联 AC** | AC-012, AC-026, AC-027, AC-020 |
+| **关联 AC** | AC-012, AC-026, AC-027, AC-020, AC-033~AC-040 |
 | **预计工时** | 2h |
 | **文件位置** | `integration_test/period_kline_switching_test.dart`（新建） |
-| **验证标准** | **端到端用例1（5 周期依次切换）**：在真实 Widget 树中依次点 5 个 tab → K 线图每次都更新、5 类元素完整显示、无白屏、无崩溃。**用例2（切回不漂移）**：日 → 周 → 日 → 验证 currentDayIndex 不变、display 索引正确。**用例3（连点 5 次）**：0.5s 内连点 5 个 tab → 最终状态=最后点的、5 类元素完整、无残留中间态。**用例4（集成 5 类元素）**：在 5 周期下分别检查开盘/成本/买卖点/MA/副图指标全部正确渲染（不缺失、不错位） |
-| **TDD 步骤** | 🔴 写 4 个端到端测试 → 🟢 运行测试、修复发现的问题 → 🔵 调优性能 |
-| **完成标准** | 4 个端到端集成测试全绿 |
+| **验证标准** | **端到端用例1（5 周期依次切换）**：在真实 Widget 树中依次点 5 个选项 → K 线图每次都更新、5 类元素完整显示、无白屏、无崩溃。**用例2（切回不漂移）**：日 → 周 → 日 → 验证 currentDayIndex 不变、display 索引正确。**用例3（连点 5 次）**：0.5s 内连点 5 个选项 → 最终状态=最后点的、5 类元素完整、无残留中间态。**用例4（集成 5 类元素）**：在 5 周期下分别检查开盘/成本/买卖点/MA/副图指标全部正确渲染（不缺失、不错位）。**用例5（v1.2 日期范围同步）**：滑动 K 线图 → 日线和周月季年线显示到相同日期范围。**用例6（v1.2 指标对齐）**：在周线视图下 → 成交量/MACD 与周K线严格对齐 |
+| **TDD 步骤** | 🔴 写 6 个端到端测试 → 🟢 运行测试、修复发现的问题 → 🔵 调优性能 |
+| **完成标准** | 6 个端到端集成测试全绿 |
 
 ---
 
@@ -361,7 +459,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 确保 `IndexDataCacheManager.preloadAllPeriods` 在股票预加载阶段被调用，一次性加载日/周/月/季/年五周期上证数据 |
-| **关联章节** | 技术方案 §5.12 |
+| **关联章节** | 技术方案 §5.10 |
 | **关联 AC** | AC-028, BR-016 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
@@ -374,7 +472,7 @@ graph TB
 | 字段 | 内容 |
 |------|------|
 | **通俗解释** | 确保 `setKlineTimeframe` 切换股票周期时，`shanghaiIndexPeriod` 同步更新，上证柱线图随股票周期切换 |
-| **关联章节** | 技术方案 §5.7, §5.12 |
+| **关联章节** | 技术方案 §5.8, §5.10 |
 | **关联 AC** | AC-030, BR-018 |
 | **预计工时** | 0.5h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart` |
@@ -382,18 +480,19 @@ graph TB
 | **TDD 步骤** | 🔴 写 3 个同步测试 → 🟢 验证 `setKlineTimeframe` 正确设置 `shanghaiIndexPeriod`（季K/年K）→ 🔵 不需重构 |
 | **完成标准** | 上证周期同步 3 个场景全绿 |
 
-#### T8.3 上证与股票K线垂直对齐
+#### T8.3 上证与股票K线日期对齐（v1.2 核心）
 
 | 字段 | 内容 |
 |------|------|
-| **通俗解释** | 确保上证柱线图与股票K线使用同一交易日历索引，在同一X轴位置垂直对齐 |
-| **关联章节** | 技术方案 §5.12 |
-| **关联 AC** | AC-032, BR-020 |
+| **通俗解释** | 确保上证柱线图与股票K线使用**相同的日期匹配逻辑**，在同一X轴位置垂直对齐 |
+| **关联章节** | 技术方案 §5.10 (v1.2) |
+| **关联 AC** | AC-032, AC-040, BR-020, BR-024 |
 | **预计工时** | 1h |
 | **文件位置** | `lib/features/battle/providers/battle_provider.dart`, `lib/features/battle/widgets/kline_chart_container.dart` |
-| **验证标准** | **用例1（日期匹配）**：股票第N根K线对应日期T → 上证第N根柱线也对应日期T。**用例2（长度一致）**：`displayShanghaiIndexData()` 返回数据长度 == `displayKlineData.length`。**用例3（垂直对齐）**：渲染验证（集成测试）→ 上证柱线与股票K线在同一X轴位置 |
-| **TDD 步骤** | 🔴 写 3 个对齐测试 → 🟢 验证 `displayShanghaiIndexData` 按日期匹配过滤 → 🔵 优化匹配算法 |
-| **完成标准** | 上证与股票K线垂直对齐 3 个场景全绿 |
+| **实现要点** | ① 使用同一个 `_periodCache` 缓存实例聚合上证数据；② 调用 `displayShanghaiIndexData(displayState)` 传入 `DisplayKlineState`；③ 使用 `visibleStartDate`/`visibleEndDate` 过滤；④ 验证长度一致 |
+| **验证标准** | **用例1（共享缓存）**：验证上证和股票使用同一个 `_periodCache` 实例。**用例2（日期匹配）**：股票第N根K线对应日期T → 上证第N根柱线也对应日期T。**用例3（长度一致）**：`displayShanghaiIndexData()` 返回数据长度 == `displayKlineData.length`。**用例4（周线切换）**：切换到周K → 上证柱线图同步切换到周线。**用例5（滑动同步）**：滑动K线图 → 上证柱线图同步更新 |
+| **TDD 步骤** | 🔴 写 5 个对齐测试 → 🟢 验证 `displayShanghaiIndexData` 按日期过滤 → 🟢 验证 `_periodCache` 复用 → 🔵 集成测试 |
+| **完成标准** | 上证与股票K线日期对齐 5 个场景全绿 |
 
 ---
 
@@ -404,13 +503,16 @@ graph TB
 | S0 基础设施 | 1 | 0.5h |
 | S1 5 周期聚合 | 3 | 3h |
 | S2 周期切换联动 | 4 | 4h |
+| **S2b 可视化范围同步 (v1.2)** | **4** | **4h** |
 | S3 状态层贯通 | 3 | 2h |
 | S4 UI 集成 | 4 | 2.5h |
 | S5 多场景兼容 | 3 | 1.5h |
 | S6 业务规则验证 | 1 | 0.5h |
+| **S6b 指标严格对齐 (v1.2)** | **2** | **2.5h** |
+| **S6c 虚线按日线定位 (v1.2)** | **2** | **1.5h** |
 | S7 端到端测试 | 1 | 2h |
 | S8 上证五周期同步 | 3 | 2h |
-| **合计** | **23** | **18h ≈ 2.25 人天** |
+| **合计** | **28** | **26h ≈ 3.25 人天** |
 
 ---
 
@@ -450,8 +552,19 @@ graph TB
 | AC-030 (周期切换上证同步) | T8.2 |
 | AC-031 (换股上证同步) | T8.1, T8.3 |
 | AC-032 (上证与股票K线对齐) | T8.3 |
+| **AC-033 (初始化显示范围一致)** | **T2.5, T2.6** |
+| **AC-034 (左移滑动范围同步)** | **T2.5** |
+| **AC-035 (日线索引不直接映射)** | **T2.5** |
+| **AC-036 (滑动时所有周期同步)** | **T2.5, T2.6** |
+| **AC-037 (训练推进时范围同步)** | **T2.5, T2.6** |
+| **AC-038 (成交量与K线对齐)** | **T2.7** |
+| **AC-039 (MACD与K线对齐)** | **T2.8** |
+| **AC-040 (上证与股票K线日期对齐)** | **T8.3** |
+| **AC-041 (开盘价虚线按日线定位)** | **T2.9, T2.10** |
+| **AC-042 (成本价虚线按日线定位)** | **T2.9, T2.10** |
+| **AC-043 (训练推进时虚线跟随移动)** | **T2.9, T2.10** |
 
-**AC 覆盖率**：32/32 = 100% ✅
+**AC 覆盖率**：43/43 = 100% ✅
 
 ---
 
@@ -461,21 +574,31 @@ graph TB
 - 完成聚合引擎 + 衍生 display 状态
 - 全部单测可独立运行，无需 UI
 
-**Phase B（状态层 + UI 集成）**：S3 → S4
+**Phase B（可视化范围同步 + 指标对齐 v1.2）**：S2b → S6b
+- 添加 `_computeDisplayRange` 日期匹配算法
+- 添加 `_buildDisplayVolumes/Macd` 等指标对齐方法
+- 全部单测可独立运行
+
+**Phase C（状态层 + UI 集成）**：S3 → S4
 - Provider 集成 + UI 渲染
 - 完成后可在真机/模拟器看到周期选择器并能切换
 
-**Phase C（兼容 + 业务规则）**：S5 → S6
+**Phase D（兼容 + 业务规则）**：S5 → S6
 - 多场景兼容 + 业务隔离验证
 - 修复发现的问题
 
-**Phase D（上证五周期同步）**：S8
-- 上证数据五周期预加载 + 周期切换同步 + K线垂直对齐
+**Phase E（上证五周期同步）**：S8
+- 上证数据五周期预加载 + 周期切换同步 + K线日期对齐
 - 确保上证与股票周期同步
 
-**Phase E（端到端）**：S7
+**Phase F（端到端）**：S7
 - 集成测试 + 性能调优
 - 准备发布
+
+**Phase G（回归测试）**：⚠️ 重要
+- 运行全量回归测试清单
+- 验证已实现功能不受影响
+- 重点测试：上证日期与K线精准对应、股票日期与K线精准对应
 
 ---
 
@@ -489,8 +612,11 @@ graph TB
 | 切周期时触发整页重绘卡顿 | T3.3 | 用 `ref.watch(..., (s) => s.klineTimeframe)` 精确订阅 |
 | 复盘模式下 PeriodSelector 被错误禁用 | T5.1 | 显式 widget 测试 |
 | 上证季线/年线数据缺失或聚合错误 | T8.1 | 验证 `preloadAllPeriods` 返回完整五周期数据 |
-| 上证与股票 K 线日期错位 | T8.3 | 日期匹配算法 + 长度一致性检查 |
-| 周期切换时上证数据未同步 | T8.2 | 验证 `setKlineTimeframe` 同步更新 `shanghaiIndexPeriod` |
+| **日线与周月季年线日期范围不一致 (v1.2)** | **T2.5, T2.6** | **`_computeDisplayRange` 日期匹配算法，AC-033~AC-037 验证** |
+| **成交量/MACD 与 K 线错位 (v1.2)** | **T2.7, T2.8** | **`_buildDisplayVolumes/Macd` 对齐方法，AC-038~AC-039 验证** |
+| **上证与股票 K 线日期错位 (v1.2)** | **T8.3** | **日期过滤算法 + 长度一致性检查，AC-040 验证** |
+| **修改破坏已实现的上证数据功能** | **Phase G 回归测试** | **运行回归测试清单，确保上证与股票K线精准对应** |
+| **修改破坏已实现的股票K线数据功能** | **Phase G 回归测试** | **运行回归测试清单，确保日线数据准确** |
 
 ---
 
@@ -498,6 +624,8 @@ graph TB
 
 | 日期 | 变更内容 | 原因 |
 |------|---------|------|
+| 2026-06-13 | **v1.2 补充更新**：新增 S6c 虚线按日线定位（S2.9~S2.10）、新增 AC-041~AC-043、BR-025、回归测试策略（Phase G） | 明确成本线和开盘价虚线按日线推进位置展示，添加回归测试机制保护已实现功能 |
+| 2026-06-13 | **v1.2 大版本更新**：新增 S2b 可视化范围精确同步（S2.5~S2.6）、S6b 指标严格对齐（S2.7~S2.8），共 4 个新任务，8 个新 AC（AC-033~AC-040） | 修复周月季年线与日线索引错位问题，确保可视化范围精确同步、指标严格对齐 |
 | 2026-06-13 | 新增 S8 上证五周期同步切片（T8.1~T8.3），补充 AC-028~AC-032 覆盖 | 与"换股随机性与上证走势同步"需求统一对齐，扩展上证数据支持五周期 |
 |------|---------|------|
 | 2026-06-12 | 初始版本，完成多周期 K 线切换 TDD 任务清单 | 基于 REQ-055 需求文档 + 技术方案拆分 |

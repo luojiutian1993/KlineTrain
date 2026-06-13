@@ -64,6 +64,15 @@ class DisplayKlineState {
   /// 联动计算后的窗口起点
   final int effectiveVisibleStartIndex;
 
+  /// v1.2 新增：可视窗口起始日期
+  final DateTime visibleStartDate;
+
+  /// v1.2 新增：可视窗口结束日期
+  final DateTime visibleEndDate;
+
+  /// v1.2 新增：当前日线索引（用于虚线定位）
+  final int currentDayIndex;
+
   const DisplayKlineState({
     required this.displayKlineData,
     required this.displayTradePoints,
@@ -84,6 +93,9 @@ class DisplayKlineState {
     required this.currentDisplayIndex,
     required this.effectiveVisibleKlineCount,
     required this.effectiveVisibleStartIndex,
+    required this.visibleStartDate,
+    required this.visibleEndDate,
+    required this.currentDayIndex,
   });
 }
 
@@ -275,6 +287,14 @@ class PeriodKlineBuilder {
       currentDisplayIndex: currentDisplayIndex,
       effectiveVisibleKlineCount: effectiveVisibleKlineCount,
       effectiveVisibleStartIndex: effectiveVisibleStartIndex,
+      // [Bug-Fix] 使用 displayKlineData 而非 allKlineData
+      // effectiveVisibleStartIndex 是周期K线索引，不是日线索引
+      visibleStartDate: displayKlineData[effectiveVisibleStartIndex].dateTime,
+      visibleEndDate: displayKlineData[math.min(
+              effectiveVisibleStartIndex + effectiveVisibleKlineCount - 1,
+              displayKlineData.length - 1)]
+          .dateTime,
+      currentDayIndex: currentDayIndex,
     );
   }
 
@@ -574,6 +594,7 @@ class PeriodKlineBuilder {
 
   /// 空状态
   DisplayKlineState _emptyState() {
+    final now = DateTime.now();
     return DisplayKlineState(
       displayKlineData: const [],
       displayTradePoints: const [],
@@ -594,6 +615,9 @@ class PeriodKlineBuilder {
       currentDisplayIndex: 0,
       effectiveVisibleKlineCount: AppConstants.defaultVisibleKlineCount,
       effectiveVisibleStartIndex: 0,
+      visibleStartDate: now,
+      visibleEndDate: now,
+      currentDayIndex: 0,
     );
   }
 }

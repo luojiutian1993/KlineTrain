@@ -83,6 +83,12 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
       return data.sublist(safeStart, safeEnd);
     }
 
+    // [Bug-Debug] 校验指标数据长度
+    print(
+        '🔍 [KlineChartContainer] displayVolumes.length=${displayState.displayVolumes.length}, '
+        'displayMacd.length=${displayState.displayMacd.length}, klineData.length=${klineData.length}, '
+        'visibleCount=$visibleCount');
+
     final visibleMa5 =
         _sliceIndicator(displayState.displayMa5, startIndex, endIndex);
     final visibleMa10 =

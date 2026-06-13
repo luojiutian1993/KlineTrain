@@ -40,25 +40,30 @@ void main() {
     group('getXAxisLabel', () {
       test('should return correct format for day', () {
         final date = DateTime(2024, 12, 15);
-        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.day, date), '2024-12-15');
+        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.day, date),
+            '2024-12-15');
       });
 
       test('should return correct format for week', () {
         final date = DateTime(2024, 12, 15);
-        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.week, date), '2024-W50');
+        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.week, date),
+            '2024-W50');
       });
 
       test('should return correct format for month', () {
         final date = DateTime(2024, 12, 15);
-        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.month, date), '2024-12');
+        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.month, date),
+            '2024-12');
       });
 
       test('should return correct format for quarter', () {
         final date = DateTime(2024, 12, 15);
-        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.quarter, date), '2024-Q4');
-        
+        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.quarter, date),
+            '2024-Q4');
+
         final dateQ1 = DateTime(2024, 2, 15);
-        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.quarter, dateQ1), '2024-Q1');
+        expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.quarter, dateQ1),
+            '2024-Q1');
       });
 
       test('should return correct format for year', () {
@@ -66,6 +71,5 @@ void main() {
         expect(KlineTimeframe.getXAxisLabel(KlineTimeframe.year, date), '2024');
       });
     });
-
   });
 }

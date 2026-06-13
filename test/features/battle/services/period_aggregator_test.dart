@@ -65,15 +65,15 @@ void main() {
 
     test('aggregateWeek should correctly aggregate 5 days into 2 weeks', () {
       final result = PeriodAggregator.aggregate(dailyData, KlineTimeframe.week);
-      
+
       expect(result.length, 2);
-      
+
       expect(result[0].open, 10.0);
       expect(result[0].high, 11.2);
       expect(result[0].low, 9.8);
       expect(result[0].close, 11.0);
       expect(result[0].volume, 1000 + 1200 + 1500 + 1800);
-      
+
       expect(result[1].open, 11.0);
       expect(result[1].high, 11.5);
       expect(result[1].low, 10.9);
@@ -81,9 +81,11 @@ void main() {
       expect(result[1].volume, 2000);
     });
 
-    test('aggregateMonth should correctly aggregate data within same month', () {
-      final result = PeriodAggregator.aggregate(dailyData, KlineTimeframe.month);
-      
+    test('aggregateMonth should correctly aggregate data within same month',
+        () {
+      final result =
+          PeriodAggregator.aggregate(dailyData, KlineTimeframe.month);
+
       expect(result.length, 1);
       expect(result[0].open, 10.0);
       expect(result[0].high, 11.5);
@@ -92,8 +94,9 @@ void main() {
     });
 
     test('aggregateQuarter should correctly aggregate Q1 data', () {
-      final result = PeriodAggregator.aggregate(dailyData, KlineTimeframe.quarter);
-      
+      final result =
+          PeriodAggregator.aggregate(dailyData, KlineTimeframe.quarter);
+
       expect(result.length, 1);
       expect(result[0].open, 10.0);
       expect(result[0].high, 11.5);
@@ -102,7 +105,7 @@ void main() {
 
     test('aggregateYear should correctly aggregate yearly data', () {
       final result = PeriodAggregator.aggregate(dailyData, KlineTimeframe.year);
-      
+
       expect(result.length, 1);
       expect(result[0].open, 10.0);
       expect(result[0].high, 11.5);
@@ -112,7 +115,7 @@ void main() {
     test('single day week should handle edge case', () {
       final singleDay = [dailyData[4]];
       final result = PeriodAggregator.aggregate(singleDay, KlineTimeframe.week);
-      
+
       expect(result.length, 1);
       expect(result[0].open, 11.0);
       expect(result[0].high, 11.5);
@@ -148,8 +151,9 @@ void main() {
           turnover: 24600,
         ),
       ];
-      
-      final yearlyResult = PeriodAggregator.aggregate(crossYearData, KlineTimeframe.year);
+
+      final yearlyResult =
+          PeriodAggregator.aggregate(crossYearData, KlineTimeframe.year);
       expect(yearlyResult.length, 2);
       expect(yearlyResult[0].close, 20.2);
       expect(yearlyResult[1].close, 20.5);

@@ -1767,79 +1767,69 @@ class Battle extends _$Battle {
   /// - 按可视范围过滤：根据股票K线的日期范围，查找对应的上证数据
   /// - [Bug-Fix] 按日期匹配而非索引匹配，确保上证和股票按日对齐
   /// - [Bug-Fix] 接收 displayKlineState 参数，确保可见范围一致
+  /// - [v1.2] BR-024: 使用 _periodCache 共享缓存确保聚合逻辑一致
   List<IndexModel> displayShanghaiIndexData({DisplayKlineState? displayState}) {
-    final periodKey = mapDisplayNameToPeriodKey(state.shanghaiIndexPeriod);
-    if (periodKey == null) return const [];
-    final allShanghaiData =
-        _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
-    if (allShanghaiData.isEmpty) {
-      print('⚠️ [displayShanghaiIndexData] 上证数据为空');
-      return const [];
-    }
-
     // 使用传入的 displayState 或自动获取
     final effectiveDisplayState = displayState ?? this.displayKlineState;
     final displayKlineData = effectiveDisplayState.displayKlineData;
     if (displayKlineData.isEmpty) return const [];
 
-    // 从 displayKlineState 获取可见范围（基于日期）
-    final effectiveStartIndex =
-        effectiveDisplayState.effectiveVisibleStartIndex;
-    final effectiveCount = effectiveDisplayState.effectiveVisibleKlineCount;
+    // [v1.2 BR-024] 使用 visibleStartDate/visibleEndDate 过滤
+    final startDate = effectiveDisplayState.visibleStartDate;
+    final endDate = effectiveDisplayState.visibleEndDate;
 
-    // 获取可见范围的股票K线
-    final visibleKlines =
-        displayKlineData.length >= effectiveStartIndex + effectiveCount
-            ? displayKlineData.sublist(
-                effectiveStartIndex, effectiveStartIndex + effectiveCount)
-            : displayKlineData.sublist(effectiveStartIndex);
+    // [v1.2 BR-024] 获取日线上证数据
+    final allShanghaiData =
+        _indexCacheManager.getCachedDataByPeriod('000001.XSHG', 'day');
+    if (allShanghaiData.isEmpty) {
+      print('⚠️ [displayShanghaiIndexData] 上证数据为空');
+      return const [];
+    }
 
-    if (visibleKlines.isEmpty) return const [];
+    // [v1.2 BR-024] 将日线上证数据转换为 KlineModel 格式
+    final shanghaiKlineData = allShanghaiData
+        .map((i) => KlineModel(
+              symbol: i.symbol,
+              timestamp: i.tradeDate.isNotEmpty
+                  ? DateTime.tryParse(i.tradeDate)?.millisecondsSinceEpoch ?? 0
+                  : 0,
+              open: i.open,
+              high: i.high,
+              low: i.low,
+              close: i.close,
+              volume: i.volume,
+              turnover: 0,
+            ))
+        .toList();
+
+    // [v1.2 BR-024] 使用同一个 _periodCache 获取聚合后的上证数据
+    final aggregatedShanghai = _periodCache.getOrCompute(
+      '000001.XSHG',
+      state.klineTimeframe,
+      shanghaiKlineData,
+    );
+
+    // [v1.2 BR-024] 使用 visibleStartDate/visibleEndDate 过滤
+    final filteredShanghai = aggregatedShanghai.where((k) {
+      return !k.dateTime.isBefore(startDate) && !k.dateTime.isAfter(endDate);
+    }).toList();
 
     // [Debug] 验证日期范围
     print(
-        '🔍 [displayShanghaiIndexData] 股票可见范围: ${visibleKlines.first.dateTime} ~ ${visibleKlines.last.dateTime}, 数量=${visibleKlines.length}');
-    print(
-        '🔍 [displayShanghaiIndexData] 上证数据范围: ${allShanghaiData.first.tradeDate} ~ ${allShanghaiData.last.tradeDate}, 数量=${allShanghaiData.length}');
+        '🔍 [displayShanghaiIndexData] BR-024 上证日期过滤: $startDate ~ $endDate, 过滤后数量=${filteredShanghai.length}');
 
-    // 将上证数据按日期存入 Map（用于快速查找）
-    final shanghaiDateMap = <String, IndexModel>{};
-    for (final sh in allShanghaiData) {
-      shanghaiDateMap[sh.tradeDate] = sh;
-    }
-    print('🔍 [displayShanghaiIndexData] 上证日期Map大小: ${shanghaiDateMap.length}');
-
-    // 根据股票K线的日期，查找对应的上证数据
-    int matchCount = 0;
-    int nullCount = 0;
-    final result = <IndexModel?>[];
-    for (final kline in visibleKlines) {
-      final dateStr = kline.dateTime.toIso8601String().substring(0, 10);
-      final sh = shanghaiDateMap[dateStr];
-      result.add(sh);
-      if (sh != null) {
-        matchCount++;
-      } else {
-        nullCount++;
-      }
-    }
-
-    print('🔍 [displayShanghaiIndexData] 日期匹配: 成功=$matchCount, 失败=$nullCount');
-
-    // 返回结果，包含 null 值表示该日期无上证数据
-    // KlineChart 需要支持显示 null 值为空
-    return result
-        .map((e) =>
-            e ??
-            IndexModel(
-              symbol: '000001.XSHG',
-              tradeDate: '',
-              open: 0,
-              high: 0,
-              low: 0,
-              close: 0,
-              volume: 0,
-              period: periodKey,
+    // [v1.2 BR-024] 返回过滤后的上证数据
+    // 长度应等于 effectiveDisplayState.effectiveVisibleKlineCount
+    return filteredShanghai
+        .map((k) => IndexModel(
+              symbol: k.symbol,
+              tradeDate: k.dateTime.toIso8601String().substring(0, 10),
+              open: k.open,
+              high: k.high,
+              low: k.low,
+              close: k.close,
+              volume: k.volume,
+              period: state.klineTimeframe.value,
               marketCode: 'XSHG',
               indexType: 'shanghai',
             ))
