@@ -43,10 +43,17 @@ class BattleViewController {
     // 计算最大允许的可视K线数量：从索引0到currentDayIndex
     final maxAllowedCount = currentDayIndex + 1;
 
+    // 如果当前数量已经达到或超过最大允许数量，无法继续缩小
+    if (currentVisibleCount >= maxAllowedCount) {
+      final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
+      // 保持在当前位置，不变
+      return (shouldAlert, currentVisibleCount, visibleStartIndex);
+    }
+
     // 如果新数量超过最大允许数量，限制到最大
     if (newCount >= maxAllowedCount) {
       final shouldAlert = _shouldShowBoundaryAlert(lastZoomBoundaryTime);
-      // 最右侧是 currentDayIndex，最左侧是 0
+      // 保持最右侧是 currentDayIndex，最左侧从0开始
       return (shouldAlert, maxAllowedCount, 0);
     }
 

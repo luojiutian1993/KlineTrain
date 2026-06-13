@@ -96,6 +96,10 @@ class PeriodKlineBuilder {
   PeriodKlineBuilder(this._cache);
 
   /// 构建展示状态
+  ///
+  /// [visibleStartIndexOverride]: 滑动操作时传入的起始索引。
+  /// 如果不为 null，则使用此值作为 effectiveVisibleStartIndex；
+  /// 如果为 null，则根据缩放逻辑计算（保持 currentDayIndex 在最右）。
   DisplayKlineState build({
     required List<KlineModel> allKlineData,
     required List<TradePoint> tradePoints,
@@ -115,8 +119,8 @@ class PeriodKlineBuilder {
     required List<double> precomputedBbi,
     required int currentDayIndex,
     required KlineTimeframe tf,
+    int? visibleStartIndexOverride,
     int visibleKlineCount = AppConstants.defaultVisibleKlineCount,
-    int? visibleStartIndex, // 新增：用户滑动后的起始索引，null时自动计算
   }) {
     if (allKlineData.isEmpty) {
       return _emptyState();
@@ -230,30 +234,26 @@ class PeriodKlineBuilder {
     );
 
     // 5. 可视窗口自适应（使用传入的 visibleKlineCount，支持缩放）
+    // [Fix] 缩放时：始终从 currentDisplayIndex 计算，保持 currentDayIndex 在最右
+    // [Fix] 滑动时：如果传入了 visibleStartIndexOverride，使用它而非重新计算
     final effectiveVisibleKlineCount = math.min(
       visibleKlineCount,
       displayKlineData.length,
     );
-
-    // [P0-Fix] 使用传入的 visibleStartIndex 保持用户滑动位置
-    // - 滑动时：zoomIn/zoomOut 会先更新 visibleStartIndex 到正确位置
-    // - 缩放时：zoomIn/zoomOut 会重新计算 visibleStartIndex 保持 currentDayIndex 在最右
-    // - null 时才自动计算（兼容旧调用）
-    int effectiveStart;
-    if (visibleStartIndex != null) {
-      // 用户已滑动，使用用户的位置，但确保不超过有效范围
-      effectiveStart = visibleStartIndex.clamp(
+    int effectiveVisibleStartIndex;
+    if (visibleStartIndexOverride != null) {
+      // 滑动操作：使用传入的起始索引，保持用户滑动位置
+      effectiveVisibleStartIndex = visibleStartIndexOverride.clamp(
         0,
         math.max(0, displayKlineData.length - effectiveVisibleKlineCount),
       );
     } else {
-      // 首次加载或兼容旧逻辑：从 currentDisplayIndex 计算
-      effectiveStart = math.max(
+      // 缩放操作：从 currentDisplayIndex 计算，保持 currentDayIndex 在最右
+      effectiveVisibleStartIndex = math.max(
         0,
         currentDisplayIndex - effectiveVisibleKlineCount + 1,
       );
     }
-    final effectiveVisibleStartIndex = effectiveStart;
 
     return DisplayKlineState(
       displayKlineData: displayKlineData,

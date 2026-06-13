@@ -1711,6 +1711,8 @@ class Battle extends _$Battle {
   }
 
   /// [REQ-055] 获取当前周期的displayKlineState
+  ///
+  /// [Bug-Fix] 传递 visibleStartIndexOverride 以支持滑动操作时保持位置
   DisplayKlineState get displayKlineState {
     return _periodBuilder.build(
       allKlineData: state.allKlineData,
@@ -1732,8 +1734,8 @@ class Battle extends _$Battle {
       currentDayIndex: state.currentDayIndex,
       tf: state.klineTimeframe,
       visibleKlineCount: state.visibleKlineCount,
-      // [P0-Fix] 传递 visibleStartIndex 保持用户滑动位置
-      visibleStartIndex: state.visibleStartIndex,
+      // [Bug-Fix] 滑动操作时传入 visibleStartIndexOverride，保持滑动位置
+      visibleStartIndexOverride: state.visibleStartIndex,
     );
   }
 
@@ -1753,27 +1755,65 @@ class Battle extends _$Battle {
   /// Task-07: 获取当前周期的上证数据
   /// - 根据 state.shanghaiIndexPeriod 映射到 IndexDataCacheManager 的 period
   /// - 同步返回 List<IndexModel>（来自缓存，未命中时返回空列表）
-  /// - 按可视范围过滤：基于 currentDayIndex 计算对应周期的可见范围
+  /// - 按可视范围过滤：根据股票K线的日期范围，查找对应的上证数据
+  /// - [Bug-Fix] 按日期匹配而非索引匹配，确保上证和股票按日对齐
   List<IndexModel> get displayShanghaiIndexData {
     final periodKey = mapDisplayNameToPeriodKey(state.shanghaiIndexPeriod);
     if (periodKey == null) return const [];
-    final allData =
+    final allShanghaiData =
         _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
-    if (allData.isEmpty) return const [];
+    if (allShanghaiData.isEmpty) return const [];
 
-    // 按可视范围过滤：基于 currentDayIndex 计算对应周期的可见范围
-    // 核心逻辑：用 currentDayIndex 找到对应周期数据中的位置，然后向前取 visibleCount 根
+    // 获取股票的可见K线数据（已按日期对齐）
     final displayState = displayKlineState;
-    final currentDisplayIndex = displayState.currentDisplayIndex;
-    final visibleCount = displayState.effectiveVisibleKlineCount;
+    final displayKlineData = displayState.displayKlineData;
+    if (displayKlineData.isEmpty) return const [];
 
-    // 计算显示范围的起始索引（确保在数组边界内）
-    final startIndex =
-        (currentDisplayIndex - visibleCount + 1).clamp(0, allData.length);
-    final endIndex = currentDisplayIndex.clamp(0, allData.length) + 1;
+    // 从 displayKlineState 获取可见范围（基于日期）
+    final effectiveStartIndex = displayState.effectiveVisibleStartIndex;
+    final effectiveCount = displayState.effectiveVisibleKlineCount;
 
-    if (startIndex >= endIndex) return const [];
-    return allData.sublist(startIndex, endIndex);
+    // 获取可见范围的股票K线
+    final visibleKlines =
+        displayKlineData.length >= effectiveStartIndex + effectiveCount
+            ? displayKlineData.sublist(
+                effectiveStartIndex, effectiveStartIndex + effectiveCount)
+            : displayKlineData.sublist(effectiveStartIndex);
+
+    if (visibleKlines.isEmpty) return const [];
+
+    // 将上证数据按日期存入 Map（用于快速查找）
+    final shanghaiDateMap = <String, IndexModel>{};
+    for (final sh in allShanghaiData) {
+      shanghaiDateMap[sh.tradeDate] = sh;
+    }
+
+    // 根据股票K线的日期，查找对应的上证数据
+    // 如果上证某天没有数据，返回 null（K线图会显示为空）
+    final result = <IndexModel?>[];
+    for (final kline in visibleKlines) {
+      final dateStr = kline.dateTime.toIso8601String().substring(0, 10);
+      result.add(shanghaiDateMap[dateStr]);
+    }
+
+    // 返回结果，包含 null 值表示该日期无上证数据
+    // KlineChart 需要支持显示 null 值为空
+    return result
+        .map((e) =>
+            e ??
+            IndexModel(
+              symbol: '000001.XSHG',
+              tradeDate: '',
+              open: 0,
+              high: 0,
+              low: 0,
+              close: 0,
+              volume: 0,
+              period: periodKey,
+              marketCode: 'XSHG',
+              indexType: 'shanghai',
+            ))
+        .toList();
   }
 
   /// Task-07 + Task-13 辅助：显示名 → 缓存周期键映射

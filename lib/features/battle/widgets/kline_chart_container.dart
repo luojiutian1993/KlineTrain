@@ -55,28 +55,20 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
         displayKlineData.sublist(klineStartIndex, klineEndIndex);
 
     // Task-11: 按可视窗口切片上证数据，确保与股票数据对齐
-    // AC-004: 相同索引范围切片，AC-017: 数据长度不一致时对齐到较短长度
+    // AC-004: 相同索引范围切片，AC-017: 数据长度不一致时，股票K线保持完整
+    // [Bug-Fix] 不要用上证数据长度截断股票K线长度！
     List<IndexModel>? visibleShanghaiData;
-    int alignedLength = rawVisibleKlineData.length;
     if (allShanghaiData != null && allShanghaiData.isNotEmpty) {
       final shanghaiStartIndex = startIndex.clamp(0, allShanghaiData.length);
       final shanghaiEndIndex = endIndex.clamp(0, allShanghaiData.length);
-      final slicedShanghai = allShanghaiData.sublist(
+      visibleShanghaiData = allShanghaiData.sublist(
         shanghaiStartIndex,
         shanghaiEndIndex,
       );
-
-      // 只有当上证数据有效时才进行对齐
-      if (slicedShanghai.isNotEmpty) {
-        alignedLength = rawVisibleKlineData.length < slicedShanghai.length
-            ? rawVisibleKlineData.length
-            : slicedShanghai.length;
-        visibleShanghaiData = slicedShanghai.sublist(0, alignedLength);
-      }
     }
 
-    // Task-11: 对齐到较短长度后，再转换为 KlineData
-    final klineData = rawVisibleKlineData.sublist(0, alignedLength).map((k) {
+    // 股票K线数据保持完整，不受上证数据长度影响
+    final klineData = rawVisibleKlineData.map((k) {
       return KlineData(
         date: k.dateTime,
         open: k.open,
