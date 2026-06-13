@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.8.0] - 2026-06-13
+
+### Added
+- refactor(battle): 优化战斗页面显示逻辑
+- refactor(chart): 优化K线图表容器，完善显示逻辑
+
+### Changed
+- refactor(provider): 更新战斗Provider方法调用
+
 ## [11.7.0] - 2026-06-13
 
 ### Added
