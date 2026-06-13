@@ -43,8 +43,7 @@ void main() {
       expect(checkbox.value, isFalse, reason: '默认未勾选（AC-002）');
 
       // 找到 "上证" 文字
-      expect(find.text('上证'), findsOneWidget,
-          reason: '控件应显示"上证"文字');
+      expect(find.text('上证'), findsOneWidget, reason: '控件应显示"上证"文字');
     });
 
     testWidgets('AC-003 点击 Checkbox → 切换为勾选状态', (tester) async {
@@ -157,8 +156,7 @@ void main() {
       final rowWidget = tester.widget<Row>(
         find.ancestor(of: find.byType(Checkbox), matching: find.byType(Row)),
       );
-      expect(rowWidget.mainAxisSize, MainAxisSize.min,
-          reason: 'Row 应紧凑布局');
+      expect(rowWidget.mainAxisSize, MainAxisSize.min, reason: 'Row 应紧凑布局');
     });
   });
 }

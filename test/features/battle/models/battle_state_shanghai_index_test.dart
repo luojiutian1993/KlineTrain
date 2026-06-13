@@ -10,14 +10,12 @@ void main() {
     group('默认值', () {
       test('AC-015 showShanghaiIndex 默认值为 false（未选中）', () {
         final state = BattleState();
-        expect(state.showShanghaiIndex, isFalse,
-            reason: '默认未勾选，对应 AC-015');
+        expect(state.showShanghaiIndex, isFalse, reason: '默认未勾选，对应 AC-015');
       });
 
       test('shanghaiIndexPeriod 默认值为 "日K"（与 selectedPeriod 一致）', () {
         final state = BattleState();
-        expect(state.shanghaiIndexPeriod, equals('日K'),
-            reason: '默认与 K 线周期一致');
+        expect(state.shanghaiIndexPeriod, equals('日K'), reason: '默认与 K 线周期一致');
       });
     });
 
@@ -71,12 +69,9 @@ void main() {
           shanghaiIndexPeriod: '年K',
         );
 
-        expect(state.showShanghaiIndex, isFalse,
-            reason: '原 state 仍为默认值');
-        expect(state.shanghaiIndexPeriod, equals('日K'),
-            reason: '原 state 周期不变');
-        expect(updated, isNot(same(state)),
-            reason: 'copyWith 应返回新对象');
+        expect(state.showShanghaiIndex, isFalse, reason: '原 state 仍为默认值');
+        expect(state.shanghaiIndexPeriod, equals('日K'), reason: '原 state 周期不变');
+        expect(updated, isNot(same(state)), reason: 'copyWith 应返回新对象');
       });
     });
 

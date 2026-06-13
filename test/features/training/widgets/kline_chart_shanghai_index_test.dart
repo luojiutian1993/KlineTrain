@@ -93,7 +93,8 @@ void main() {
     // ─────────────────────────────────────────────
     // 参数传递链验证（AC-019, AC-027）
     // ─────────────────────────────────────────────
-    testWidgets('AC-019/AC-027 KlineChart → CandleStickChart 透传 shanghaiIndexData',
+    testWidgets(
+        'AC-019/AC-027 KlineChart → CandleStickChart 透传 shanghaiIndexData',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -120,7 +121,8 @@ void main() {
         ),
       );
 
-      final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      final candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
       expect(candleChart.shanghaiIndexData, isNotNull);
       expect(candleChart.shanghaiIndexData!.length, 3);
       expect(candleChart.shanghaiIndexData!.first.tradeDate, '2026-06-10');
@@ -152,11 +154,13 @@ void main() {
         ),
       );
 
-      final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      final candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
       expect(candleChart.shanghaiIndexData, isNull);
     });
 
-    testWidgets('AC-019 CandleStickChartPainter 透传 shanghaiIndexData', (tester) async {
+    testWidgets('AC-019 CandleStickChartPainter 透传 shanghaiIndexData',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -174,7 +178,8 @@ void main() {
         ),
       );
 
-      final painter = tester.widget<CandleStickChartPainter>(find.byType(CandleStickChartPainter));
+      final painter = tester.widget<CandleStickChartPainter>(
+          find.byType(CandleStickChartPainter));
       expect(painter.shanghaiIndexData, isNotNull);
       expect(painter.shanghaiIndexData!.length, 3);
     });
@@ -274,7 +279,8 @@ void main() {
         ),
       );
 
-      final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      final candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
       // 验证 4 个 OHLC 字段都传入
       for (final index in candleChart.shanghaiIndexData!) {
         expect(index.open, isNotNull);
@@ -287,8 +293,7 @@ void main() {
     // ─────────────────────────────────────────────
     // 颜色与样式验证（AC-018, BR-004）
     // ─────────────────────────────────────────────
-    testWidgets('AC-018 上证柱线图颜色为浅蓝色 0xFF5DADE2（BR-004）',
-        (tester) async {
+    testWidgets('AC-018 上证柱线图颜色为浅蓝色 0xFF5DADE2（BR-004）', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

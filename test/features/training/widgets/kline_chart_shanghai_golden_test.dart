@@ -55,8 +55,7 @@ void main() {
     ),
   );
 
-  testWidgets('GOLDEN 验证：上证柱线图应出现在 K 线图底部 1/3 区域',
-      (tester) async {
+  testWidgets('GOLDEN 验证：上证柱线图应出现在 K 线图底部 1/3 区域', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -96,7 +95,8 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
 
     // 验证 CandleStickChart 存在并接收了上证数据
-    final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+    final candleChart =
+        tester.widget<CandleStickChart>(find.byType(CandleStickChart));
     expect(candleChart.shanghaiIndexData, isNotNull);
     expect(candleChart.shanghaiIndexData!.length, 30);
   });
@@ -135,7 +135,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+    final candleChart =
+        tester.widget<CandleStickChart>(find.byType(CandleStickChart));
     expect(candleChart.shanghaiIndexData, isNull);
   });
 }

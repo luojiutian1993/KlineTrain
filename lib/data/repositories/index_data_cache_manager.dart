@@ -204,12 +204,19 @@ class IndexDataCacheManager {
       return;
     }
 
+    // B5-v3 修复：智能判断是否需要重新加载
+    if (!_needsReload(startDate, endDate)) {
+      print('✅ [IndexDataCacheManager.preloadAllPeriods] 日期范围已在缓存中，跳过加载');
+      onProgress?.call(5, 5);
+      return;
+    }
+
     _isLoading = true;
     try {
       print(
-          '📊 [IndexDataCacheManager.preloadAllPeriods] 开始预加载五周期: $startDate ~ $endDate');
-      final dailyData = await _getIndexDataRangeFromDb(
-          symbol, 'day', startDate, endDate);
+          '📊 [IndexDataCacheManager.preloadAllPeriods] ★★★ 开始预加载五周期: $startDate ~ $endDate, 当前cacheSize=${_dataCache.length}');
+      final dailyData =
+          await _getIndexDataRangeFromDb(symbol, 'day', startDate, endDate);
       debugAggregateAndCacheAllPeriods(symbol, dailyData, onProgress);
 
       _loadedStartDate = startDate;
@@ -225,13 +232,15 @@ class IndexDataCacheManager {
   Future<IndexModel?> getIndexData(
       String symbol, DateTime date, String period) async {
     final cacheKey = _generateCacheKey(symbol, period, date);
+    final hasCache = _dataCache.containsKey(cacheKey);
 
     print(
-        '🔍 [getIndexData] symbol=$symbol, date=$date, cacheKey=$cacheKey, 缓存包含=${_dataCache.containsKey(cacheKey)}');
+        '🔍 [getIndexData] symbol=$symbol, date=$date, period=$period, cacheKey=$cacheKey, hasCache=$hasCache, cacheSize=${_dataCache.length}');
 
-    if (_dataCache.containsKey(cacheKey)) {
+    if (hasCache) {
       final data = _dataCache[cacheKey];
-      print('🔍 [getIndexData] 缓存命中: $data');
+      print(
+          '🔍 [getIndexData] ★★★ 缓存命中: open=${data?.open}, close=${data?.close}');
       return data;
     }
 
@@ -307,10 +316,11 @@ class IndexDataCacheManager {
   }
 
   void _cacheData(String symbol, IndexModel data) {
-    final cacheKey = _generateCacheKey(
-        symbol, data.period, DateTime.parse(data.tradeDate));
-    if (!_dataCache.containsKey(cacheKey)) {
-      _dataCache[cacheKey] = data;
+    final cacheKey =
+        _generateCacheKey(symbol, data.period, DateTime.parse(data.tradeDate));
+    // 无条件覆盖缓存（换股时需要更新数据）
+    _dataCache[cacheKey] = data;
+    if (!_loadedDates.contains(cacheKey)) {
       _loadedDates.add(cacheKey);
     }
   }
@@ -333,11 +343,12 @@ class IndexDataCacheManager {
 
     if (_amplitudeCache.containsKey(cacheKey)) {
       final cached = _amplitudeCache.get(cacheKey);
-      print('🔍 [calculateAmplitude] 缓存命中: $cached%');
+      print('🔍 [calculateAmplitude] ★★★ 缓存命中: $cached%');
       return cached != null && !cached.isNaN ? cached : null;
     }
 
     print('🔍 [calculateAmplitude] 缓存未命中，开始计算');
+    print('🔍 [calculateAmplitude] _dataCache 大小: ${_dataCache.length}');
 
     final todayData = await getIndexData(symbol, date, period);
     print('🔍 [calculateAmplitude] todayData=$todayData');
@@ -421,6 +432,28 @@ class IndexDataCacheManager {
     _amplitudeCache.clear();
     print(
         '🧹 [IndexDataCacheManager] 清理 symbol=$targetSymbol 的缓存，移除 ${keysToRemove.length} 条数据');
+  }
+
+  /// B5-v3 修复：清理上证指数缓存（换股时调用）
+  /// 因为上证数据的日期范围基于股票数据，换股时必须清理
+  void clearShanghaiIndexCache() {
+    const shPrefix = '000001.XSHG_';
+    final keysToRemove =
+        _dataCache.keys.where((key) => key.startsWith(shPrefix)).toList();
+    for (final key in keysToRemove) {
+      _dataCache.remove(key);
+      _loadedDates.remove(key);
+    }
+    // 清理上证相关的振幅缓存
+    final ampKeysToRemove = _amplitudeCache._cache.keys
+        .where((key) => key.toString().contains('000001.XSHG'))
+        .toList();
+    for (final key in ampKeysToRemove) {
+      _amplitudeCache._cache.remove(key);
+    }
+    _loadedStartDate = null;
+    _loadedEndDate = null;
+    print('🧹 [IndexDataCacheManager] 清理上证指数缓存，移除 ${keysToRemove.length} 条数据');
   }
 
   String _formatDate(DateTime date) {

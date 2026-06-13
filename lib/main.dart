@@ -97,11 +97,11 @@ Future<void> _initializeIndexData() async {
   try {
     print('📥 [Main] 开始检查是否需要导入数据...');
     final importService = IndexDataImportService.instance;
-    
+
     // 检查上证数据是否存在
     final hasIndexData = await importService.hasIndexData();
     print('📥 [Main] hasIndexData: $hasIndexData');
-    
+
     if (!hasIndexData) {
       print('📥 [Main] 上证数据缺失，开始单独导入...');
       appLogger.i('上证数据缺失，开始单独导入...');

@@ -115,6 +115,7 @@ class PeriodKlineBuilder {
     required List<double> precomputedBbi,
     required int currentDayIndex,
     required KlineTimeframe tf,
+    int visibleKlineCount = AppConstants.defaultVisibleKlineCount,
   }) {
     if (allKlineData.isEmpty) {
       return _emptyState();
@@ -227,9 +228,9 @@ class PeriodKlineBuilder {
       tf,
     );
 
-    // 5. 可视窗口自适应
+    // 5. 可视窗口自适应（使用传入的 visibleKlineCount，支持缩放）
     final effectiveVisibleKlineCount = math.min(
-      AppConstants.defaultVisibleKlineCount,
+      visibleKlineCount,
       displayKlineData.length,
     );
     final effectiveVisibleStartIndex = math.max(

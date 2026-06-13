@@ -17,10 +17,10 @@ import 'package:kline_trainer/features/battle/widgets/asset_info_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/indicator_panel.dart';
 import 'package:kline_trainer/features/battle/widgets/kline_chart_container.dart';
 import 'package:kline_trainer/features/battle/widgets/shanghai_index_toggle.dart';
-import 'package:kline_trainer/features/battle/widgets/period_selector.dart';
 import 'package:kline_trainer/features/battle/widgets/trade_amount_sheet.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 class BattleScreen extends ConsumerStatefulWidget {
   final String? initialSymbol;
@@ -202,8 +202,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             children: [
               const StockInfoBar(),
               _buildPeriodSelector(state),
-              // [REQ-055] 多周期K线选择器
-              const PeriodSelector(),
               // [REQ-055] 加载微提示
               _buildPeriodLoadingIndicator(state),
               Expanded(flex: 1, child: KlineChartContainer()),
@@ -390,7 +388,18 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
                     value: p, child: Text(p, style: BattleTypography.period)))
                 .toList(),
             onChanged: (v) {
-              if (v != null) ref.read(battleProvider.notifier).updatePeriod(v);
+              if (v != null) {
+                ref.read(battleProvider.notifier).updatePeriod(v);
+                final tf = switch (v) {
+                  '日K' => KlineTimeframe.day,
+                  '周K' => KlineTimeframe.week,
+                  '月K' => KlineTimeframe.month,
+                  '季K' => KlineTimeframe.quarter,
+                  '年K' => KlineTimeframe.year,
+                  _ => KlineTimeframe.day,
+                };
+                ref.read(battleProvider.notifier).setKlineTimeframe(tf);
+              }
             },
             underline: const SizedBox(),
             style: BattleTypography.period,
@@ -431,9 +440,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
   Widget _buildKlineChart(BattleState state) {
     final notifier = ref.read(battleProvider.notifier);
     // Task-10: 透传上证数据
-    final shanghaiIndexData = state.showShanghaiIndex
-        ? notifier.displayShanghaiIndexData
-        : null;
+    final shanghaiIndexData =
+        state.showShanghaiIndex ? notifier.displayShanghaiIndexData : null;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(

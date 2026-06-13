@@ -14,7 +14,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/data/models/index_model.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
-import 'package:kline_trainer/data/models/trade_point_model.dart' show TradePoint;
+import 'package:kline_trainer/data/models/trade_point_model.dart'
+    show TradePoint;
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/features/battle/providers/battle_provider.dart';
 import 'package:kline_trainer/features/battle/widgets/kline_chart_container.dart';
@@ -30,7 +31,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            battleProvider.overrideWith(() => _StubBattle(showShanghaiIndex: false)),
+            battleProvider
+                .overrideWith(() => _StubBattle(showShanghaiIndex: false)),
           ],
           child: const MaterialApp(
             home: Scaffold(
@@ -41,16 +43,18 @@ void main() {
       );
 
       // 找到 CandleStickChart widget，检查其 shanghaiIndexData 参数
-      final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
-      expect(candleChart.shanghaiIndexData, isNull,
-          reason: '不勾选时不应透传上证数据');
+      final candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      expect(candleChart.shanghaiIndexData, isNull, reason: '不勾选时不应透传上证数据');
     });
 
-    testWidgets('AC-027 勾选时 shanghaiIndexData 透传为 List<IndexModel>', (tester) async {
+    testWidgets('AC-027 勾选时 shanghaiIndexData 透传为 List<IndexModel>',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            battleProvider.overrideWith(() => _StubBattle(showShanghaiIndex: true)),
+            battleProvider
+                .overrideWith(() => _StubBattle(showShanghaiIndex: true)),
           ],
           child: const MaterialApp(
             home: Scaffold(
@@ -60,7 +64,8 @@ void main() {
         ),
       );
 
-      final candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      final candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
       expect(candleChart.shanghaiIndexData, isA<List<IndexModel>>(),
           reason: '勾选时应透传 List<IndexModel>');
     });
@@ -68,7 +73,8 @@ void main() {
     testWidgets('状态切换：不勾选→勾选，shanghaiIndexData 由 null 变为非空', (tester) async {
       final container = ProviderContainer(
         overrides: [
-          battleProvider.overrideWith(() => _StubBattle(showShanghaiIndex: false)),
+          battleProvider
+              .overrideWith(() => _StubBattle(showShanghaiIndex: false)),
         ],
       );
       addTearDown(container.dispose);
@@ -93,7 +99,8 @@ void main() {
       container.read(battleProvider.notifier).toggleShanghaiIndex(true);
       await tester.pumpAndSettle();
 
-      candleChart = tester.widget<CandleStickChart>(find.byType(CandleStickChart));
+      candleChart =
+          tester.widget<CandleStickChart>(find.byType(CandleStickChart));
       expect(candleChart.shanghaiIndexData, isA<List<IndexModel>>(),
           reason: '状态切换后应同步透传');
     });

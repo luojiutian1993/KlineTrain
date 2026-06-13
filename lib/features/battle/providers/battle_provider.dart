@@ -271,9 +271,9 @@ class Battle extends _$Battle {
       // _needsReload 改为"被包含时不重载"避免重复全量加载
       await _preloadShanghaiIndexData(klineData);
 
-      // 使用起始索引计算振幅
-      final shanghaiAmplitude =
-          await _fetchShanghaiAmplitude(klineData, startDayIndex);
+      // 使用起始索引计算振幅（传入 currentSymbol 确保换股时缓存正确失效）
+      final shanghaiAmplitude = await _fetchShanghaiAmplitude(
+          klineData, startDayIndex, currentSymbol);
 
       state = state.copyWith(
         currentSymbol: currentSymbol,
@@ -304,6 +304,8 @@ class Battle extends _$Battle {
         hasAvailableData: true,
         tradePoints: [],
         shanghaiAmplitude: shanghaiAmplitude,
+        // B5-v3 修复：确保换股时上证周期与股票周期同步
+        shanghaiIndexPeriod: '日K',
       );
       print('🔵 [BattleProvider] initializeWithSymbol: 状态更新完成');
     } catch (e, stackTrace) {
@@ -630,8 +632,13 @@ class Battle extends _$Battle {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     // B6 修复：换股时清理旧股票的缓存，避免内存累积导致卡顿
+    // B5-v3 修复：同时清理上证指数缓存，因为上证数据与股票日期范围相关
     if (state.currentSymbol.isNotEmpty) {
+      print('🧹 [_resetAndLoadNewStock] 清理旧股票缓存: ${state.currentSymbol}');
       _indexCacheManager.clearCacheBySymbol(state.currentSymbol);
+      print('🧹 [_resetAndLoadNewStock] 清理上证指数缓存...');
+      _indexCacheManager.clearShanghaiIndexCache(); // 清理上证指数缓存
+      print('🧹 [_resetAndLoadNewStock] 缓存清理完成');
     }
 
     if (retryDepth >= 3) {
@@ -1621,10 +1628,20 @@ class Battle extends _$Battle {
   /// - 不写数据库
   /// - 不触发"换股""条件单""清仓"等业务逻辑
   /// - 不改变 currentDayIndex
+  /// - 同步更新 shanghaiIndexPeriod（修复：上证周期需与股票周期同步）
   void setKlineTimeframe(KlineTimeframe tf) {
     if (state.klineTimeframe == tf) return;
+    // 同步上证周期与股票周期
+    final periodLabel = switch (tf) {
+      KlineTimeframe.day => '日K',
+      KlineTimeframe.week => '周K',
+      KlineTimeframe.month => '月K',
+      KlineTimeframe.quarter => '季K',
+      KlineTimeframe.year => '年K',
+    };
     state = state.copyWith(
       klineTimeframe: tf,
+      shanghaiIndexPeriod: periodLabel,
       isKlineTimeframeLoading: true,
     );
     // 下一帧异步设置 loading=false
@@ -1654,6 +1671,7 @@ class Battle extends _$Battle {
       precomputedBbi: state.precomputedBbi,
       currentDayIndex: state.currentDayIndex,
       tf: state.klineTimeframe,
+      visibleKlineCount: state.visibleKlineCount,
     );
   }
 
@@ -1673,11 +1691,27 @@ class Battle extends _$Battle {
   /// Task-07: 获取当前周期的上证数据
   /// - 根据 state.shanghaiIndexPeriod 映射到 IndexDataCacheManager 的 period
   /// - 同步返回 List<IndexModel>（来自缓存，未命中时返回空列表）
-  /// - 不做可视范围过滤（可视范围由 KlineChartContainer 在渲染时决定）
+  /// - 按可视范围过滤：基于 currentDayIndex 计算对应周期的可见范围
   List<IndexModel> get displayShanghaiIndexData {
     final periodKey = mapDisplayNameToPeriodKey(state.shanghaiIndexPeriod);
     if (periodKey == null) return const [];
-    return _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
+    final allData =
+        _indexCacheManager.getCachedDataByPeriod('000001.XSHG', periodKey);
+    if (allData.isEmpty) return const [];
+
+    // 按可视范围过滤：基于 currentDayIndex 计算对应周期的可见范围
+    // 核心逻辑：用 currentDayIndex 找到对应周期数据中的位置，然后向前取 visibleCount 根
+    final displayState = displayKlineState;
+    final currentDisplayIndex = displayState.currentDisplayIndex;
+    final visibleCount = displayState.effectiveVisibleKlineCount;
+
+    // 计算显示范围的起始索引（确保在数组边界内）
+    final startIndex =
+        (currentDisplayIndex - visibleCount + 1).clamp(0, allData.length);
+    final endIndex = currentDisplayIndex.clamp(0, allData.length) + 1;
+
+    if (startIndex >= endIndex) return const [];
+    return allData.sublist(startIndex, endIndex);
   }
 
   /// Task-07 + Task-13 辅助：显示名 → 缓存周期键映射
@@ -1785,13 +1819,18 @@ class Battle extends _$Battle {
   List<double> get displayBbiData => _getDisplayData(state.precomputedBbi);
 
   Future<double?> _fetchShanghaiAmplitude(
-      List<KlineModel> klineData, int dayIndex) async {
+      List<KlineModel> klineData, int dayIndex,
+      [String? dataVersion]) async {
     if (dayIndex < 0 || dayIndex >= klineData.length) {
       return null;
     }
 
     final currentDate = klineData[dayIndex].dateTime;
     final phase = state.phase;
+    final version = dataVersion ?? state.currentSymbol;
+
+    print(
+        '🔍 [_fetchShanghaiAmplitude] currentDate=$currentDate, phase=$phase, dataVersion=$version');
 
     try {
       // B5-v3 修复：使用 getShanghaiIndexAmplitude 并传入 dataVersion
@@ -1799,8 +1838,9 @@ class Battle extends _$Battle {
       final amplitude = await _indexCacheManager.getShanghaiIndexAmplitude(
         currentDate,
         phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
-        dataVersion: state.currentSymbol, // 股票切换时强制重新计算
+        dataVersion: version,
       );
+      print('🔍 [_fetchShanghaiAmplitude] 计算结果 amplitude=$amplitude%');
       return amplitude;
     } catch (e) {
       print('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
