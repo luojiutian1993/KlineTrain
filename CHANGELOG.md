@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.7.0] - 2026-06-13
+
+### Added
+- feat(battle): 完善战斗Provider和ViewController
+- feat(chart): 优化K线图表显示逻辑
+
+### Changed
+- refactor(battle): 更新战斗Provider方法
+- refactor(chart): 优化周期K线构建器
+
 ## [11.6.0] - 2026-06-13
 
 ### Added
