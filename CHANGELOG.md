@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.5.0] - 2026-06-13
+
+### Added
+- feat(battle): 完善切换股票功能
+- feat(battle): 新增随机起始日期计算器(RandomStartDateCalculator)
+- feat(battle): 优化候选股票池服务(StockCandidatePoolService)
+- feat(battle): 新增战斗状态扩展方法
+
+### Changed
+- refactor(kline): 更新K线仓库和API接口
+- refactor(battle): 更新战斗Provider和ViewController
+- refactor(battle): 更新战斗初始化器逻辑
+
+### Documentation
+- docs: 新增切换股票功能相关文档
+
 ## [11.4.0] - 2026-06-13
 
 ### Added
