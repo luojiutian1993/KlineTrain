@@ -93,14 +93,9 @@ class IndicatorCalculator {
 
     if (closes.isEmpty) return ema;
 
-    double sum = 0;
-    for (int i = 0; i < closes.length; i++) {
-      sum += closes[i];
-      if (i < period) {
-        ema[i] = sum / (i + 1);
-      } else {
-        ema[i] = closes[i] * k + ema[i - 1] * (1 - k);
-      }
+    ema[0] = closes[0];
+    for (int i = 1; i < closes.length; i++) {
+      ema[i] = closes[i] * k + ema[i - 1] * (1 - k);
     }
 
     return ema;
@@ -136,42 +131,21 @@ class IndicatorCalculator {
     final emaFast = calculateEMA(closes, fastPeriod);
     final emaSlow = calculateEMA(closes, slowPeriod);
 
-    final dif = List<double>.filled(data.length, 0.0);
-    for (int i = 0; i < data.length; i++) {
-      if (emaFast[i] != 0.0 && emaSlow[i] != 0.0) {
-        dif[i] = emaFast[i] - emaSlow[i];
-      }
-    }
+    final dif = List<double>.generate(data.length, (i) {
+      return emaFast[i] - emaSlow[i];
+    });
 
     final dea = List<double>.filled(data.length, 0.0);
     final k = 2 / (signalPeriod + 1);
-
-    // 找到第一个非零dif作为起始点
-    int startIndex = 0;
-    while (startIndex < dif.length && dif[startIndex] == 0.0) {
-      startIndex++;
+    
+    dea[0] = dif[0];
+    for (int i = 1; i < data.length; i++) {
+      dea[i] = dif[i] * k + dea[i - 1] * (1 - k);
     }
 
-    if (startIndex + signalPeriod - 1 < dif.length) {
-      // 计算初始DEA
-      double sum = 0;
-      for (int i = startIndex; i < startIndex + signalPeriod; i++) {
-        sum += dif[i];
-      }
-      dea[startIndex + signalPeriod - 1] = sum / signalPeriod;
-
-      // 继续计算后续DEA
-      for (int i = startIndex + signalPeriod; i < dif.length; i++) {
-        dea[i] = dif[i] * k + dea[i - 1] * (1 - k);
-      }
-    }
-
-    final macd = List<double>.filled(data.length, 0.0);
-    for (int i = 0; i < data.length; i++) {
-      if (dea[i] != 0.0) {
-        macd[i] = 2 * (dif[i] - dea[i]);
-      }
-    }
+    final macd = List<double>.generate(data.length, (i) {
+      return 2 * (dif[i] - dea[i]);
+    });
 
     return MACDResult(dif: dif, dea: dea, macd: macd);
   }
@@ -221,24 +195,25 @@ class IndicatorCalculator {
     final d = List<double>.filled(data.length, 50.0);
     final j = List<double>.filled(data.length, 50.0);
 
-    if (data.length < rsvPeriod) {
+    if (data.isEmpty) {
       return KDJResult(k: k, d: d, j: j);
     }
 
     double prevK = 50;
     double prevD = 50;
 
-    for (int i = rsvPeriod - 1; i < data.length; i++) {
+    for (int i = 0; i < data.length; i++) {
       double lowestLow = double.infinity;
       double highestHigh = 0;
 
-      for (int j = i - rsvPeriod + 1; j <= i; j++) {
+      final startIdx = max(0, i - rsvPeriod + 1);
+      for (int j = startIdx; j <= i; j++) {
         lowestLow = min(lowestLow, data[j].low);
         highestHigh = max(highestHigh, data[j].high);
       }
 
       final range = highestHigh - lowestLow;
-      final rsv = range == 0 ? 0 : (data[i].close - lowestLow) / range * 100;
+      final rsv = range == 0 ? 50 : (data[i].close - lowestLow) / range * 100;
 
       final currentK = 2 / 3 * prevK + 1 / 3 * rsv;
       final currentD = 2 / 3 * prevD + 1 / 3 * currentK;
@@ -257,36 +232,30 @@ class IndicatorCalculator {
 
   static RSIResult calculateRSI(List<KlineModel> data, {int period = 14}) {
     final rsi = List<double>.filled(data.length, 50.0);
-    final changes = <double>[];
 
-    for (int i = 1; i < data.length; i++) {
-      changes.add(data[i].close - data[i - 1].close);
-    }
-
-    if (changes.length < period) {
+    if (data.length < 2) {
       return RSIResult(values: rsi);
     }
 
-    for (int i = period; i < changes.length; i++) {
-      double gainSum = 0;
-      double lossSum = 0;
+    double avgGain = 0;
+    double avgLoss = 0;
 
-      for (int j = i - period; j < i; j++) {
-        if (changes[j] > 0) {
-          gainSum += changes[j];
-        } else {
-          lossSum += changes[j].abs();
-        }
+    for (int i = 1; i < data.length; i++) {
+      final change = data[i].close - data[i - 1].close;
+      
+      if (change > 0) {
+        avgGain = (avgGain * (i - 1) + change) / i;
+        avgLoss = (avgLoss * (i - 1)) / i;
+      } else {
+        avgGain = (avgGain * (i - 1)) / i;
+        avgLoss = (avgLoss * (i - 1) + change.abs()) / i;
       }
 
-      final avgGain = gainSum / period;
-      final avgLoss = lossSum / period;
-
       if (avgLoss == 0) {
-        rsi[i + 1] = 100;
+        rsi[i] = 100;
       } else {
         final rs = avgGain / avgLoss;
-        rsi[i + 1] = 100 - 100 / (1 + rs);
+        rsi[i] = 100 - 100 / (1 + rs);
       }
     }
 
@@ -296,15 +265,16 @@ class IndicatorCalculator {
   static WRResult calculateWR(List<KlineModel> data, {int period = 14}) {
     final wr = List<double>.filled(data.length, -50.0);
 
-    if (data.length < period) {
+    if (data.isEmpty) {
       return WRResult(values: wr);
     }
 
-    for (int i = period - 1; i < data.length; i++) {
+    for (int i = 0; i < data.length; i++) {
       double highestHigh = 0;
       double lowestLow = double.infinity;
 
-      for (int j = i - period + 1; j <= i; j++) {
+      final startIdx = max(0, i - period + 1);
+      for (int j = startIdx; j <= i; j++) {
         highestHigh = max(highestHigh, data[j].high);
         lowestLow = min(lowestLow, data[j].low);
       }
@@ -323,24 +293,27 @@ class IndicatorCalculator {
   static CCIResult calculateCCI(List<KlineModel> data, {int period = 14}) {
     final cci = List<double>.filled(data.length, 0.0);
 
-    if (data.length < period) {
+    if (data.isEmpty) {
       return CCIResult(values: cci);
     }
 
-    for (int i = period - 1; i < data.length; i++) {
+    for (int i = 0; i < data.length; i++) {
+      final startIdx = max(0, i - period + 1);
+      final periodSize = i - startIdx + 1;
+
       double tpSum = 0;
-      for (int j = i - period + 1; j <= i; j++) {
+      for (int j = startIdx; j <= i; j++) {
         final tp = (data[j].high + data[j].low + data[j].close) / 3;
         tpSum += tp;
       }
-      final smaTp = tpSum / period;
+      final smaTp = tpSum / periodSize;
 
       double meanDevSum = 0;
-      for (int j = i - period + 1; j <= i; j++) {
+      for (int j = startIdx; j <= i; j++) {
         final tp = (data[j].high + data[j].low + data[j].close) / 3;
         meanDevSum += (tp - smaTp).abs();
       }
-      final meanDev = meanDevSum / period;
+      final meanDev = meanDevSum / periodSize;
 
       final tp = (data[i].high + data[i].low + data[i].close) / 3;
       if (meanDev == 0) {
@@ -379,7 +352,7 @@ class IndicatorCalculator {
     final minusDI = List<double>.filled(data.length, 0.0);
     final adxList = List<double>.filled(data.length, 0.0);
 
-    if (data.length < period + 1) {
+    if (data.length < 2) {
       return DMIResult(plusDI: plusDI, minusDI: minusDI, adx: adxList);
     }
 
@@ -412,16 +385,18 @@ class IndicatorCalculator {
     final List<double> smoothedMinusDM = [];
 
     double sumTR = 0, sumPlusDM = 0, sumMinusDM = 0;
-    for (int i = 0; i < period; i++) {
+    for (int i = 0; i < min(period, trList.length); i++) {
       sumTR += trList[i];
       sumPlusDM += plusDMList[i];
       sumMinusDM += minusDMList[i];
     }
-    smoothedTR.add(sumTR);
-    smoothedPlusDM.add(sumPlusDM);
-    smoothedMinusDM.add(sumMinusDM);
+    if (trList.isNotEmpty) {
+      smoothedTR.add(sumTR);
+      smoothedPlusDM.add(sumPlusDM);
+      smoothedMinusDM.add(sumMinusDM);
+    }
 
-    for (int i = period; i < trList.length; i++) {
+    for (int i = min(period, trList.length); i < trList.length; i++) {
       smoothedTR.add(smoothedTR.last - smoothedTR.last / period + trList[i]);
       smoothedPlusDM.add(
           smoothedPlusDM.last - smoothedPlusDM.last / period + plusDMList[i]);
@@ -430,7 +405,7 @@ class IndicatorCalculator {
           minusDMList[i]);
     }
 
-    for (int i = period - 1; i < smoothedTR.length; i++) {
+    for (int i = 0; i < smoothedTR.length; i++) {
       if (smoothedTR[i] == 0) {
         plusDI[i + 1] = 0;
         minusDI[i + 1] = 0;
@@ -450,12 +425,14 @@ class IndicatorCalculator {
       }
     }
 
-    for (int i = period; i < dxList.length; i++) {
+    for (int i = 0; i < dxList.length; i++) {
+      final startIdx = max(0, i - period + 1);
+      final periodSize = i - startIdx + 1;
       double sumDx = 0;
-      for (int j = i - period + 1; j <= i; j++) {
+      for (int j = startIdx; j <= i; j++) {
         sumDx += dxList[j];
       }
-      adxList[i] = sumDx / period;
+      adxList[i] = sumDx / periodSize;
     }
 
     return DMIResult(plusDI: plusDI, minusDI: minusDI, adx: adxList);
@@ -464,34 +441,72 @@ class IndicatorCalculator {
   static DMAResult calculateDMA(List<KlineModel> data,
       {int shortPeriod = 10, int longPeriod = 50, int signalPeriod = 10}) {
     final closes = data.map((d) => d.close).toList();
-    final shortMA = calculateSMA(closes, shortPeriod);
-    final longMA = calculateSMA(closes, longPeriod);
-
-    final dma = List<double>.filled(data.length, 0.0);
+    
+    final shortMA = List<double>.filled(data.length, 0.0);
+    double shortSum = 0;
     for (int i = 0; i < data.length; i++) {
-      if (shortMA[i] != 0.0 && longMA[i] != 0.0) {
-        dma[i] = shortMA[i] - longMA[i];
-      }
+      shortSum += closes[i];
+      final periodSize = min(i + 1, shortPeriod);
+      shortMA[i] = shortSum / periodSize;
     }
 
-    final ama = calculateSMA(dma, signalPeriod);
+    final longMA = List<double>.filled(data.length, 0.0);
+    double longSum = 0;
+    for (int i = 0; i < data.length; i++) {
+      longSum += closes[i];
+      final periodSize = min(i + 1, longPeriod);
+      longMA[i] = longSum / periodSize;
+    }
+
+    final dma = List<double>.generate(data.length, (i) {
+      return shortMA[i] - longMA[i];
+    });
+
+    final ama = List<double>.filled(data.length, 0.0);
+    double amaSum = 0;
+    for (int i = 0; i < data.length; i++) {
+      amaSum += dma[i];
+      final periodSize = min(i + 1, signalPeriod);
+      ama[i] = amaSum / periodSize;
+    }
 
     return DMAResult(dma: dma, ama: ama);
   }
 
   static BBIResult calculateBBI(List<KlineModel> data) {
     final closes = data.map((d) => d.close).toList();
-    final ma3 = calculateSMA(closes, 3);
-    final ma6 = calculateSMA(closes, 6);
-    final ma12 = calculateSMA(closes, 12);
-    final ma20 = calculateSMA(closes, 20);
-
-    final bbi = List<double>.filled(data.length, 0.0);
+    
+    final ma3 = List<double>.filled(data.length, 0.0);
+    double sum3 = 0;
     for (int i = 0; i < data.length; i++) {
-      if (ma3[i] != 0.0 && ma6[i] != 0.0 && ma12[i] != 0.0 && ma20[i] != 0.0) {
-        bbi[i] = (ma3[i] + ma6[i] + ma12[i] + ma20[i]) / 4;
-      }
+      sum3 += closes[i];
+      ma3[i] = sum3 / min(i + 1, 3);
     }
+
+    final ma6 = List<double>.filled(data.length, 0.0);
+    double sum6 = 0;
+    for (int i = 0; i < data.length; i++) {
+      sum6 += closes[i];
+      ma6[i] = sum6 / min(i + 1, 6);
+    }
+
+    final ma12 = List<double>.filled(data.length, 0.0);
+    double sum12 = 0;
+    for (int i = 0; i < data.length; i++) {
+      sum12 += closes[i];
+      ma12[i] = sum12 / min(i + 1, 12);
+    }
+
+    final ma20 = List<double>.filled(data.length, 0.0);
+    double sum20 = 0;
+    for (int i = 0; i < data.length; i++) {
+      sum20 += closes[i];
+      ma20[i] = sum20 / min(i + 1, 20);
+    }
+
+    final bbi = List<double>.generate(data.length, (i) {
+      return (ma3[i] + ma6[i] + ma12[i] + ma20[i]) / 4;
+    });
 
     return BBIResult(values: bbi);
   }

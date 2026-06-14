@@ -483,12 +483,16 @@ class _BollIndicatorPainter extends CustomPainter {
     final path = Path();
     bool started = false;
 
+    final chartHeightWithPadding = chartHeight * 0.9;
+    final paddingTop = chartHeight * 0.05;
+
     for (int i = 0; i < values.length; i++) {
       final value = values[i];
       if (value.isNaN || value.isInfinite) continue;
 
       final x = i * candleWidth + centerXOffset;
-      final y = chartHeight - ((value - minVal + padding) / (effectiveRange + 2 * padding)) * chartHeight;
+      final normalizedValue = (value - minVal) / effectiveRange;
+      final y = chartHeight - paddingTop - normalizedValue * chartHeightWithPadding;
 
       if (!started) {
         path.moveTo(x, y);
@@ -611,12 +615,16 @@ class _LineIndicatorPainter extends CustomPainter {
     final path = Path();
     bool started = false;
 
+    final chartHeightWithPadding = chartHeight * 0.9;
+    final paddingTop = chartHeight * 0.05;
+
     for (int i = 0; i < values.length; i++) {
       final value = values[i];
       if (value.isNaN || value.isInfinite) continue;
 
       final x = i * candleWidth + centerXOffset;
-      final y = chartHeight - ((value - minVal + padding) / (effectiveRange + 2 * padding)) * chartHeight;
+      final normalizedValue = (value - minVal) / effectiveRange;
+      final y = chartHeight - paddingTop - normalizedValue * chartHeightWithPadding;
 
       if (!started) {
         path.moveTo(x, y);
