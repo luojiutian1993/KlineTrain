@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import '../app_database.dart';
 import '../tables/tables.dart';
-import 'package:logger/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 part 'kline_dao.g.dart';
@@ -371,7 +371,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
   Future<List<Map<String, String>>> getSymbolsWithMinKlineData({
     int minDays = 210,
   }) async {
-    print('🟣🟣🟣 [getSymbolsWithMinKlineData] 开始查询, minDays=$minDays');
+    logService
+        .debug('🟣🟣🟣 [getSymbolsWithMinKlineData] 开始查询, minDays=$minDays');
 
     final query = customSelect(
       '''
@@ -387,7 +388,8 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     );
 
     final results = await query.get();
-    print('🟣🟣🟣 [getSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
+    logService
+        .debug('🟣🟣🟣 [getSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
 
     final stockList = results.map((row) {
       final data = row.data;
@@ -411,7 +413,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     int minDays = 210,
     int count = 10,
   }) async {
-    print(
+    logService.debug(
         '🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 开始查询, minDays=$minDays, count=$count');
 
     final query = customSelect(
@@ -429,7 +431,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     );
 
     final results = await query.get();
-    print(
+    logService.debug(
         '🟣🟣🟣 [getRandomSymbolsWithMinKlineData] 查询结果: ${results.length} 条');
 
     final stockList = results.map((row) {
@@ -490,18 +492,18 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     DateTime startTime,
     DateTime endTime,
   ) async {
-    print('🟣🟣🟣 [6.DAO查询] getKlineDataRange 开始');
+    logService.debug('🟣🟣🟣 [6.DAO查询] getKlineDataRange 开始');
 
     final String normalizedSymbol = _normalizeSymbolForQuery(symbol);
     final String startDateStr = _dateTimeToString(startTime);
     final String endDateStr = _dateTimeToString(endTime);
 
-    print('🟣🟣🟣 [6.DAO查询] 参数详情:');
-    print('🟣🟣🟣   - 原始symbol: $symbol');
-    print('🟣🟣🟣   - 标准化symbol: $normalizedSymbol');
-    print('🟣🟣🟣   - period: $period');
-    print('🟣🟣🟣   - startDate: $startDateStr');
-    print('🟣🟣🟣   - endDate: $endDateStr');
+    logService.debug('🟣🟣🟣 [6.DAO查询] 参数详情:');
+    logService.debug('🟣🟣🟣   - 原始symbol: $symbol');
+    logService.debug('🟣🟣🟣   - 标准化symbol: $normalizedSymbol');
+    logService.debug('🟣🟣🟣   - period: $period');
+    logService.debug('🟣🟣🟣   - startDate: $startDateStr');
+    logService.debug('🟣🟣🟣   - endDate: $endDateStr');
 
     final query = customSelect(
       '''
@@ -533,7 +535,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
       ],
     );
 
-    print('🟣🟣🟣 [6.DAO查询] 执行SQL查询...');
+    logService.debug('🟣🟣🟣 [6.DAO查询] 执行SQL查询...');
     final results = await query.get();
 
     final dataList = results.map((row) {
@@ -556,7 +558,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
       );
     }).toList();
 
-    print('🟣🟣🟣 [6.DAO查询] 查询结果: ${dataList.length} 条');
+    logService.debug('🟣🟣🟣 [6.DAO查询] 查询结果: ${dataList.length} 条');
     return dataList;
   }
 

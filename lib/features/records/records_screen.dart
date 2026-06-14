@@ -9,6 +9,7 @@ import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class RecordsScreen extends ConsumerStatefulWidget {
   const RecordsScreen({super.key});
@@ -85,7 +86,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
   }
 
   void _handleDetail(int sessionId) {
-    print('🔵 [_handleDetail] 跳转到详情: sessionId=$sessionId');
+    logService.debug('🔵 [_handleDetail] 跳转到详情: sessionId=$sessionId');
     context.push('/records/$sessionId/detail');
   }
 
@@ -95,7 +96,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
     final url = '/main?tab=1&mode=replay&sessionId=${session.id}'
         '&symbol=${session.symbol}&market=${session.marketCode}'
         '&date=$startDateStr&_t=$timestamp';
-    print('🔵 [_handleReplay] 跳转URL: $url');
+    logService.debug('🔵 [_handleReplay] 跳转URL: $url');
     context.go(url);
   }
 
@@ -113,7 +114,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
     final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
     final url = '/main?tab=1&mode=newtraining'
         '&entryMode=newTrainingFromReplay&condition=random&_t=$timestamp';
-    print('🔵 [_handleNewTraining] 跳转URL: $url');
+    logService.debug('🔵 [_handleNewTraining] 跳转URL: $url');
     context.go(url);
   }
 

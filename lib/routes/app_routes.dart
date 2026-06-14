@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 import 'package:kline_trainer/features/main/main_tab_page.dart';
 import 'package:kline_trainer/features/home/home_screen.dart';
@@ -142,11 +143,11 @@ class AppRoutes {
                   ? subMarketsStr.split(',').toList()
                   : null;
 
-          print(
+          logService.debug(
               '🟢 [路由 /main] tab=$tabIndex, mode=$mode, sessionId=$sessionId, symbol=$symbol, entryMode=${entryMode.name}');
 
           if (tabIndex == 1 && (symbol.isNotEmpty || isReplayMode)) {
-            print('🟢 [路由 /main] 创建MainTabPage with battleParams');
+            logService.debug('🟢 [路由 /main] 创建MainTabPage with battleParams');
             final battleParams = BattleScreenParams(
               symbol: symbol,
               name: name,
@@ -191,9 +192,9 @@ class AppRoutes {
         path: battle,
         name: 'battle',
         builder: (context, state) {
-          print('🟢🟢🟢 [2.路由解析] 开始解析battle路由');
-          print('🟢🟢🟢 [2.路由解析] state.uri: ${state.uri}');
-          print(
+          logService.debug('🟢🟢🟢 [2.路由解析] 开始解析battle路由');
+          logService.debug('🟢🟢🟢 [2.路由解析] state.uri: ${state.uri}');
+          logService.debug(
               '🟢🟢🟢 [2.路由解析] state.uri.queryParameters: ${state.uri.queryParameters}');
 
           final symbol = state.uri.queryParameters['symbol'] ?? '';
@@ -203,12 +204,12 @@ class AppRoutes {
           final DateTime? trainingStartDate =
               dateStr.isNotEmpty ? DateTime.tryParse(dateStr) : null;
 
-          print('🟢🟢🟢 [2.路由解析] 解析结果:');
-          print('🟢🟢🟢   - symbol: $symbol');
-          print('🟢🟢🟢   - name: $name');
-          print('🟢🟢🟢   - market: $market');
-          print('🟢🟢🟢   - dateStr: $dateStr');
-          print('🟢🟢🟢   - trainingStartDate: $trainingStartDate');
+          logService.debug('🟢🟢🟢 [2.路由解析] 解析结果:');
+          logService.debug('🟢🟢🟢   - symbol: $symbol');
+          logService.debug('🟢🟢🟢   - name: $name');
+          logService.debug('🟢🟢🟢   - market: $market');
+          logService.debug('🟢🟢🟢   - dateStr: $dateStr');
+          logService.debug('🟢🟢🟢   - trainingStartDate: $trainingStartDate');
 
           return BattleScreen(
             initialSymbol: symbol,

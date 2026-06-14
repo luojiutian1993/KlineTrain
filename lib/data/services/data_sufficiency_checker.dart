@@ -1,9 +1,6 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'package:kline_trainer/data/database/daos/holiday_dao.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class DataSufficiencyResult {
   final bool isSufficient;
@@ -31,7 +28,7 @@ class DataSufficiencyChecker {
     required int requiredTradingDays,
   }) async {
     if (data.isEmpty) {
-      print('⚠️ [DataSufficiencyChecker] 无数据');
+      logService.debug('⚠️ [DataSufficiencyChecker] 无数据');
       return DataSufficiencyResult(
         isSufficient: false,
         reason: '无数据',
@@ -47,11 +44,11 @@ class DataSufficiencyChecker {
         await _holidayDao.countTradingDays(firstDate, lastDate);
     final isSufficient = actualTradingDays >= requiredTradingDays;
 
-    print('🔵 [DataSufficiencyChecker] 检查结果:');
-    print('  - 数据范围: $firstDate ~ $lastDate');
-    print('  - 实际交易日: $actualTradingDays');
-    print('  - 需求交易日: $requiredTradingDays');
-    print('  - 是否充足: $isSufficient');
+    logService.debug('🔵 [DataSufficiencyChecker] 检查结果:');
+    logService.debug('  - 数据范围: $firstDate ~ $lastDate');
+    logService.debug('  - 实际交易日: $actualTradingDays');
+    logService.debug('  - 需求交易日: $requiredTradingDays');
+    logService.debug('  - 是否充足: $isSufficient');
 
     return DataSufficiencyResult(
       isSufficient: isSufficient,

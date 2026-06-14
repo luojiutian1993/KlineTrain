@@ -322,10 +322,6 @@ class PeriodKlineBuilder {
           math.max(
               0, filteredDisplayKlineData.length - effectiveVisibleKlineCount),
         );
-        // [Debug] 日线滑动日志
-        // ignore: avoid_print
-        print(
-            '[PeriodKlineBuilder] 日线滑动: visibleStartIndexOverride=$visibleStartIndexOverride, effectiveVisibleStartIndex=$effectiveVisibleStartIndex');
       } else {
         // 周/月/季/年线：日线索引 → 日线日期 → 周期K线索引
         // [Bug-Fix] 添加边界检查，防止数组越界
@@ -347,10 +343,6 @@ class PeriodKlineBuilder {
         0,
         filteredDisplayKlineData.length - effectiveVisibleKlineCount,
       );
-      // [Debug] 缩放日志
-      // ignore: avoid_print
-      print(
-          '[PeriodKlineBuilder] 缩放: effectiveVisibleStartIndex=$effectiveVisibleStartIndex, filteredDisplayKlineCount=${filteredDisplayKlineData.length}');
     }
 
     return DisplayKlineState(
@@ -573,13 +565,6 @@ class PeriodKlineBuilder {
     if (tf == KlineTimeframe.day) return dailyVolumes;
     if (dailyVolumes.isEmpty) return [];
 
-    // [Debug] 日志检查聚合逻辑
-    // ignore: avoid_print
-    if (tf != KlineTimeframe.day) {
-      print(
-          '[PeriodKlineBuilder] _pickLastValueOfPeriodVolumes: tf=$tf, daily.length=${daily.length}, display.length=${display.length}, dailyVolumes.length=${dailyVolumes.length}');
-    }
-
     final result = <VolumeData>[];
     int dayIdx = 0;
 
@@ -597,19 +582,6 @@ class PeriodKlineBuilder {
       } else if (dailyVolumes.isNotEmpty) {
         result.add(dailyVolumes.last);
       }
-
-      // [Debug] 每10个输出一次日志
-      if (i % 10 == 0 || i == display.length - 1) {
-        // ignore: avoid_print
-        print(
-            '[PeriodKlineBuilder] Volumes[$i]: displayDate=${display[i].dateTime}, dayIdx=$dayIdx, dailyDate=${dayIdx < daily.length ? daily[dayIdx].dateTime : "N/A"}');
-      }
-    }
-
-    // [Debug] 日志检查结果
-    // ignore: avoid_print
-    if (tf != KlineTimeframe.day) {
-      print('[PeriodKlineBuilder] Volumes: result.length=${result.length}');
     }
 
     return result;

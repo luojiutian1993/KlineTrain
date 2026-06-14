@@ -1,7 +1,3 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/daos/holiday_dao.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
@@ -10,6 +6,7 @@ import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/trading_day_calculator.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/services/training_config_service.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class StockSelectionResult {
   final String? symbol;
@@ -54,11 +51,11 @@ class StockSelector {
     final symbols = symbolsData.map((s) => s.symbol).toList();
 
     for (final symbol in symbols) {
-      print('🔵 [StockSelector] 检查股票: $symbol');
+      logService.debug('🔵 [StockSelector] 检查股票: $symbol');
 
       final data = await _loadKlineDataForSymbol(symbol, preferredStartDate);
       if (data.isEmpty) {
-        print('⚠️ [StockSelector] 股票 $symbol 无数据');
+        logService.debug('⚠️ [StockSelector] 股票 $symbol 无数据');
         continue;
       }
 
@@ -68,10 +65,10 @@ class StockSelector {
       );
 
       if (sufficiencyCheck.isSufficient) {
-        print('✅ [StockSelector] 找到数据充足的股票: $symbol');
-        print('  - 可用交易日: ${sufficiencyCheck.availableDays}');
-        print('  - 需求交易日: ${sufficiencyCheck.requiredDays}');
-        print('  - 自动选择: ${preferredStartDate == null}');
+        logService.debug('✅ [StockSelector] 找到数据充足的股票: $symbol');
+        logService.debug('  - 可用交易日: ${sufficiencyCheck.availableDays}');
+        logService.debug('  - 需求交易日: ${sufficiencyCheck.requiredDays}');
+        logService.debug('  - 自动选择: ${preferredStartDate == null}');
 
         return StockSelectionResult(
           symbol: symbol,
@@ -80,12 +77,12 @@ class StockSelector {
           isAutoSelected: preferredStartDate == null,
         );
       } else {
-        print(
+        logService.debug(
             '⚠️ [StockSelector] 股票 $symbol 数据不足，可用: ${sufficiencyCheck.availableDays}，需求: ${sufficiencyCheck.requiredDays}');
       }
     }
 
-    print('🔴 [StockSelector] 没有找到数据充足的股票');
+    logService.debug('🔴 [StockSelector] 没有找到数据充足的股票');
 
     return StockSelectionResult(
       symbol: null,

@@ -5,6 +5,7 @@
 import 'dart:collection';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import '../models/index_model.dart';
 import '../database/database_service.dart';
 
@@ -195,25 +196,27 @@ class IndexDataCacheManager {
     void Function(int loaded, int total)? onProgress,
   }) async {
     if (_isLoading) {
-      print('⚠️ [IndexDataCacheManager.preloadAllPeriods] 预加载正在进行中，跳过');
+      logService
+          .debug('⚠️ [IndexDataCacheManager.preloadAllPeriods] 预加载正在进行中，跳过');
       return;
     }
     if (startDate.isAfter(endDate)) {
-      print(
+      logService.debug(
           '⚠️ [IndexDataCacheManager.preloadAllPeriods] 无效日期范围: $startDate > $endDate，跳过');
       return;
     }
 
     // B5-v3 修复：智能判断是否需要重新加载
     if (!_needsReload(startDate, endDate)) {
-      print('✅ [IndexDataCacheManager.preloadAllPeriods] 日期范围已在缓存中，跳过加载');
+      logService
+          .debug('✅ [IndexDataCacheManager.preloadAllPeriods] 日期范围已在缓存中，跳过加载');
       onProgress?.call(5, 5);
       return;
     }
 
     _isLoading = true;
     try {
-      print(
+      logService.debug(
           '📊 [IndexDataCacheManager.preloadAllPeriods] ★★★ 开始预加载五周期: $startDate ~ $endDate, 当前cacheSize=${_dataCache.length}');
       final dailyData =
           await _getIndexDataRangeFromDb(symbol, 'day', startDate, endDate);
@@ -221,9 +224,9 @@ class IndexDataCacheManager {
 
       _loadedStartDate = startDate;
       _loadedEndDate = endDate;
-      print('✅ [IndexDataCacheManager.preloadAllPeriods] 五周期预加载完成');
+      logService.debug('✅ [IndexDataCacheManager.preloadAllPeriods] 五周期预加载完成');
     } catch (e) {
-      print('❌ [IndexDataCacheManager.preloadAllPeriods] 预加载失败: $e');
+      logService.debug('❌ [IndexDataCacheManager.preloadAllPeriods] 预加载失败: $e');
     } finally {
       _isLoading = false;
     }
@@ -234,19 +237,19 @@ class IndexDataCacheManager {
     final cacheKey = _generateCacheKey(symbol, period, date);
     final hasCache = _dataCache.containsKey(cacheKey);
 
-    print(
+    logService.debug(
         '🔍 [getIndexData] symbol=$symbol, date=$date, period=$period, cacheKey=$cacheKey, hasCache=$hasCache, cacheSize=${_dataCache.length}');
 
     if (hasCache) {
       final data = _dataCache[cacheKey];
-      print(
+      logService.debug(
           '🔍 [getIndexData] ★★★ 缓存命中: open=${data?.open}, close=${data?.close}');
       return data;
     }
 
-    print('🔍 [getIndexData] 缓存未命中，查询数据库');
+    logService.debug('🔍 [getIndexData] 缓存未命中，查询数据库');
     final data = await _getIndexDataFromDb(symbol, period, date);
-    print('🔍 [getIndexData] 数据库返回: $data');
+    logService.debug('🔍 [getIndexData] 数据库返回: $data');
     if (data != null) {
       _cacheData(symbol, data);
     }
@@ -262,12 +265,13 @@ class IndexDataCacheManager {
     void Function(int loaded, int total)? onProgress,
   }) async {
     if (_isLoading) {
-      print('⚠️ [IndexDataCacheManager] 预加载正在进行中，跳过');
+      logService.debug('⚠️ [IndexDataCacheManager] 预加载正在进行中，跳过');
       return;
     }
 
     if (_needsReload(startDate, endDate)) {
-      print('📊 [IndexDataCacheManager] 开始预加载指数数据: $startDate ~ $endDate');
+      logService
+          .debug('📊 [IndexDataCacheManager] 开始预加载指数数据: $startDate ~ $endDate');
 
       _isLoading = true;
 
@@ -286,15 +290,16 @@ class IndexDataCacheManager {
         _loadedStartDate = startDate;
         _loadedEndDate = endDate;
 
-        print('✅ [IndexDataCacheManager] 指数数据预加载完成，共 ${dataList.length} 条');
-        print('📈 [IndexDataCacheManager] 缓存统计: ${getCacheStats()}');
+        logService.debug(
+            '✅ [IndexDataCacheManager] 指数数据预加载完成，共 ${dataList.length} 条');
+        logService.debug('📈 [IndexDataCacheManager] 缓存统计: ${getCacheStats()}');
       } catch (e) {
-        print('❌ [IndexDataCacheManager] 预加载失败: $e');
+        logService.debug('❌ [IndexDataCacheManager] 预加载失败: $e');
       } finally {
         _isLoading = false;
       }
     } else {
-      print('✅ [IndexDataCacheManager] 指数数据已在缓存范围内，跳过预加载');
+      logService.debug('✅ [IndexDataCacheManager] 指数数据已在缓存范围内，跳过预加载');
     }
   }
 
@@ -338,23 +343,24 @@ class IndexDataCacheManager {
         ? '$symbol|$period|$dateStr|$phase|$dataVersion'
         : '$symbol|$period|$dateStr|$phase';
 
-    print(
+    logService.debug(
         '🔍 [calculateAmplitude] symbol=$symbol, date=$dateStr, phase=$phase, dataVersion=$dataVersion, cacheKey=$cacheKey');
 
     if (_amplitudeCache.containsKey(cacheKey)) {
       final cached = _amplitudeCache.get(cacheKey);
-      print('🔍 [calculateAmplitude] ★★★ 缓存命中: $cached%');
+      logService.debug('🔍 [calculateAmplitude] ★★★ 缓存命中: $cached%');
       return cached != null && !cached.isNaN ? cached : null;
     }
 
-    print('🔍 [calculateAmplitude] 缓存未命中，开始计算');
-    print('🔍 [calculateAmplitude] _dataCache 大小: ${_dataCache.length}');
+    logService.debug('🔍 [calculateAmplitude] 缓存未命中，开始计算');
+    logService
+        .debug('🔍 [calculateAmplitude] _dataCache 大小: ${_dataCache.length}');
 
     final todayData = await getIndexData(symbol, date, period);
-    print('🔍 [calculateAmplitude] todayData=$todayData');
+    logService.debug('🔍 [calculateAmplitude] todayData=$todayData');
     if (todayData == null) {
       _amplitudeCache.put(cacheKey, double.nan);
-      print('🔍 [calculateAmplitude] todayData为null，返回null');
+      logService.debug('🔍 [calculateAmplitude] todayData为null，返回null');
       return null;
     }
 
@@ -366,40 +372,40 @@ class IndexDataCacheManager {
       if (prevDateStr != null) {
         final prevDate = DateTime.parse(prevDateStr);
         final prevCacheKey = _generateCacheKey(symbol, period, prevDate);
-        print(
+        logService.debug(
             '🔍 [calculateAmplitude] 查找前一天缓存: $prevCacheKey, 缓存包含=${_dataCache.containsKey(prevCacheKey)}');
         if (_dataCache.containsKey(prevCacheKey)) {
           prevData = _dataCache[prevCacheKey];
         }
       }
       if (prevData == null) {
-        print('🔍 [calculateAmplitude] 前一天缓存未找到，查询数据库');
+        logService.debug('🔍 [calculateAmplitude] 前一天缓存未找到，查询数据库');
         prevData = await _getPreviousIndexData(symbol, period, date);
       }
 
-      print('🔍 [calculateAmplitude] prevData=$prevData');
+      logService.debug('🔍 [calculateAmplitude] prevData=$prevData');
       if (prevData == null || prevData.close == 0) {
         amplitude = 0.0;
-        print('🔍 [calculateAmplitude] prevData无效，返回0.0');
+        logService.debug('🔍 [calculateAmplitude] prevData无效，返回0.0');
       } else {
         amplitude = (todayData.open - prevData.close) / prevData.close * 100;
-        print(
+        logService.debug(
             '🔍 [calculateAmplitude] 计算opening振幅: ($todayData.open - $prevData.close) / $prevData.close * 100 = $amplitude%');
       }
     } else {
-      print(
+      logService.debug(
           '🔍 [calculateAmplitude] closing模式: open=${todayData.open}, close=${todayData.close}');
       if (todayData.open == 0) {
         amplitude = 0.0;
       } else {
         amplitude = (todayData.close - todayData.open) / todayData.open * 100;
-        print(
+        logService.debug(
             '🔍 [calculateAmplitude] 计算closing振幅: ($todayData.close - $todayData.open) / $todayData.open * 100 = $amplitude%');
       }
     }
 
     _amplitudeCache.put(cacheKey, amplitude);
-    print('🔍 [calculateAmplitude] 最终结果: $amplitude%');
+    logService.debug('🔍 [calculateAmplitude] 最终结果: $amplitude%');
 
     return amplitude;
   }
@@ -416,7 +422,7 @@ class IndexDataCacheManager {
     _amplitudeCache.clear();
     _loadedStartDate = null;
     _loadedEndDate = null;
-    print('🧹 [IndexDataCacheManager] 缓存已清除');
+    logService.debug('🧹 [IndexDataCacheManager] 缓存已清除');
   }
 
   /// 按 symbol 清理缓存（换股时调用，避免内存累积）
@@ -430,7 +436,7 @@ class IndexDataCacheManager {
     }
     // 清理与该 symbol 相关的振幅缓存
     _amplitudeCache.clear();
-    print(
+    logService.debug(
         '🧹 [IndexDataCacheManager] 清理 symbol=$targetSymbol 的缓存，移除 ${keysToRemove.length} 条数据');
   }
 
@@ -453,7 +459,8 @@ class IndexDataCacheManager {
     }
     _loadedStartDate = null;
     _loadedEndDate = null;
-    print('🧹 [IndexDataCacheManager] 清理上证指数缓存，移除 ${keysToRemove.length} 条数据');
+    logService.debug(
+        '🧹 [IndexDataCacheManager] 清理上证指数缓存，移除 ${keysToRemove.length} 条数据');
   }
 
   String _formatDate(DateTime date) {
@@ -477,7 +484,7 @@ class IndexDataCacheManager {
       final result = await dbService.getIndexData(symbol, period, date);
       return result;
     } catch (e) {
-      print('❌ [IndexDataCacheManager] 从数据库获取指数数据失败: $e');
+      logService.debug('❌ [IndexDataCacheManager] 从数据库获取指数数据失败: $e');
       return null;
     }
   }
@@ -494,7 +501,7 @@ class IndexDataCacheManager {
           await dbService.getIndexDataRange(symbol, period, startDate, endDate);
       return result;
     } catch (e) {
-      print('❌ [IndexDataCacheManager] 从数据库获取指数数据范围失败: $e');
+      logService.debug('❌ [IndexDataCacheManager] 从数据库获取指数数据范围失败: $e');
       return [];
     }
   }
@@ -506,7 +513,7 @@ class IndexDataCacheManager {
       final result = await dbService.getPreviousIndexData(symbol, period, date);
       return result;
     } catch (e) {
-      print('❌ [IndexDataCacheManager] 从数据库获取前一天指数数据失败: $e');
+      logService.debug('❌ [IndexDataCacheManager] 从数据库获取前一天指数数据失败: $e');
       return null;
     }
   }

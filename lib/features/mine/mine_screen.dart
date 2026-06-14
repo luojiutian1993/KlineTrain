@@ -6,7 +6,7 @@ import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/providers/user_provider.dart';
 import 'package:kline_trainer/providers/auth_provider.dart';
 import 'package:kline_trainer/data/models/user_model.dart';
-import 'package:kline_trainer/shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'package:kline_trainer/shared/constants/app_colors.dart';
 
 class MineScreen extends ConsumerStatefulWidget {
@@ -148,10 +148,10 @@ class _MineScreenState extends ConsumerState<MineScreen>
     final currentUser = ref.watch(currentUserNotifierProvider);
 
     if (currentUser != null) {
-      appLogger.d(
+      logService.debug(
           '[MineScreen] build: 显示用户 phone=${currentUser.phone}, nickname=${currentUser.nickname}');
     } else {
-      appLogger.d('[MineScreen] build: currentUser 为 null');
+      logService.debug('[MineScreen] build: currentUser 为 null');
     }
 
     return Scaffold(

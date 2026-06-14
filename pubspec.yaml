@@ -45,6 +45,10 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
 
+  # 监控
+  sentry: ^8.0.0
+  sentry_flutter: ^8.0.0
+
   # UI组件
   flutter_svg: ^2.0.0
   cupertino_icons: ^1.0.6

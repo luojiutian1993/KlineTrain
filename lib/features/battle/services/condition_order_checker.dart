@@ -42,6 +42,7 @@ import 'package:kline_trainer/features/battle/models/grid_level.dart';
 import 'package:kline_trainer/features/battle/providers/battle_trading_service.dart';
 import 'package:kline_trainer/features/battle/services/grid_json_codec.dart';
 import 'package:kline_trainer/shared/constants/app_strings.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 网格交易手续费倍数（含买入手续费）
 /// 1.0003 与现有 manual 买卖 1.0003 保持一致
@@ -133,7 +134,7 @@ class ConditionOrderChecker {
         summary = summary.merge(orderSummary);
       } catch (e) {
         // 防御性：单条条件单异常不影响其他条件单
-        print('🔴 [ConditionOrderChecker] 条件单 ${order.id} 异常: $e');
+        logService.debug('🔴 [ConditionOrderChecker] 条件单 ${order.id} 异常: $e');
         continue;
       }
     }
@@ -161,7 +162,7 @@ class ConditionOrderChecker {
     try {
       levels = GridJsonCodec.decodeLevels(levelsJson);
     } catch (e) {
-      print('🔴 [ConditionOrderChecker] parameters JSON 解析失败 orderId=${order.id}');
+      logService.debug('🔴 [ConditionOrderChecker] parameters JSON 解析失败 orderId=${order.id}');
       return GridExecutionSummary.empty;
     }
 
@@ -271,7 +272,7 @@ class ConditionOrderChecker {
               ),
             );
       } catch (e) {
-        print('🔴 [ConditionOrderChecker] 写入 trades 失败: $e');
+        logService.debug('🔴 [ConditionOrderChecker] 写入 trades 失败: $e');
         // 继续：不影响其他档位
       }
     }
@@ -372,7 +373,7 @@ class ConditionOrderChecker {
           level.quantity.toDouble(),
         );
         if (!result.$1 || result.$6 == null) {
-          print('🔴 [ConditionOrderChecker] buy 执行失败: ${result.$1}');
+          logService.debug('🔴 [ConditionOrderChecker] buy 执行失败: ${result.$1}');
           return null;
         }
         // 构建新 state 并写入 BattleProvider
@@ -385,7 +386,7 @@ class ConditionOrderChecker {
         );
         stateSetter(newState);
 
-        print('🔵 [ConditionOrderChecker] 买入成交: 价=${level.price} × ${level.quantity}股, '
+        logService.debug('🔵 [ConditionOrderChecker] 买入成交: 价=${level.price} × ${level.quantity}股, '
             '新余额=${result.$2.toStringAsFixed(2)}, '
             '新持仓=${result.$3.toStringAsFixed(2)}股, '
             '新成本=${result.$4.toStringAsFixed(2)}');
@@ -410,7 +411,7 @@ class ConditionOrderChecker {
           level.quantity.toDouble(),
         );
         if (!result.$1 || result.$7 == null) {
-          print('🔴 [ConditionOrderChecker] sell 执行失败: ${result.$1}');
+          logService.debug('🔴 [ConditionOrderChecker] sell 执行失败: ${result.$1}');
           return null;
         }
         // 构建新 state 并写入 BattleProvider
@@ -425,7 +426,7 @@ class ConditionOrderChecker {
         );
         stateSetter(newState);
 
-        print('🔵 [ConditionOrderChecker] 卖出成交: 价=${level.price} × ${level.quantity}股, '
+        logService.debug('🔵 [ConditionOrderChecker] 卖出成交: 价=${level.price} × ${level.quantity}股, '
             '利润=${result.$6.toStringAsFixed(2)}, '
             '新余额=${result.$2.toStringAsFixed(2)}, '
             '新持仓=${result.$3.toStringAsFixed(2)}股, '
@@ -446,7 +447,7 @@ class ConditionOrderChecker {
         );
       }
     } catch (e) {
-      print('🔴 [ConditionOrderChecker] _executeTrade 异常: $e');
+      logService.debug('🔴 [ConditionOrderChecker] _executeTrade 异常: $e');
       return null;
     }
   }

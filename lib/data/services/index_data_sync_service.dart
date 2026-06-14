@@ -1,12 +1,9 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'dart:math';
 import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import '../database/tables/tables.dart';
 import '../database/database_service.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class IndexDataSyncService {
   final AppDatabase _db;
@@ -17,11 +14,11 @@ class IndexDataSyncService {
   Future<void> initIndexData() async {
     final existingCount = await _checkExistingIndexData();
     if (existingCount > 0) {
-      print('✅ [IndexDataSyncService] 指数数据已存在，跳过初始化');
+      logService.debug('✅ [IndexDataSyncService] 指数数据已存在，跳过初始化');
       return;
     }
 
-    print('📊 [IndexDataSyncService] 开始初始化上证指数数据...');
+    logService.debug('📊 [IndexDataSyncService] 开始初始化上证指数数据...');
 
     final shanghaiIndexData = _generateShanghaiIndexData();
     
@@ -30,9 +27,9 @@ class IndexDataSyncService {
         batch.insertAllOnConflictUpdate(_db.indexData, shanghaiIndexData);
       });
       
-      print('✅ [IndexDataSyncService] 上证指数数据初始化完成，共 ${shanghaiIndexData.length} 条');
+      logService.debug('✅ [IndexDataSyncService] 上证指数数据初始化完成，共 ${shanghaiIndexData.length} 条');
     } else {
-      print('⚠️ [IndexDataSyncService] 没有生成指数数据');
+      logService.debug('⚠️ [IndexDataSyncService] 没有生成指数数据');
     }
   }
 
@@ -44,7 +41,7 @@ class IndexDataSyncService {
       ).getSingle();
       return result.data['count'] as int? ?? 0;
     } catch (e) {
-      print('⚠️ [IndexDataSyncService] 检查指数数据失败，可能表不存在: $e');
+      logService.debug('⚠️ [IndexDataSyncService] 检查指数数据失败，可能表不存在: $e');
       return 0;
     }
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import '../cache/cache.dart';
 import './redis_cache_service.dart';
 
@@ -37,7 +38,7 @@ class CacheManager {
         await _secondaryCache!.set(key, value, ttl: ttl);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to sync to secondary cache: $e');
+          logService.debug('Failed to sync to secondary cache: $e');
         }
       }
     }
@@ -58,7 +59,7 @@ class CacheManager {
         }
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to get from secondary cache: $e');
+          logService.debug('Failed to get from secondary cache: $e');
         }
       }
     }
@@ -74,7 +75,7 @@ class CacheManager {
         await _secondaryCache!.remove(key);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to remove from secondary cache: $e');
+          logService.debug('Failed to remove from secondary cache: $e');
         }
       }
     }
@@ -88,7 +89,7 @@ class CacheManager {
         await _secondaryCache!.clear();
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to clear secondary cache: $e');
+          logService.debug('Failed to clear secondary cache: $e');
         }
       }
     }
@@ -103,7 +104,7 @@ class CacheManager {
         return await _secondaryCache!.exists(key);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to check existence in secondary cache: $e');
+          logService.debug('Failed to check existence in secondary cache: $e');
         }
       }
     }
@@ -125,7 +126,7 @@ class CacheManager {
         await _secondaryCache!.setWithNamespace(namespace, key, value, ttl: ttl);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to sync to secondary cache: $e');
+          logService.debug('Failed to sync to secondary cache: $e');
         }
       }
     }
@@ -146,7 +147,7 @@ class CacheManager {
         }
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to get from secondary cache: $e');
+          logService.debug('Failed to get from secondary cache: $e');
         }
       }
     }
@@ -162,7 +163,7 @@ class CacheManager {
         await _secondaryCache!.removeWithNamespace(namespace, key);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to remove from secondary cache: $e');
+          logService.debug('Failed to remove from secondary cache: $e');
         }
       }
     }
@@ -176,7 +177,7 @@ class CacheManager {
         await _secondaryCache!.clearNamespace(namespace);
       } catch (e) {
         if (kDebugMode) {
-          print('Failed to clear namespace from secondary cache: $e');
+          logService.debug('Failed to clear namespace from secondary cache: $e');
         }
       }
     }

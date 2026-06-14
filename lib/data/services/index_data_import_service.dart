@@ -1,7 +1,3 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -10,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/app_database.dart';
 import '../database/database_service.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 数据导入服务
 /// 使用SQLite ATTACH命令高效复制数据表，处理表结构差异
@@ -47,7 +44,7 @@ class IndexDataImportService {
       // 任一表为空都需要导入
       return klineCount == 0 || indexCount == 0;
     } catch (e) {
-      print('❌ [IndexDataImportService] 检查数据失败: $e');
+      logService.debug('❌ [IndexDataImportService] 检查数据失败: $e');
       return true;
     }
   }
@@ -55,12 +52,12 @@ class IndexDataImportService {
   /// 从assets导入所有数据表（使用ATTACH高效复制）
   Future<void> importFromAssets() async {
     if (_hasImported) {
-      print('✅ [IndexDataImportService] 数据已导入过，跳过');
+      logService.debug('✅ [IndexDataImportService] 数据已导入过，跳过');
       return;
     }
 
     try {
-      print('📤 [IndexDataImportService] 开始从assets导入数据...');
+      logService.debug('📤 [IndexDataImportService] 开始从assets导入数据...');
 
       final ByteData data =
           await rootBundle.load('assets/data/stock_data/stock_data.db');
@@ -72,21 +69,22 @@ class IndexDataImportService {
       final tempFile = File(tempDbPath);
       await tempFile.writeAsBytes(bytes);
 
-      print('📦 [IndexDataImportService] 临时数据库已创建: $tempDbPath');
-      print('📦 [IndexDataImportService] 临时数据库大小: ${bytes.length} bytes');
+      logService.debug('📦 [IndexDataImportService] 临时数据库已创建: $tempDbPath');
+      logService
+          .debug('📦 [IndexDataImportService] 临时数据库大小: ${bytes.length} bytes');
 
       final tempDb = sqlite3.open(tempDbPath);
 
       final db = DatabaseService.instance.db as AppDatabase;
       final appDbPath = await _getAppDatabasePath();
-      print('📦 [IndexDataImportService] 应用数据库路径: $appDbPath');
+      logService.debug('📦 [IndexDataImportService] 应用数据库路径: $appDbPath');
 
       final appDb = sqlite3.open(appDbPath);
 
       try {
         appDb.execute('ATTACH DATABASE "$tempDbPath" AS source');
 
-        print('📊 [IndexDataImportService] 开始复制markets表...');
+        logService.debug('📊 [IndexDataImportService] 开始复制markets表...');
         appDb.execute('''
           INSERT OR REPLACE INTO markets (id, code, name, description, currency, enabled, sort_order, created_at, updated_at)
           SELECT id, code, name, '' as description, currency, enabled, sort_order, created_at, updated_at
@@ -94,9 +92,10 @@ class IndexDataImportService {
         ''');
         final marketsCount =
             appDb.select('SELECT COUNT(*) FROM markets').first[0];
-        print('✅ [IndexDataImportService] markets表复制完成: $marketsCount 条');
+        logService
+            .debug('✅ [IndexDataImportService] markets表复制完成: $marketsCount 条');
 
-        print('📊 [IndexDataImportService] 开始复制symbols表...');
+        logService.debug('📊 [IndexDataImportService] 开始复制symbols表...');
         appDb.execute('''
           INSERT OR REPLACE INTO symbols (id, symbol, name, market_code, industry, sector, last_price, change, lot_size, min_tick, enabled, created_at, updated_at)
           SELECT id, symbol, name, market_code, 
@@ -113,12 +112,15 @@ class IndexDataImportService {
         ''');
         final symbolsCount =
             appDb.select('SELECT COUNT(*) FROM symbols').first[0];
-        print('✅ [IndexDataImportService] symbols表复制完成: $symbolsCount 条');
+        logService
+            .debug('✅ [IndexDataImportService] symbols表复制完成: $symbolsCount 条');
 
-        print('📊 [IndexDataImportService] 开始复制kline_data表（大数据量）...');
+        logService
+            .debug('📊 [IndexDataImportService] 开始复制kline_data表（大数据量）...');
         final klineSourceCount =
             tempDb.select('SELECT COUNT(*) FROM kline_data').first[0];
-        print('📊 [IndexDataImportService] 源数据量: $klineSourceCount 条');
+        logService
+            .debug('📊 [IndexDataImportService] 源数据量: $klineSourceCount 条');
 
         appDb.execute('''
           INSERT OR REPLACE INTO kline_data (symbol, market_code, period, trade_date, open, close, high, low, volume, amount, turnover_rate, pe, pb)
@@ -130,9 +132,10 @@ class IndexDataImportService {
         ''');
         final klineCount =
             appDb.select('SELECT COUNT(*) FROM kline_data').first[0];
-        print('✅ [IndexDataImportService] kline_data表复制完成: $klineCount 条');
+        logService
+            .debug('✅ [IndexDataImportService] kline_data表复制完成: $klineCount 条');
 
-        print('📊 [IndexDataImportService] 开始复制index_data表...');
+        logService.debug('📊 [IndexDataImportService] 开始复制index_data表...');
         appDb.execute('''
           INSERT OR REPLACE INTO index_data (symbol, market_code, index_type, period, trade_date, open, close, high, low, volume, amount, prev_close)
           SELECT symbol, 
@@ -146,11 +149,12 @@ class IndexDataImportService {
         ''');
         final indexCount =
             appDb.select('SELECT COUNT(*) FROM index_data').first[0];
-        print('✅ [IndexDataImportService] index_data表复制完成: $indexCount 条');
+        logService
+            .debug('✅ [IndexDataImportService] index_data表复制完成: $indexCount 条');
 
         appDb.execute('DETACH DATABASE source');
 
-        print('✅ [IndexDataImportService] 所有数据导入完成');
+        logService.debug('✅ [IndexDataImportService] 所有数据导入完成');
       } finally {
         appDb.dispose();
         tempDb.dispose();
@@ -159,8 +163,8 @@ class IndexDataImportService {
 
       _hasImported = true;
     } catch (e, stackTrace) {
-      print('❌ [IndexDataImportService] 导入失败: $e');
-      print('❌ [IndexDataImportService] 堆栈: $stackTrace');
+      logService.debug('❌ [IndexDataImportService] 导入失败: $e');
+      logService.debug('❌ [IndexDataImportService] 堆栈: $stackTrace');
       rethrow;
     }
   }
@@ -168,7 +172,7 @@ class IndexDataImportService {
   /// 单独导入上证数据（用于修复 index_data 缺失的情况）
   Future<void> importIndexDataOnly() async {
     try {
-      print('📤 [IndexDataImportService] 开始单独导入上证数据...');
+      logService.debug('📤 [IndexDataImportService] 开始单独导入上证数据...');
 
       final ByteData data =
           await rootBundle.load('assets/data/stock_data/stock_data.db');
@@ -186,7 +190,7 @@ class IndexDataImportService {
       try {
         appDb.execute('ATTACH DATABASE "$tempDbPath" AS source');
 
-        print('📊 [IndexDataImportService] 开始复制index_data表...');
+        logService.debug('📊 [IndexDataImportService] 开始复制index_data表...');
         appDb.execute('''
           INSERT OR REPLACE INTO index_data (symbol, market_code, index_type, period, trade_date, open, close, high, low, volume, amount, prev_close)
           SELECT symbol, 
@@ -200,7 +204,8 @@ class IndexDataImportService {
         ''');
         final indexCount =
             appDb.select('SELECT COUNT(*) FROM index_data').first[0];
-        print('✅ [IndexDataImportService] index_data表单独导入完成: $indexCount 条');
+        logService.debug(
+            '✅ [IndexDataImportService] index_data表单独导入完成: $indexCount 条');
 
         appDb.execute('DETACH DATABASE source');
       } finally {
@@ -208,10 +213,10 @@ class IndexDataImportService {
         await tempFile.delete();
       }
 
-      print('✅ [IndexDataImportService] 上证数据单独导入完成');
+      logService.debug('✅ [IndexDataImportService] 上证数据单独导入完成');
     } catch (e, stackTrace) {
-      print('❌ [IndexDataImportService] 单独导入上证数据失败: $e');
-      print('❌ [IndexDataImportService] 堆栈: $stackTrace');
+      logService.debug('❌ [IndexDataImportService] 单独导入上证数据失败: $e');
+      logService.debug('❌ [IndexDataImportService] 堆栈: $stackTrace');
       rethrow;
     }
   }
@@ -227,7 +232,7 @@ class IndexDataImportService {
           .getSingle();
       return (result.data['cnt'] as int) > 0;
     } catch (e) {
-      print('❌ [IndexDataImportService] 检查上证数据失败: $e');
+      logService.debug('❌ [IndexDataImportService] 检查上证数据失败: $e');
       return false;
     }
   }

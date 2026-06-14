@@ -5,6 +5,7 @@
 import 'dart:collection';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 final indicatorCacheServiceProvider =
     Provider<IndicatorCacheService>((ref) => IndicatorCacheService());
@@ -87,12 +88,12 @@ class IndicatorCacheService {
 
     final existing = get(cacheKey);
     if (existing != null) {
-      print(
+      logService.debug(
           '🔵 [IndicatorCacheService] 缓存命中: $cacheKey (数据长度: ${existing.dataLength})');
       return existing;
     }
 
-    print('🔵 [IndicatorCacheService] 缓存未命中，计算中: $cacheKey');
+    logService.debug('🔵 [IndicatorCacheService] 缓存未命中，计算中: $cacheKey');
     final startTime = DateTime.now();
     final indicators = computeFn(data);
     final elapsed = DateTime.now().difference(startTime).inMilliseconds;
@@ -107,7 +108,7 @@ class IndicatorCacheService {
       createdAt: DateTime.now(),
     );
     put(cache);
-    print('🔵 [IndicatorCacheService] 计算完成并缓存: $cacheKey (耗时: ${elapsed}ms)');
+    logService.debug('🔵 [IndicatorCacheService] 计算完成并缓存: $cacheKey (耗时: ${elapsed}ms)');
     return cache;
   }
 

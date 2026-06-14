@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 导航服务 - 负责时间线导航、阶段管理等
 class BattleNavigation {
@@ -11,7 +12,7 @@ class BattleNavigation {
     BattleState state,
   ) {
     if (state.currentDayIndex >= state.trainingEndIndex) {
-      print('🔵 [BattleNavigation] 到达训练终点，不再推进');
+      logService.debug('🔵 [BattleNavigation] 到达训练终点，不再推进');
       return (state.currentDayIndex, state.visibleStartIndex, false);
     }
 

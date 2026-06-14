@@ -1,14 +1,11 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-/// 性能指标类型
+import 'log_file_manager.dart';
+
 enum PerformanceMetric {
   databaseQuery,
   networkRequest,
@@ -18,7 +15,6 @@ enum PerformanceMetric {
   cpuUsage,
 }
 
-/// 性能监控记录
 class PerformanceRecord {
   final PerformanceMetric metric;
   final String operation;
@@ -44,16 +40,62 @@ class PerformanceRecord {
   }
 }
 
-/// 性能监控服务
+class PerformanceAlert {
+  final String operation;
+  final Duration duration;
+  final String severity;
+  final PerformanceMetric metric;
+  final Map<String, dynamic>? metadata;
+
+  PerformanceAlert({
+    required this.operation,
+    required this.duration,
+    required this.severity,
+    required this.metric,
+    this.metadata,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'type': 'performance_alert',
+      'operation': operation,
+      'duration_ms': duration.inMilliseconds,
+      'severity': severity,
+      'metric': metric.name,
+      'metadata': metadata,
+      'timestamp': DateTime.now().toIso8601String(),
+    };
+  }
+}
+
+class PerformanceThresholds {
+  final Duration databaseQuery;
+  final Duration networkRequest;
+  final Duration functionExecution;
+  final Duration uiRender;
+
+  const PerformanceThresholds({
+    this.databaseQuery = const Duration(milliseconds: 500),
+    this.networkRequest = const Duration(seconds: 3),
+    this.functionExecution = const Duration(milliseconds: 100),
+    this.uiRender = const Duration(milliseconds: 16),
+  });
+}
+
 class PerformanceMonitor {
   static PerformanceMonitor? _instance;
   final List<PerformanceRecord> _records = [];
+  final List<PerformanceAlert> _alerts = [];
   final int _maxRecords = 1000;
+  final int _maxAlerts = 100;
   Timer? _persistTimer;
   String? _logFilePath;
+  String? _alertFilePath;
   bool _enabled = true;
+  PerformanceThresholds _thresholds = const PerformanceThresholds();
+  final LogFileManager _fileManager;
 
-  PerformanceMonitor._() {
+  PerformanceMonitor._() : _fileManager = logFileManager {
     _init();
   }
 
@@ -67,14 +109,18 @@ class PerformanceMonitor {
     _instance!._enabled = enabled;
   }
 
+  void setThresholds(PerformanceThresholds thresholds) {
+    _thresholds = thresholds;
+  }
+
   Future<void> _init() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      _logFilePath = '${dir.path}/performance/metrics.log';
-      await Directory('${dir.path}/performance').create(recursive: true);
+      final docDir = await getApplicationDocumentsDirectory();
+      _logFilePath = '${docDir.path}/performance/metrics.log';
+      _alertFilePath = '${docDir.path}/performance/alerts.log';
       _startPersistTimer();
     } catch (e) {
-      // 忽略初始化错误
+      // ignore
     }
   }
 
@@ -85,7 +131,6 @@ class PerformanceMonitor {
     });
   }
 
-  /// 记录性能指标
   void record(PerformanceMetric metric, String operation, Duration duration,
       [Map<String, dynamic>? metadata]) {
     if (!_enabled) return;
@@ -103,13 +148,44 @@ class PerformanceMonitor {
       _records.removeRange(0, _records.length - _maxRecords);
     }
 
-    // 如果耗时超过阈值，打印警告
-    if (duration.inMilliseconds > 1000) {
-      print('[PERF WARN] $operation took ${duration.inMilliseconds}ms');
+    final threshold = _getThreshold(metric);
+    if (duration > threshold) {
+      final severity = duration > threshold * 2 ? 'CRITICAL' : 'WARN';
+      _recordAlert(record, severity);
     }
   }
 
-  /// 性能监控装饰器
+  Duration _getThreshold(PerformanceMetric metric) {
+    switch (metric) {
+      case PerformanceMetric.databaseQuery:
+        return _thresholds.databaseQuery;
+      case PerformanceMetric.networkRequest:
+        return _thresholds.networkRequest;
+      case PerformanceMetric.functionExecution:
+        return _thresholds.functionExecution;
+      case PerformanceMetric.uiRender:
+        return _thresholds.uiRender;
+      default:
+        return const Duration(seconds: 1);
+    }
+  }
+
+  void _recordAlert(PerformanceRecord record, String severity) {
+    final alert = PerformanceAlert(
+      operation: record.operation,
+      duration: record.duration,
+      severity: severity,
+      metric: record.metric,
+      metadata: record.metadata,
+    );
+
+    _alerts.add(alert);
+
+    if (_alerts.length > _maxAlerts) {
+      _alerts.removeRange(0, _alerts.length - _maxAlerts);
+    }
+  }
+
   T monitor<T>(
     String operation,
     PerformanceMetric metric,
@@ -127,7 +203,6 @@ class PerformanceMonitor {
     }
   }
 
-  /// 异步性能监控装饰器
   Future<T> monitorAsync<T>(
     String operation,
     PerformanceMetric metric,
@@ -145,7 +220,6 @@ class PerformanceMonitor {
     }
   }
 
-  /// 性能监控上下文管理器
   PerformanceTracker track(String operation, PerformanceMetric metric) {
     return PerformanceTracker._(this, operation, metric);
   }
@@ -157,23 +231,31 @@ class PerformanceMonitor {
     _records.clear();
 
     try {
-      final file = File(_logFilePath!);
-      final sink = file.openWrite(mode: FileMode.append);
-
       for (final record in recordsToPersist) {
-        sink.writeln(jsonEncode(record.toJson()));
+        await _fileManager.write(_logFilePath!, jsonEncode(record.toJson()));
       }
-
-      await sink.close();
     } catch (e) {
-      // 忽略写入错误
+      // ignore
+    }
+
+    if (_alerts.isNotEmpty && _alertFilePath != null) {
+      final alertsToPersist = List<PerformanceAlert>.from(_alerts);
+      _alerts.clear();
+
+      try {
+        for (final alert in alertsToPersist) {
+          await _fileManager.write(_alertFilePath!, jsonEncode(alert.toJson()));
+        }
+      } catch (e) {
+        // ignore
+      }
     }
   }
 
-  /// 获取性能统计摘要
   Map<String, dynamic> getSummary() {
     final summary = <String, dynamic>{
       'total_records': _records.length,
+      'total_alerts': _alerts.length,
       'metrics': <String, dynamic>{},
     };
 
@@ -193,7 +275,6 @@ class PerformanceMonitor {
     return summary;
   }
 
-  /// 导出性能数据
   Future<String?> exportData() async {
     if (_logFilePath == null) return null;
 
@@ -211,7 +292,6 @@ class PerformanceMonitor {
   }
 }
 
-/// 性能跟踪器
 class PerformanceTracker {
   final PerformanceMonitor _monitor;
   final String _operation;
@@ -232,5 +312,4 @@ class PerformanceTracker {
   }
 }
 
-/// 便捷的全局性能监控实例
 final performanceMonitor = PerformanceMonitor.instance;

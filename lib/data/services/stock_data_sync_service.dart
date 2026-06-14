@@ -1,12 +1,9 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import '../database/app_database.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class StockDataSyncService {
   final AppDatabase _appDb;
@@ -33,13 +30,13 @@ class StockDataSyncService {
         final testFile = File(path);
         if (testFile.existsSync()) {
           externalDbPath = path;
-          print('找到外部数据库: $externalDbPath');
+          logService.debug('找到外部数据库: $externalDbPath');
           break;
         }
       }
 
       if (externalDbPath == null) {
-        print('外部数据库文件不存在，搜索路径: $possiblePaths');
+        logService.debug('外部数据库文件不存在，搜索路径: $possiblePaths');
         return false;
       }
 
@@ -48,28 +45,28 @@ class StockDataSyncService {
 
       final stockList = await _fetchStockList(externalDb);
       if (stockList.isEmpty) {
-        print('外部数据库中没有股票数据');
+        logService.debug('外部数据库中没有股票数据');
         await externalDb.close();
         return false;
       }
 
-      print('开始同步 ${stockList.length} 支股票数据...');
+      logService.debug('开始同步 ${stockList.length} 支股票数据...');
 
       int syncedCount = 0;
       for (final stock in stockList) {
         await _syncSingleStock(externalDb, stock);
         syncedCount++;
         if (syncedCount % 100 == 0) {
-          print('已同步 $syncedCount/${stockList.length} 支股票');
+          logService.debug('已同步 $syncedCount/${stockList.length} 支股票');
         }
       }
 
       await externalDb.close();
 
-      print('股票数据同步完成！共同步 $syncedCount 支股票');
+      logService.debug('股票数据同步完成！共同步 $syncedCount 支股票');
       return true;
     } catch (e) {
-      print('数据同步失败: $e');
+      logService.debug('数据同步失败: $e');
       return false;
     }
   }

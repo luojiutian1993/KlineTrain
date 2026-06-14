@@ -4,7 +4,7 @@ import '../database/app_database.dart';
 import '../database/tables/tables.dart';
 import '../models/user_model.dart';
 import '../models/notice_model.dart';
-import '../../shared/utils/logger.dart';
+import '../../shared/utils/log_service.dart';
 import '../../shared/utils/security_utils.dart';
 
 class UserRepository {
@@ -16,14 +16,14 @@ class UserRepository {
       // 获取第一个活跃用户
       final activeUsers = await _dbService.userDao.getActiveUsers(limit: 1);
       if (activeUsers.isEmpty) {
-        appLogger.i('数据库中没有用户数据');
+        logService.info('数据库中没有用户数据');
         return null;
       }
 
       final user = activeUsers.first;
       return _convertToUserModel(user);
     } catch (e, stackTrace) {
-      appLogger.e('获取当前用户失败', error: e, stackTrace: stackTrace);
+      logService.error('获取当前用户失败', error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -37,10 +37,10 @@ class UserRepository {
       }
 
       // 如果没有用户，创建一个测试用户
-      appLogger.i('创建测试用户');
+      logService.info('创建测试用户');
       return await _createTestUser();
     } catch (e, stackTrace) {
-      appLogger.e('获取用户资料失败', error: e, stackTrace: stackTrace);
+      logService.error('获取用户资料失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -88,7 +88,7 @@ class UserRepository {
             updatedAt: Value(DateTime.now()),
           ),
         );
-        appLogger.i('用户更新到数据库成功: ${user.phone}');
+        logService.info('用户更新到数据库成功: ${user.phone}');
       } else {
         // 生成密码哈希（如果提供了密码）
         String? hashedPassword;
@@ -117,10 +117,10 @@ class UserRepository {
             lastLoginAt: Value(DateTime.now()),
           ),
         );
-        appLogger.i('用户保存到数据库成功: ${user.phone}');
+        logService.info('用户保存到数据库成功: ${user.phone}');
       }
     } catch (e, stackTrace) {
-      appLogger.e('保存用户到数据库失败', error: e, stackTrace: stackTrace);
+      logService.error('保存用户到数据库失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -144,9 +144,9 @@ class UserRepository {
         ),
       );
 
-      appLogger.i('用户资料更新成功: userId=$userId');
+      logService.info('用户资料更新成功: userId=$userId');
     } catch (e, stackTrace) {
-      appLogger.e('更新用户资料失败', error: e, stackTrace: stackTrace);
+      logService.error('更新用户资料失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -159,9 +159,9 @@ class UserRepository {
     try {
       // 实际应用中需要验证旧密码并加密新密码
       await Future.delayed(const Duration(milliseconds: 300));
-      appLogger.i('密码修改成功');
+      logService.info('密码修改成功');
     } catch (e, stackTrace) {
-      appLogger.e('修改密码失败', error: e, stackTrace: stackTrace);
+      logService.error('修改密码失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -197,7 +197,7 @@ class UserRepository {
         ),
       ];
     } catch (e, stackTrace) {
-      appLogger.e('获取通知列表失败', error: e, stackTrace: stackTrace);
+      logService.error('获取通知列表失败', error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -233,7 +233,7 @@ class UserRepository {
       final users = await _dbService.userDao.getActiveUsers(limit: 100);
       return users.map(_convertToUserModel).toList();
     } catch (e, stackTrace) {
-      appLogger.e('查询所有用户失败', error: e, stackTrace: stackTrace);
+      logService.error('查询所有用户失败', error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -243,9 +243,9 @@ class UserRepository {
     try {
       // 使用自定义查询删除所有用户
       await _dbService.database.customStatement('DELETE FROM users');
-      appLogger.i('所有用户数据已删除');
+      logService.info('所有用户数据已删除');
     } catch (e, stackTrace) {
-      appLogger.e('删除用户数据失败', error: e, stackTrace: stackTrace);
+      logService.error('删除用户数据失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -257,7 +257,7 @@ class UserRepository {
       if (user == null) return null;
       return _convertToUserModel(user);
     } catch (e, stackTrace) {
-      appLogger.e('通过手机号查找用户失败', error: e, stackTrace: stackTrace);
+      logService.error('通过手机号查找用户失败', error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -272,7 +272,7 @@ class UserRepository {
 
       return SecurityUtils.verifyPassword(password, user.password!, user.salt!);
     } catch (e, stackTrace) {
-      appLogger.e('验证密码失败', error: e, stackTrace: stackTrace);
+      logService.error('验证密码失败', error: e, stackTrace: stackTrace);
       return false;
     }
   }
@@ -289,9 +289,9 @@ class UserRepository {
 
       await _dbService.userDao.deleteUser(userId);
 
-      appLogger.i('用户账户删除成功: userId=$userId');
+      logService.info('用户账户删除成功: userId=$userId');
     } catch (e, stackTrace) {
-      appLogger.e('删除用户账户失败', error: e, stackTrace: stackTrace);
+      logService.error('删除用户账户失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }

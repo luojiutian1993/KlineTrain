@@ -4,7 +4,7 @@ import '../data/repositories/stock_filter_repository.dart';
 import '../data/models/stock_filter_condition_model.dart';
 import '../data/models/stock_filter_result_model.dart';
 import '../core/enums/stock_filter_condition.dart';
-import '../shared/utils/logger.dart';
+import '../shared/utils/log_service.dart';
 
 class StockFilterState {
   final StockFilterCondition? selectedCondition;
@@ -189,9 +189,9 @@ class StockFilterNotifier extends StateNotifier<StockFilterState> {
         filterCount: result.total,
       );
 
-      appLogger.i('选股完成: ${result.total} 支股票');
+      logService.info('选股完成: ${result.total} 支股票');
     } catch (e, stackTrace) {
-      appLogger.e('选股失败', error: e, stackTrace: stackTrace);
+      logService.error('选股失败', error: e, stackTrace: stackTrace);
       state = state.copyWith(
         isLoading: false,
         error: '选股失败: ${e.toString()}',
@@ -214,7 +214,7 @@ class StockFilterNotifier extends StateNotifier<StockFilterState> {
       );
       state = state.copyWith(filterCount: count);
     } catch (e) {
-      appLogger.w('获取选股数量失败', error: e);
+      logService.warn('获取选股数量失败: $e');
       state = state.copyWith(filterCount: null);
     }
   }

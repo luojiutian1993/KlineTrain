@@ -5,7 +5,7 @@ import 'package:kline_trainer/data/repositories/kline_repository.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/services/random_start_date_calculator.dart';
-import 'package:kline_trainer/shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 候选股票模型
 /// 候选池中的基本元素,包含 symbol + marketCode + 可选 symbolName
@@ -153,7 +153,7 @@ class StockCandidatePoolService {
         count: size,
       );
       if (stockMaps.isEmpty) {
-        appLogger.w('StockCandidatePool: 数据库无符合条件股票');
+        logService.warn('StockCandidatePool: 数据库无符合条件股票');
         return _pool.toList();
       }
 
@@ -163,9 +163,9 @@ class StockCandidatePoolService {
         if (symbol.isEmpty) continue;
         _pool.add(CandidateStock(symbol: symbol, marketCode: marketCode));
       }
-      appLogger.i('StockCandidatePool: 构建随机池 size=${_pool.length}');
+      logService.info('StockCandidatePool: 构建随机池 size=${_pool.length}');
     } catch (e) {
-      appLogger.e('StockCandidatePool: 构建随机池异常', error: e);
+      logService.error('StockCandidatePool: 构建随机池异常', error: e);
     }
     return _pool.toList();
   }
@@ -189,7 +189,7 @@ class StockCandidatePoolService {
         symbolName: r.symbolName,
       ));
     }
-    appLogger.i('StockCandidatePool: 构建筛选池 size=${_pool.length}');
+    logService.info('StockCandidatePool: 构建筛选池 size=${_pool.length}');
     return _pool.toList();
   }
 
@@ -206,7 +206,7 @@ class StockCandidatePoolService {
       _pool.addAll(_preloadPool);
       _preloadPool.clear();
       candidates = _pool.where((c) => c.symbol != excludeSymbol).toList();
-      appLogger.i('StockCandidatePool: 从预加载池补充到活跃池');
+      logService.info('StockCandidatePool: 从预加载池补充到活跃池');
     }
 
     // 候选不足时尝试补齐
@@ -259,10 +259,11 @@ class StockCandidatePoolService {
                 .add(CandidateStock(symbol: symbol, marketCode: marketCode));
           }
         }
-        appLogger.i('StockCandidatePool: 预加载完成，预加载池大小=${_preloadPool.length}');
+        logService
+            .info('StockCandidatePool: 预加载完成，预加载池大小=${_preloadPool.length}');
       }
     } catch (e) {
-      appLogger.e('StockCandidatePool: 后台预加载异常', error: e);
+      logService.error('StockCandidatePool: 后台预加载异常', error: e);
     }
   }
 
@@ -316,7 +317,7 @@ class StockCandidatePoolService {
 
       if (candidates == null || candidates.isEmpty) {
         // 候选池耗尽，静默返回
-        appLogger.w(
+        logService.warn(
             'StockCandidatePool: refillPool 候选池耗尽，无法补齐到 $targetSize (当前 ${_pool.length})');
         return;
       }
@@ -331,7 +332,7 @@ class StockCandidatePoolService {
         _usedSymbols.add(c.symbol);
       }
 
-      appLogger.i(
+      logService.info(
           'StockCandidatePool: refillPool 补充 $toAdd.length 只，当前池容量=${_pool.length}');
     }
   }
@@ -360,7 +361,7 @@ class StockCandidatePoolService {
               (c) => c.symbol.isNotEmpty && !excludeSymbols.contains(c.symbol))
           .toList();
     } catch (e) {
-      appLogger.e('StockCandidatePool: 查询候选池异常', error: e);
+      logService.error('StockCandidatePool: 查询候选池异常', error: e);
       return null;
     }
   }
@@ -400,7 +401,7 @@ class StockCandidatePoolService {
     if (result == null) {
       throw ArgumentError('股票 $symbol 数据范围不足：无法计算随机起始日');
     }
-    appLogger.i('StockCandidatePool: $symbol 随机起始日 = $result');
+    logService.info('StockCandidatePool: $symbol 随机起始日 = $result');
     return result;
   }
 }

@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/models/user_model.dart';
 import '../data/models/notice_model.dart';
 import '../data/repositories/user_repository.dart';
-import '../shared/utils/logger.dart';
+import '../shared/utils/log_service.dart';
 import 'auth_provider.dart';
 
 final userRepositoryProvider =
@@ -34,15 +34,15 @@ class UserNotifier extends StateNotifier<UserState> {
 
   void _syncWithCurrentUser() {
     final currentUser = _ref.read(currentUserNotifierProvider);
-    appLogger
-        .d('[UserNotifier] _syncWithCurrentUser: phone=${currentUser?.phone}');
+    logService
+        .debug('[UserNotifier] _syncWithCurrentUser: phone=${currentUser?.phone}');
     if (currentUser != null) {
       state = state.copyWith(user: currentUser);
     }
   }
 
   void syncUser(UserModel? user) {
-    appLogger.d('[UserNotifier] syncUser: phone=${user?.phone}');
+    logService.debug('[UserNotifier] syncUser: phone=${user?.phone}');
     state = state.copyWith(user: user);
   }
 
@@ -77,7 +77,7 @@ final userProvider = StateNotifierProvider<UserNotifier, UserState>(
   (ref) {
     final notifier = UserNotifier(ref.watch(userRepositoryProvider), ref);
     ref.listen<UserModel?>(currentUserNotifierProvider, (previous, next) {
-      appLogger.d(
+      logService.debug(
           '[userProvider] listen: previous=${previous?.phone}, next=${next?.phone}');
       notifier.syncUser(next);
     });

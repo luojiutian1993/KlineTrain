@@ -7,6 +7,7 @@ import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
 import 'package:kline_trainer/features/battle/services/indicator_cache_service.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 数据处理服务 - 负责K线数据加载、指标计算等
 class BattleDataProcessor {
@@ -184,14 +185,14 @@ class BattleDataProcessor {
           dataEndTime.subtract(Duration(days: estimatedCalendarDays));
     }
 
-    print('🔵 [BattleDataProcessor] 数据加载计算 (CR-004 3 段式):');
-    print('  - 训练天数（工作日）: $trainingDays');
-    print('  - 预加载天数（工作日）: $preloadDays (仅日志)');
-    print('  - 指标前置天数（工作日）: $indicatorPreloadDays');
-    print('  - 总交易日: $totalRequiredDays (AppConstants.minKlineDataDays)');
-    print('  - 缓冲天数: $bufferDays');
-    print('  - 估算日历天: $estimatedCalendarDays');
-    print('  - 数据加载范围: $dataStartTime ~ $dataEndTime');
+    logService.debug('🔵 [BattleDataProcessor] 数据加载计算 (CR-004 3 段式):');
+    logService.debug('  - 训练天数（工作日）: $trainingDays');
+    logService.debug('  - 预加载天数（工作日）: $preloadDays (仅日志)');
+    logService.debug('  - 指标前置天数（工作日）: $indicatorPreloadDays');
+    logService.debug('  - 总交易日: $totalRequiredDays (AppConstants.minKlineDataDays)');
+    logService.debug('  - 缓冲天数: $bufferDays');
+    logService.debug('  - 估算日历天: $estimatedCalendarDays');
+    logService.debug('  - 数据加载范围: $dataStartTime ~ $dataEndTime');
 
     final repository = KlineRepository();
     List<KlineModel> data = await repository.fetchKlineDataFromDbWithDateRange(
@@ -202,7 +203,7 @@ class BattleDataProcessor {
     );
 
     if (data.isEmpty) {
-      print('🔴 [BattleDataProcessor] 没有找到K线数据，尝试获取所有数据');
+      logService.debug('🔴 [BattleDataProcessor] 没有找到K线数据，尝试获取所有数据');
       data = await repository.fetchKlineDataFromDb(
         symbol: symbol,
         period: 'day',
@@ -213,7 +214,7 @@ class BattleDataProcessor {
         final firstDate =
             DateTime.fromMillisecondsSinceEpoch(data.first.timestamp);
         final availableDays = dataEndTime.difference(firstDate).inDays;
-        print(
+        logService.debug(
             '⚠️ [BattleDataProcessor] 数据加载范围不足，可用: $availableDays 天，估算需求: $estimatedCalendarDays 天');
       }
     }
@@ -237,7 +238,7 @@ class BattleDataProcessor {
     if (cached != null &&
         !visibleStart.isBefore(cached.startDate) &&
         !visibleEnd.isAfter(cached.endDate)) {
-      print('🔵 [BattleDataProcessor] 缓存命中: $cacheKey');
+      logService.debug('🔵 [BattleDataProcessor] 缓存命中: $cacheKey');
       return {
         'klineData': cached.klineData,
         'indicators': cached.indicators,
@@ -248,7 +249,7 @@ class BattleDataProcessor {
     final dataStart =
         visibleStart.subtract(Duration(days: indicatorPreloadDays));
 
-    print('🔵 [BattleDataProcessor] 按需加载: $dataStart ~ $visibleEnd');
+    logService.debug('🔵 [BattleDataProcessor] 按需加载: $dataStart ~ $visibleEnd');
 
     final repository = KlineRepository();
     final extendedData = await repository.fetchKlineDataFromDbWithDateRange(
@@ -367,7 +368,7 @@ class BattleDataProcessor {
 
     final bbiResult = IndicatorCalculator.calculateBBI(data);
 
-    print(
+    logService.debug(
         '🔵 [BattleDataProcessor] 预计算指标: ma5[0..4]=[${ma5.take(5).toList()}], macd[0..4]=[${macdData.take(5).map((m) => m.macd).toList()}]');
 
     return {

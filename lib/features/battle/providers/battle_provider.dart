@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:kline_trainer/data/cache/replay_cache.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:intl/intl.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'package:kline_trainer/shared/utils/debug_log_manager.dart';
 import 'package:kline_trainer/data/models/kline_model.dart';
 import 'package:kline_trainer/data/models/trade_point_model.dart';
@@ -139,7 +140,7 @@ class Battle extends _$Battle {
       state = state.copyWith(currentSessionId: sessionId);
       return sessionId;
     } catch (e) {
-      print('🔴 [BattleProvider] ensureActiveSession 异常: $e');
+      logService.debug('🔴 [BattleProvider] ensureActiveSession 异常: $e');
       return 0;
     }
   }
@@ -197,7 +198,7 @@ class Battle extends _$Battle {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeWithSymbol: symbol=$symbol, startDate=$startDate');
 
       var klineData = await _dataProcessor.loadKlineData(symbol, startDate);
@@ -213,7 +214,7 @@ class Battle extends _$Battle {
       );
 
       if (!sufficiencyCheck.isSufficient) {
-        print('⚠️ [BattleProvider] 当前股票数据不足，自动切换...');
+        logService.debug('⚠️ [BattleProvider] 当前股票数据不足，自动切换...');
 
         final stockSelection = await _stockSelector.selectSufficientStock(
           preferredStartDate: startDate,
@@ -221,12 +222,13 @@ class Battle extends _$Battle {
         );
 
         if (stockSelection.symbol != null) {
-          print('✅ [BattleProvider] 已切换到数据充足的股票: ${stockSelection.symbol}');
+          logService.debug(
+              '✅ [BattleProvider] 已切换到数据充足的股票: ${stockSelection.symbol}');
 
           if (stockSelection.isAutoSelected) {
-            print('ℹ️ [BattleProvider] 随机选择了数据充足的股票');
+            logService.debug('ℹ️ [BattleProvider] 随机选择了数据充足的股票');
           } else {
-            print(
+            logService.debug(
                 'ℹ️ [BattleProvider] 原股票数据不足，已自动切换到 ${stockSelection.symbol}');
           }
 
@@ -235,7 +237,7 @@ class Battle extends _$Battle {
           sufficiencyCheck = stockSelection.sufficiencyCheck!;
           currentStartDate = stockSelection.isAutoSelected ? null : startDate;
         } else {
-          print('🔴 [BattleProvider] 没有找到数据充足的股票');
+          logService.debug('🔴 [BattleProvider] 没有找到数据充足的股票');
 
           state = state.copyWith(
             isLoading: false,
@@ -246,12 +248,13 @@ class Battle extends _$Battle {
         }
       }
 
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeWithSymbol: klineData.length=${klineData.length}');
-      print('🔵 [BattleProvider] 数据充足性: ${sufficiencyCheck.isSufficient}');
+      logService
+          .debug('🔵 [BattleProvider] 数据充足性: ${sufficiencyCheck.isSufficient}');
 
       if (klineData.isEmpty) {
-        print('🔴 [BattleProvider] initializeWithSymbol: K线数据为空');
+        logService.debug('🔴 [BattleProvider] initializeWithSymbol: K线数据为空');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -285,7 +288,7 @@ class Battle extends _$Battle {
       );
       final startDayIndex = initialIndices.currentDayIndex;
       final trainingDays = initialIndices.trainingDays;
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeWithSymbol: startDayIndex=$startDayIndex');
 
       // B4 修复：使用指标缓存，避免重复计算
@@ -299,14 +302,14 @@ class Battle extends _$Battle {
       final computed = cache.indicators;
 
       // 使用 BattleInitializer 计算的起始索引（固定值，确保训练周期为150天）
-      print('🔍 [BattleProvider] 训练起始索引: $startDayIndex');
+      logService.debug('🔍 [BattleProvider] 训练起始索引: $startDayIndex');
 
       // 确保visibleStartIndex有效
       final visibleStartIndex =
           (startDayIndex - BattleConfig.defaultVisibleKlineCount + 1)
               .clamp(0, startDayIndex);
 
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeWithSymbol: trainingDays=$trainingDays, visibleStartIndex=$visibleStartIndex');
 
       // B5-v2+B2-v2 修复：恢复上证指数预加载
@@ -354,10 +357,10 @@ class Battle extends _$Battle {
         randomStartDate: randomStartDay,
         poolRefreshTrigger: state.poolRefreshTrigger,
       );
-      print('🔵 [BattleProvider] initializeWithSymbol: 状态更新完成');
+      logService.debug('🔵 [BattleProvider] initializeWithSymbol: 状态更新完成');
     } catch (e, stackTrace) {
-      print('🔴 [BattleProvider] initializeWithSymbol 异常: $e');
-      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      logService.debug('🔴 [BattleProvider] initializeWithSymbol 异常: $e');
+      logService.debug('🔴 [BattleProvider] 堆栈: $stackTrace');
       state = state.copyWith(
         isLoading: false,
         hasAvailableData: false,
@@ -387,7 +390,7 @@ class Battle extends _$Battle {
         subMarkets: subMarkets,
       );
 
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeWithFilter: condition=${condition.name}');
 
       // 标记场景
@@ -407,7 +410,7 @@ class Battle extends _$Battle {
       );
 
       if (result.items.isEmpty) {
-        print('🔴 [BattleProvider] initializeWithFilter: 筛选结果为空');
+        logService.debug('🔴 [BattleProvider] initializeWithFilter: 筛选结果为空');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -458,8 +461,8 @@ class Battle extends _$Battle {
         startDate: trainingStartDate,
       );
     } catch (e, stackTrace) {
-      print('🔴 [BattleProvider] initializeWithFilter 异常: $e');
-      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      logService.debug('🔴 [BattleProvider] initializeWithFilter 异常: $e');
+      logService.debug('🔴 [BattleProvider] 堆栈: $stackTrace');
       state = state.copyWith(
         isLoading: false,
         hasAvailableData: false,
@@ -474,7 +477,8 @@ class Battle extends _$Battle {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      print('🔵 [BattleProvider] initializeNewTrainingFromReplay: 开始新训练');
+      logService
+          .debug('🔵 [BattleProvider] initializeNewTrainingFromReplay: 开始新训练');
 
       // 委托给 BattleInitializer 计算新训练重置状态
       final reset = _initializer.computeNewTrainingReset(
@@ -499,7 +503,8 @@ class Battle extends _$Battle {
       await pool.buildRandomPool(size: StockCandidatePoolService.minSize);
 
       if (pool.currentSize == 0) {
-        print('🔴 [BattleProvider] initializeNewTrainingFromReplay: 候选池为空');
+        logService.debug(
+            '🔴 [BattleProvider] initializeNewTrainingFromReplay: 候选池为空');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -523,11 +528,12 @@ class Battle extends _$Battle {
         name: picked.symbolName,
         marketCode: picked.marketCode,
       );
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeNewTrainingFromReplay: 新训练开始 ${picked.symbol}');
     } catch (e, stackTrace) {
-      print('🔴 [BattleProvider] initializeNewTrainingFromReplay 异常: $e');
-      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      logService
+          .debug('🔴 [BattleProvider] initializeNewTrainingFromReplay 异常: $e');
+      logService.debug('🔴 [BattleProvider] 堆栈: $stackTrace');
       state = state.copyWith(
         isLoading: false,
         hasAvailableData: false,
@@ -575,8 +581,8 @@ class Battle extends _$Battle {
         await _switchFromRandomPool();
       }
     } catch (e, stackTrace) {
-      print('🔴 [BattleProvider] switchStock 异常: $e');
-      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      logService.debug('🔴 [BattleProvider] switchStock 异常: $e');
+      logService.debug('🔴 [BattleProvider] 堆栈: $stackTrace');
       state = state.copyWith(
         isLoading: false,
         errorMessage: '换股失败：$e',
@@ -628,10 +634,11 @@ class Battle extends _$Battle {
         trainingDays: BattleConfig.defaultTrainingDays,
       );
 
-      print(
+      logService.debug(
           '🔵 [BattleProvider] _switchFromRandomPool: ${next.symbol} 随机起始日=$randomStartDay (数据范围: ${klineData.first.dateTime} ~ ${klineData.last.dateTime})');
     } catch (e) {
-      print('⚠️ [BattleProvider] _switchFromRandomPool: 计算随机起始日失败: $e');
+      logService
+          .debug('⚠️ [BattleProvider] _switchFromRandomPool: 计算随机起始日失败: $e');
       // 降级：不传 randomStartDay，使用默认逻辑
     }
 
@@ -656,7 +663,7 @@ class Battle extends _$Battle {
 
     if (next == null) {
       // 候选池耗尽,尝试重新筛选
-      print('🔵 [BattleProvider] 场景2换股:候选池耗尽,重新筛选');
+      logService.debug('🔵 [BattleProvider] 场景2换股:候选池耗尽,重新筛选');
       final fresh = await _refilterByCriteria(criteria);
       if (fresh.isEmpty) {
         // AC-012:无结果时保留当前股票 + 提示用户
@@ -725,15 +732,17 @@ class Battle extends _$Battle {
     // B6 修复：换股时清理旧股票的缓存，避免内存累积导致卡顿
     // B5-v3 修复：同时清理上证指数缓存，因为上证数据与股票日期范围相关
     if (state.currentSymbol.isNotEmpty) {
-      print('🧹 [_resetAndLoadNewStock] 清理旧股票缓存: ${state.currentSymbol}');
+      logService
+          .debug('🧹 [_resetAndLoadNewStock] 清理旧股票缓存: ${state.currentSymbol}');
       _indexCacheManager.clearCacheBySymbol(state.currentSymbol);
-      print('🧹 [_resetAndLoadNewStock] 清理上证指数缓存...');
+      logService.debug('🧹 [_resetAndLoadNewStock] 清理上证指数缓存...');
       _indexCacheManager.clearShanghaiIndexCache(); // 清理上证指数缓存
-      print('🧹 [_resetAndLoadNewStock] 缓存清理完成');
+      logService.debug('🧹 [_resetAndLoadNewStock] 缓存清理完成');
     }
 
     if (retryDepth >= 3) {
-      print('🔴 [BattleProvider] _resetAndLoadNewStock: 连续 3 次加载失败,停止');
+      logService
+          .debug('🔴 [BattleProvider] _resetAndLoadNewStock: 连续 3 次加载失败,停止');
       StockCandidatePoolService.instance.markInvalid(next.symbol);
       state = state.copyWith(
         isLoading: false,
@@ -749,7 +758,7 @@ class Battle extends _$Battle {
     // 避免 UI 先显示新股票但数据加载失败，造成短暂"无数据"闪烁
     final hasData = await _checkDataAvailable(next.symbol, next.marketCode);
     if (!hasData) {
-      print(
+      logService.debug(
           '🔴 [BattleProvider] _resetAndLoadNewStock: ${next.symbol} 数据不可用,自动跳过');
       pool.markInvalid(next.symbol);
       final nextStock = await pool.pickNext(excludeSymbol: state.currentSymbol);
@@ -788,7 +797,7 @@ class Battle extends _$Battle {
       );
       // 检查数据是否有效
       if (!state.hasAvailableData) {
-        print(
+        logService.debug(
             '🔴 [BattleProvider] _resetAndLoadNewStock: ${next.symbol} 数据失效,自动跳过');
         pool.markInvalid(next.symbol);
         // 递归选下一只
@@ -805,7 +814,7 @@ class Battle extends _$Battle {
             retryDepth: retryDepth + 1, randomStartDay: randomStartDay);
       }
     } catch (e) {
-      print('🔴 [BattleProvider] _resetAndLoadNewStock 异常: $e');
+      logService.debug('🔴 [BattleProvider] _resetAndLoadNewStock 异常: $e');
       pool.markInvalid(next.symbol);
       final nextStock = await pool.pickNext(excludeSymbol: state.currentSymbol);
       if (nextStock == null) {
@@ -824,7 +833,7 @@ class Battle extends _$Battle {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      print('🔵 [BattleProvider] initializeRandom: 开始随机选股');
+      logService.debug('🔵 [BattleProvider] initializeRandom: 开始随机选股');
 
       // 设置场景标识
       state = state.copyWith(entryScenario: BattleEntryScenario.directEntry);
@@ -834,7 +843,7 @@ class Battle extends _$Battle {
       await pool.buildRandomPool(size: StockCandidatePoolService.minSize);
 
       if (pool.currentSize == 0) {
-        print('🔴 [BattleProvider] initializeRandom: 候选池为空,无符合条件股票');
+        logService.debug('🔴 [BattleProvider] initializeRandom: 候选池为空,无符合条件股票');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -846,7 +855,8 @@ class Battle extends _$Battle {
       // 从候选池中取第一只(随机)
       final candidate = await pool.pickNext();
       if (candidate == null) {
-        print('🔴 [BattleProvider] initializeRandom: pickNext 返回 null');
+        logService
+            .debug('🔴 [BattleProvider] initializeRandom: pickNext 返回 null');
         state = state.copyWith(
           isLoading: false,
           hasAvailableData: false,
@@ -855,7 +865,7 @@ class Battle extends _$Battle {
         return;
       }
 
-      print(
+      logService.debug(
           '🔵 [BattleProvider] initializeRandom: 选股结果: ${candidate.symbol} (候选池剩余 ${pool.currentSize})');
 
       await initializeWithSymbol(
@@ -863,10 +873,10 @@ class Battle extends _$Battle {
         name: candidate.symbolName,
         marketCode: candidate.marketCode,
       );
-      print('🔵 [BattleProvider] initializeRandom: 初始化完成');
+      logService.debug('🔵 [BattleProvider] initializeRandom: 初始化完成');
     } catch (e, stackTrace) {
-      print('🔴 [BattleProvider] initializeRandom 异常: $e');
-      print('🔴 [BattleProvider] 堆栈: $stackTrace');
+      logService.debug('🔴 [BattleProvider] initializeRandom 异常: $e');
+      logService.debug('🔴 [BattleProvider] 堆栈: $stackTrace');
       state = state.copyWith(
         isLoading: false,
         hasAvailableData: false,
@@ -878,7 +888,7 @@ class Battle extends _$Battle {
   Future<void> loadReplayMode(int sessionId) async {
     // 委托给 BattleReplayService 判断是否应进入复盘模式
     if (!_replayService.shouldEnterReplayMode(sessionId: sessionId)) {
-      print('🔴 [loadReplayMode] 无效的 sessionId: $sessionId');
+      logService.debug('🔴 [loadReplayMode] 无效的 sessionId: $sessionId');
       return;
     }
     state = state.copyWith(isLoading: true, isReplayMode: true);
@@ -890,21 +900,21 @@ class Battle extends _$Battle {
       // 优先从缓存获取 session
       var session = cache.getSession(sessionId);
       if (session == null) {
-        print('🔵 [loadReplayMode] session 未在缓存中，从数据库获取');
+        logService.debug('🔵 [loadReplayMode] session 未在缓存中，从数据库获取');
         session = await dbService.trainingDao.getSession(sessionId);
         if (session != null) {
           cache.addSession(session);
         }
       } else {
-        print('🔵 [loadReplayMode] session 从缓存获取');
+        logService.debug('🔵 [loadReplayMode] session 从缓存获取');
       }
 
       // 从缓存获取交易记录（按需加载）
       final trades = await cache.getTrades(sessionId);
 
-      print('🔵 [loadReplayMode] sessionId=$sessionId');
-      print('🔵 [loadReplayMode] trades count=${trades.length}');
-      print(
+      logService.debug('🔵 [loadReplayMode] sessionId=$sessionId');
+      logService.debug('🔵 [loadReplayMode] trades count=${trades.length}');
+      logService.debug(
           '🔵 [loadReplayMode] session: ${session?.symbol} ${session?.startDate} ~ ${session?.endDate}');
 
       if (session == null) {
@@ -950,7 +960,7 @@ class Battle extends _$Battle {
       // 优先从 ReplayCache 获取K线数据
       var klineData = cache.getKline(session.symbol, startTime, endTime);
       if (klineData == null) {
-        print('🔵 [loadReplayMode] K线数据未在缓存中，从数据库加载');
+        logService.debug('🔵 [loadReplayMode] K线数据未在缓存中，从数据库加载');
         klineData = await _repository.fetchKlineDataFromDbWithDateRange(
           symbol: session.symbol,
           period: 'day',
@@ -960,17 +970,19 @@ class Battle extends _$Battle {
         // 缓存到 ReplayCache
         cache.putKline(session.symbol, startTime, endTime, klineData);
       } else {
-        print('🔵 [loadReplayMode] K线数据从缓存获取: ${klineData.length} 条');
+        logService
+            .debug('🔵 [loadReplayMode] K线数据从缓存获取: ${klineData.length} 条');
       }
 
-      print('🔵 [loadReplayMode] 加载到K线数据: ${klineData.length} 条');
+      logService.debug('🔵 [loadReplayMode] 加载到K线数据: ${klineData.length} 条');
 
       if (klineData.isEmpty) {
         klineData = state.allKlineData;
-        print('🔵 [loadReplayMode] K线数据为空，使用当前数据: ${klineData.length} 条');
+        logService
+            .debug('🔵 [loadReplayMode] K线数据为空，使用当前数据: ${klineData.length} 条');
       }
 
-      print(
+      logService.debug(
           '🔵 [loadReplayMode] K线数据日期范围: ${klineData.first.dateTime} ~ ${klineData.last.dateTime}');
 
       final tradePoints = <TradePoint>[];
@@ -979,7 +991,7 @@ class Battle extends _$Battle {
         final tradeDateStr = trade.tradeDate ?? '';
         final tradeDate = DateTime.tryParse(tradeDateStr);
         if (tradeDate == null) {
-          print('⚠️ [loadReplayMode] 无法解析交易日期: $tradeDateStr');
+          logService.debug('⚠️ [loadReplayMode] 无法解析交易日期: $tradeDateStr');
           continue;
         }
 
@@ -990,7 +1002,7 @@ class Battle extends _$Battle {
               kDate.day == tradeDate.day;
         });
 
-        print(
+        logService.debug(
             '🔵 [loadReplayMode] trade date=$tradeDate, found index=$tradeIndex');
 
         if (tradeIndex >= 0) {
@@ -1008,7 +1020,8 @@ class Battle extends _$Battle {
         }
       }
 
-      print('🔵 [loadReplayMode] 最终 tradePoints count=${tradePoints.length}');
+      logService.debug(
+          '🔵 [loadReplayMode] 最终 tradePoints count=${tradePoints.length}');
 
       // 使用指标缓存服务，避免重复计算
       final indicatorCache = await _indicatorCacheService.getOrCompute(
@@ -1092,10 +1105,10 @@ class Battle extends _$Battle {
         trainingDays: replayIndices.trainingDays,
       );
 
-      print(
+      logService.debug(
           '🔵 [loadReplayMode] 完成，state tradePoints count=${state.tradePoints.length}');
     } catch (e) {
-      print('🔴 [loadReplayMode] 异常: $e');
+      logService.debug('🔴 [loadReplayMode] 异常: $e');
       state = state.copyWith(
         isLoading: false,
         hasAvailableData: false,
@@ -1113,10 +1126,10 @@ class Battle extends _$Battle {
     // 场景：_handleTrainingEnd 中止于 race condition (e.g. isReplayMode 误判)
     // 如果进入保存时 state.positionQuantity 仍 > 0 且非复盘模式,执行清算
     if (state.positionQuantity > 0 && !state.isReplayMode) {
-      print(
+      logService.debug(
           '⚠️ [saveTrainingRecordAndEnterReplay] 检测到未清算持仓: ${state.positionQuantity} 股, 触发防御性补清算');
       await _executeAutoLiquidation();
-      print(
+      logService.debug(
           '✅ [saveTrainingRecordAndEnterReplay] 防御性清算完成, tradePoint 总数: ${state.tradePoints.length}');
     }
 
@@ -1221,7 +1234,7 @@ class Battle extends _$Battle {
         createdAt: now,
       ));
 
-      print(
+      logService.debug(
           '🔵 [saveTrainingRecord] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
     }
 
@@ -1256,8 +1269,8 @@ class Battle extends _$Battle {
     cache.addSession(trainingSession);
     cache.addTrades(sessionId, tradeList);
 
-    print('✅ [BattleProvider] 训练记录已保存: sessionId=$sessionId');
-    print('📦 [BattleProvider] 训练记录已同步到缓存');
+    logService.debug('✅ [BattleProvider] 训练记录已保存: sessionId=$sessionId');
+    logService.debug('📦 [BattleProvider] 训练记录已同步到缓存');
 
     TrainingNotifier.instance.notifyTrainingSaved();
 
@@ -1286,7 +1299,7 @@ class Battle extends _$Battle {
   void nextDay() {
     final (newIndex, newStart, canProceed) = _navigation.nextDay(state);
     if (!canProceed) {
-      print(
+      logService.debug(
           '🔵 [BattleProvider] 到达训练终点，不再推进: currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}');
       return;
     }
@@ -1325,7 +1338,7 @@ class Battle extends _$Battle {
       volume: klineModel.volume,
     );
 
-    print('🔵 [BattleProvider] 检查条件单: day=${state.currentDayIndex}, '
+    logService.debug('🔵 [BattleProvider] 检查条件单: day=${state.currentDayIndex}, '
         'high=${newKline.high.toStringAsFixed(2)}, low=${newKline.low.toStringAsFixed(2)}');
 
     // stateGetter/stateSetter 让监控引擎能读写最新 BattleState
@@ -1338,7 +1351,7 @@ class Battle extends _$Battle {
 
     if (!summary.hasAny) return;
 
-    print('🔵 [BattleProvider] 条件单检查完成: '
+    logService.debug('🔵 [BattleProvider] 条件单检查完成: '
         '成功=${summary.successCount}档 / 失败=${summary.failedCount}档, '
         '买入=${summary.totalBuyQuantity}股 / 卖出=${summary.totalSellQuantity}股');
 
@@ -1358,7 +1371,7 @@ class Battle extends _$Battle {
   void _showGridTriggerToast(GridExecutionSummary summary) {
     // 需求 AC-CO-011/012：合并提示"网格触发：买入 X 股 + 卖出 Y 股 / 失败 Z 档"
     // 同时输出资产区域关键字段供核对
-    print('🔵 [BattleProvider] 网格触发汇总: '
+    logService.debug('🔵 [BattleProvider] 网格触发汇总: '
         '成功=${summary.successCount}档 / 失败=${summary.failedCount}档, '
         '买入=${summary.totalBuyQuantity}股 / 卖出=${summary.totalSellQuantity}股, '
         '当前资产: 余额=${state.accountBalance.toStringAsFixed(2)}, '
@@ -1465,23 +1478,23 @@ class Battle extends _$Battle {
     final klineData = state.allKlineData;
     final liquidationIndex = state.trainingEndIndex;
 
-    print(
+    logService.debug(
         '🔵 [BattleProvider] 开始自动清算，清算索引: $liquidationIndex, 总K线数: ${klineData.length}');
 
     if (liquidationIndex < 0 || liquidationIndex >= klineData.length) {
-      print('⚠️ [BattleProvider] 清算日索引无效: $liquidationIndex');
+      logService.debug('⚠️ [BattleProvider] 清算日索引无效: $liquidationIndex');
       return;
     }
 
     final liquidationPrice = klineData[liquidationIndex].close;
-    print('🔵 [BattleProvider] 清算价格: $liquidationPrice');
+    logService.debug('🔵 [BattleProvider] 清算价格: $liquidationPrice');
 
     await _liquidateAllPositions(liquidationPrice, liquidationIndex);
 
     // [REQ-054] 训练清算时，将所有 active 条件单标记为 expired
     await _expireActiveConditionalOrders();
 
-    print(
+    logService.debug(
         '✅ [BattleProvider] 自动清算完成: 收盘价=$liquidationPrice, 索引=$liquidationIndex');
   }
 
@@ -1505,7 +1518,7 @@ class Battle extends _$Battle {
     final sellRevenue = price * quantity;
     final profit = result.profitLoss;
 
-    print(
+    logService.debug(
         '🔵 [BattleProvider] 准备清算: 数量=$quantity, 成本=${state.positionCost}, 营收=$sellRevenue, 利润=$profit');
 
     // 应用 BattleReplayService 的清算结果
@@ -1549,9 +1562,10 @@ class Battle extends _$Battle {
       visibleStartIndex: newVisibleStartIndex,
     );
 
-    print(
+    logService.debug(
         '✅ [BattleProvider] 清算交易记录已添加: 价格=$price, 数量=$quantity, 利润=$profit, 总交易数=${newTradePoints.length}');
-    print('✅ [BattleProvider] 可见起始索引调整为: $newVisibleStartIndex, 当前天索引: $index');
+    logService.debug(
+        '✅ [BattleProvider] 可见起始索引调整为: $newVisibleStartIndex, 当前天索引: $index');
   }
 
   // ────── [REQ-054] 条件单清理 ──────
@@ -1568,9 +1582,9 @@ class Battle extends _$Battle {
     try {
       final affected = await DatabaseService.instance.db.tradeDao
           .expireSessionActiveOrders(state.currentSessionId);
-      print('🔵 [BattleProvider] 条件单 expired: $affected 条');
+      logService.debug('🔵 [BattleProvider] 条件单 expired: $affected 条');
     } catch (e) {
-      print('🔴 [BattleProvider] 条件单 expired 失败: $e');
+      logService.debug('🔴 [BattleProvider] 条件单 expired 失败: $e');
     }
   }
 
@@ -1589,10 +1603,11 @@ class Battle extends _$Battle {
     final result = _tradingService.buy(state, price, quantity);
     if (!result.$1) return;
 
-    print(
+    logService.debug(
         '🔵 [BattleProvider] buy: 价格=$price, 数量=$quantity, 成本=${price * quantity}');
-    print('🔵 [BattleProvider] buy: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
-    print(
+    logService.debug(
+        '🔵 [BattleProvider] buy: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
+    logService.debug(
         '🔵 [BattleProvider] buy: 平均成本=${result.$3 > 0 ? result.$4 / result.$3 : 0}');
 
     state = state.copyWith(
@@ -1608,10 +1623,11 @@ class Battle extends _$Battle {
     final result = _tradingService.sell(state, price, quantity);
     if (!result.$1) return;
 
-    print(
+    logService.debug(
         '🔵 [BattleProvider] sell: 价格=$price, 数量=$quantity, 收入=${price * quantity}');
-    print('🔵 [BattleProvider] sell: 卖出成本, 利润=${result.$6}');
-    print('🔵 [BattleProvider] sell: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
+    logService.debug('🔵 [BattleProvider] sell: 卖出成本, 利润=${result.$6}');
+    logService.debug(
+        '🔵 [BattleProvider] sell: 新持仓数量=${result.$3}, 新总成本=${result.$4}');
 
     state = state.copyWith(
       accountBalance: result.$2,
@@ -1842,7 +1858,7 @@ class Battle extends _$Battle {
     final allShanghaiData =
         _indexCacheManager.getCachedDataByPeriod('000001.XSHG', 'day');
     if (allShanghaiData.isEmpty) {
-      print('⚠️ [displayShanghaiIndexData] 上证数据为空');
+      logService.debug('⚠️ [displayShanghaiIndexData] 上证数据为空');
       return const [];
     }
 
@@ -1915,7 +1931,7 @@ class Battle extends _$Battle {
     }
 
     // [Debug] 验证日期范围和长度
-    print(
+    logService.debug(
         '🔍 [displayShanghaiIndexData] BR-024 上证对齐: displayKlineData.length=${displayKlineData.length}, '
         'startIndex=$startIndex, visibleCount=$visibleCount, result.length=${result.length}');
 
@@ -2232,7 +2248,7 @@ class Battle extends _$Battle {
     final phase = state.phase;
     final version = dataVersion ?? state.currentSymbol;
 
-    print(
+    logService.debug(
         '🔍 [_fetchShanghaiAmplitude] currentDate=$currentDate, phase=$phase, dataVersion=$version');
 
     try {
@@ -2243,20 +2259,21 @@ class Battle extends _$Battle {
         phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
         dataVersion: version,
       );
-      print('🔍 [_fetchShanghaiAmplitude] 计算结果 amplitude=$amplitude%');
+      logService
+          .debug('🔍 [_fetchShanghaiAmplitude] 计算结果 amplitude=$amplitude%');
       return amplitude;
     } catch (e) {
-      print('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
+      logService.debug('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
       return null;
     }
   }
 
   Future<void> _updateShanghaiAmplitude() async {
-    print(
+    logService.debug(
         '🔍 [BattleProvider] _updateShanghaiAmplitude 开始, currentDayIndex=${state.currentDayIndex}');
     final amplitude = await _fetchShanghaiAmplitude(
         state.allKlineData, state.currentDayIndex);
-    print(
+    logService.debug(
         '🔍 [BattleProvider] _updateShanghaiAmplitude 完成, amplitude=$amplitude%');
     state = state.copyWith(shanghaiAmplitude: amplitude);
   }
@@ -2264,7 +2281,7 @@ class Battle extends _$Battle {
   Future<void> _preloadShanghaiIndexData(List<KlineModel> klineData) async {
     if (klineData.isEmpty) return;
 
-    print('📊 [BattleProvider] 开始预加载五周期上证指数数据...');
+    logService.debug('📊 [BattleProvider] 开始预加载五周期上证指数数据...');
 
     final startDate = klineData.first.dateTime;
     final endDate = klineData.last.dateTime;
@@ -2279,12 +2296,13 @@ class Battle extends _$Battle {
       endDate,
       onProgress: (loaded, total) {
         if (loaded == total) {
-          print('📊 [BattleProvider] 上证指数五周期预加载完成: $loaded/$total 条');
+          logService
+              .debug('📊 [BattleProvider] 上证指数五周期预加载完成: $loaded/$total 条');
         }
       },
     );
 
-    print(
+    logService.debug(
         '📊 [BattleProvider] 上证指数预加载统计: ${_indexCacheManager.getCacheStats()}');
   }
 }

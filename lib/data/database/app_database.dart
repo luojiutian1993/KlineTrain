@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'tables/tables.dart';
 import 'daos/daos.dart';
 import '../services/holiday_initializer.dart';
@@ -57,29 +58,29 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
-          print('🚀 [Migration] onCreate: 创建所有表');
+          logService.debug('🚀 [Migration] onCreate: 创建所有表');
           await m.createAll();
           await _initializeHolidays();
-          print('✅ [Migration] onCreate: 完成');
+          logService.debug('✅ [Migration] onCreate: 完成');
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          print('🚀 [Migration] onUpgrade: from=$from, to=$to');
+          logService.debug('🚀 [Migration] onUpgrade: from=$from, to=$to');
           if (from < 2) {
-            print('🔧 [Migration] 创建 stockFilterResults 和 dailyStockStats');
+            logService.debug('🔧 [Migration] 创建 stockFilterResults 和 dailyStockStats');
             await m.createTable(stockFilterResults);
             await m.createTable(dailyStockStats);
           }
           if (from < 3) {
-            print('🔧 [Migration] 执行 _migrateImportData');
+            logService.debug('🔧 [Migration] 执行 _migrateImportData');
             await _migrateImportData(m);
           }
           if (from < 4) {
-            print('🔧 [Migration] 创建 holidays');
+            logService.debug('🔧 [Migration] 创建 holidays');
             await m.createTable(holidays);
             await _initializeHolidays();
           }
           if (from < 5) {
-            print('🔧 [Migration] 创建 indexData');
+            logService.debug('🔧 [Migration] 创建 indexData');
             await m.createTable(indexData);
           }
           if (from < 6) {
@@ -100,14 +101,14 @@ class AppDatabase extends _$AppDatabase {
           // CR-004-Fix-Round5: 新增 initial_start_index 字段
           // 用于保存实战时的 initialStartIndex，确保复盘时索引一致
           if (from < 7) {
-            print(
+            logService.debug(
                 '🔧 [Migration] training_sessions 表增加 initial_start_index 字段');
             await m.addColumn(
                 trainingSessions, trainingSessions.initialStartIndex);
             // 老数据不需要回填，复盘时会通过 session.startDate 计算得出
-            print('🔧 [Migration] initial_start_index 字段添加完成');
+            logService.debug('🔧 [Migration] initial_start_index 字段添加完成');
           }
-          print('✅ [Migration] onUpgrade: 完成');
+          logService.debug('✅ [Migration] onUpgrade: 完成');
         },
       );
 
@@ -143,10 +144,10 @@ LazyDatabase _openConnection() {
     final dbPath = p.join(dbFolder.path, 'stock_data.db');
     final file = File(dbPath);
 
-    print('📦 [DB] 数据库路径: $dbPath');
-    print('📦 [DB] 数据库是否存在: ${file.existsSync()}');
+    logService.debug('📦 [DB] 数据库路径: $dbPath');
+    logService.debug('📦 [DB] 数据库是否存在: ${file.existsSync()}');
     if (file.existsSync()) {
-      print('📦 [DB] 数据库文件大小: ${file.lengthSync()} bytes');
+      logService.debug('📦 [DB] 数据库文件大小: ${file.lengthSync()} bytes');
     }
 
     try {
@@ -159,7 +160,7 @@ LazyDatabase _openConnection() {
         },
       );
     } catch (e) {
-      print('❌ NativeDatabase 创建失败，尝试使用内存数据库: $e');
+      logService.debug('❌ NativeDatabase 创建失败，尝试使用内存数据库: $e');
       return NativeDatabase.memory(
         setup: (db) {
           db.execute('PRAGMA journal_mode = WAL');

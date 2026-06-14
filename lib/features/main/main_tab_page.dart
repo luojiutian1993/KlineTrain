@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/providers/auth_provider.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 import 'package:kline_trainer/features/home/home_screen.dart';
 import 'package:kline_trainer/features/battle/battle_screen.dart';
@@ -36,13 +37,13 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    print(
+    logService.debug(
         '🟡 [MainTabPage] initState, initialIndex=$_currentIndex, battleParams=${widget.battleParams}');
     if (widget.battleParams != null && _currentIndex != 1) {
-      print('🟡 [MainTabPage] battleParams存在但index不是1，强制切换到1');
+      logService.debug('🟡 [MainTabPage] battleParams存在但index不是1，强制切换到1');
       _currentIndex = 1;
     }
-    print('🟡 [MainTabPage] 最终_currentIndex=$_currentIndex');
+    logService.debug('🟡 [MainTabPage] 最终_currentIndex=$_currentIndex');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initAuth();
     });
@@ -71,9 +72,9 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   @override
   void didUpdateWidget(MainTabPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    print('🟡 [MainTabPage] didUpdateWidget');
-    print('🟡   - oldWidget.battleParams: ${oldWidget.battleParams?.symbol}');
-    print('🟡   - widget.battleParams: ${widget.battleParams?.symbol}');
+    logService.debug('🟡 [MainTabPage] didUpdateWidget');
+    logService.debug('🟡   - oldWidget.battleParams: ${oldWidget.battleParams?.symbol}');
+    logService.debug('🟡   - widget.battleParams: ${widget.battleParams?.symbol}');
     if (widget.battleParams != null) {
       final shouldSwitchToBattle = widget.battleParams?.symbol !=
               oldWidget.battleParams?.symbol ||
@@ -83,7 +84,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
           widget.battleParams?.isReplayMode !=
               oldWidget.battleParams?.isReplayMode;
       if (shouldSwitchToBattle) {
-        print('🟡 [MainTabPage] battleParams变化，强制切换到1');
+        logService.debug('🟡 [MainTabPage] battleParams变化，强制切换到1');
         setState(() {
           _currentIndex = 1;
         });

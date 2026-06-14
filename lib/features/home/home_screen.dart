@@ -15,7 +15,7 @@ import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/models/asset_summary_model.dart';
 import 'package:kline_trainer/data/models/recent_trade_model.dart';
 import 'package:kline_trainer/data/models/stock_trade_summary_model.dart';
-import 'package:kline_trainer/shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -67,7 +67,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _generateTrainingDate() async {
-    appLogger.i('开始生成训练日期...');
+    logService.info('开始生成训练日期...');
     setState(() {
       _isGeneratingDate = true;
     });
@@ -75,13 +75,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final service = TimeRangeService(DatabaseService.instance.stockFilterDao);
       final date = await service.generateRandomTrainingStartDate();
-      appLogger.i('成功生成训练日期: $date');
+      logService.info('成功生成训练日期: $date');
       setState(() {
         _trainingStartDate = date;
       });
       ref.read(selectionProvider.notifier).setTrainingStartDate(date);
     } catch (e, stackTrace) {
-      appLogger.e('生成训练日期失败', error: e, stackTrace: stackTrace);
+      logService.error('生成训练日期失败', error: e, stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('生成时间失败: ${e.toString()}')),
@@ -493,15 +493,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   final dateStr = _trainingStartDate!
                                       .toIso8601String()
                                       .split('T')[0];
-                                  appLogger.d('🔵🔵🔵 [1.首页跳转] 准备跳转实战页面');
-                                  appLogger.d('🔵🔵🔵 [1.首页跳转] 参数详情:');
-                                  appLogger.d(
+                                  logService.debug('🔵🔵🔵 [1.首页跳转] 准备跳转实战页面');
+                                  logService.debug('🔵🔵🔵 [1.首页跳转] 参数详情:');
+                                  logService.debug(
                                       '🔵🔵🔵   - stock.symbol: ${stock.symbol}');
-                                  appLogger.d(
+                                  logService.debug(
                                       '🔵🔵🔵   - stock.symbolName: ${stock.symbolName}');
-                                  appLogger.d(
+                                  logService.debug(
                                       '🔵🔵🔵   - stock.marketCode: ${stock.marketCode}');
-                                  appLogger.d(
+                                  logService.debug(
                                       '🔵🔵🔵   - _trainingStartDate: $dateStr');
 
                                   // 换股功能:拼入选股条件参数
@@ -527,12 +527,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                                   final url =
                                       '/main?tab=1&symbol=${stock.symbol}&name=${Uri.encodeComponent(stock.symbolName)}&market=${stock.marketCode}&date=$dateStr$filterParams';
-                                  appLogger.d('🔵🔵🔵 [1.首页跳转] 跳转URL: $url');
+                                  logService.debug('🔵🔵🔵 [1.首页跳转] 跳转URL: $url');
 
-                                  appLogger.d('🔵🔵🔵 [1.首页跳转] 开始跳转...');
+                                  logService.debug('🔵🔵🔵 [1.首页跳转] 开始跳转...');
                                   context.go(url);
-                                  appLogger
-                                      .d('🔵🔵🔵 [1.首页跳转] context.go() 执行完成');
+                                  logService.debug('🔵🔵🔵 [1.首页跳转] context.go() 执行完成');
                                 }
                               },
                         style: ElevatedButton.styleFrom(

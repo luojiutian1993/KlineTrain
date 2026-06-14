@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/providers/auth_provider.dart';
-import 'package:kline_trainer/shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -72,7 +72,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      appLogger.e('[RegisterScreen] 注册异常: $e');
+      logService.error('[RegisterScreen] 注册异常: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red)

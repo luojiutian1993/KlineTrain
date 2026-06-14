@@ -78,36 +78,10 @@ class _KlineChartContainerState extends ConsumerState<KlineChartContainer> {
     // [P1-Fix] 正确处理边界情况：当指标数据长度不足时进行安全切片
     // 逻辑：先 clamp 到有效范围，再切片
     List<T> _sliceIndicator<T>(List<T> data, int start, int end) {
-      // [Debug] 添加日志检查数据长度和内容
-      // ignore: avoid_print
-      print(
-          '[KlineChart] _sliceIndicator: data.length=${data.length}, start=$start, end=$end');
       final safeStart = start.clamp(0, data.length);
       final safeEnd = end.clamp(safeStart, data.length);
-      // [Debug] 检查 VolumeData 的值
-      // ignore: avoid_print
-      if (data.isNotEmpty && safeEnd > safeStart) {
-        final sliced = data.sublist(safeStart, safeEnd);
-        if (sliced.isNotEmpty) {
-          final first = sliced.first;
-          final last = sliced.last;
-          if (first is VolumeData && last is VolumeData) {
-            print(
-                '[KlineChart] Volumes: first=${first.volume}, last=${last.volume}');
-          }
-        }
-      }
-      // [Debug] 日志
-      // ignore: avoid_print
-      print(
-          '[KlineChart] _sliceIndicator: safeStart=$safeStart, safeEnd=$safeEnd, result.length=${safeEnd - safeStart}');
       return data.sublist(safeStart, safeEnd);
     }
-
-    // [Debug] 日志检查索引和长度
-    // ignore: avoid_print
-    print(
-        '[KlineChart] 周月季年指标: startIndex=$startIndex, endIndex=$endIndex, displayKlineData.length=${displayState.displayKlineData.length}, displayMa5.length=${displayState.displayMa5.length}, displayVolumes.length=${displayState.displayVolumes.length}');
 
     final visibleMa5 =
         _sliceIndicator(displayState.displayMa5, startIndex, endIndex);

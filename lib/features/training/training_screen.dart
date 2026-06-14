@@ -9,6 +9,7 @@ import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class TrainingScreen extends ConsumerStatefulWidget {
   const TrainingScreen({super.key});
@@ -94,7 +95,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
     final url = '/main?tab=1&mode=replay&sessionId=${session.id}'
         '&symbol=${session.symbol}&market=${session.marketCode}'
         '&date=$startDateStr&_t=$timestamp';
-    print('🔵 [TrainingScreen] 跳转复盘URL: $url');
+    logService.debug('🔵 [TrainingScreen] 跳转复盘URL: $url');
     context.go(url);
   }
 

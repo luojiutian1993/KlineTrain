@@ -8,7 +8,7 @@ import 'app_database.dart';
 import 'daos/daos.dart';
 import '../services/stock_data_sync_service.dart';
 import '../models/index_model.dart';
-import '../../shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'exceptions/database_exceptions.dart';
 
 enum InitializationStatus {
@@ -53,7 +53,7 @@ class DatabaseService {
     int initialDelayMs = 1000,
   }) async {
     if (_isInitializing) {
-      appLogger.w('数据库正在初始化中，等待完成...');
+      logService.warn('数据库正在初始化中，等待完成...');
       while (_isInitializing) {
         await Future.delayed(const Duration(milliseconds: 100));
       }
@@ -64,14 +64,14 @@ class DatabaseService {
     }
 
     if (_status == InitializationStatus.completed) {
-      appLogger.i('数据库已初始化完成，跳过初始化');
+      logService.info('数据库已初始化完成，跳过初始化');
       return;
     }
 
     _isInitializing = true;
     _status = InitializationStatus.initializing;
 
-    appLogger.i('开始初始化数据库服务');
+    logService.info('开始初始化数据库服务');
     db = AppDatabase();
 
     int retryCount = 0;
@@ -80,14 +80,14 @@ class DatabaseService {
         await _initData();
         _status = InitializationStatus.completed;
         _isInitializing = false;
-        appLogger.i('数据库服务初始化完成');
+        logService.info('数据库服务初始化完成');
         return;
       } catch (e) {
         retryCount++;
         if (retryCount >= maxRetries) {
           _status = InitializationStatus.failed;
           _isInitializing = false;
-          appLogger.e('数据库初始化失败，已达到最大重试次数: $maxRetries');
+          logService.error('数据库初始化失败，已达到最大重试次数: $maxRetries');
           throw DatabaseInitializationException(
             '数据库初始化失败，已达到最大重试次数',
             cause: e,
@@ -95,7 +95,7 @@ class DatabaseService {
         }
 
         final delayMs = initialDelayMs * pow(2, retryCount - 1);
-        appLogger.w('数据库初始化失败，正在进行第 $retryCount 次重试，等待 ${delayMs}ms...');
+        logService.warn('数据库初始化失败，正在进行第 $retryCount 次重试，等待 ${delayMs}ms...');
         await Future.delayed(Duration(milliseconds: delayMs.toInt()));
       }
     }
@@ -108,17 +108,17 @@ class DatabaseService {
   /// 初始化基础数据
   Future<void> _initData() async {
     try {
-      appLogger.i('开始初始化基础数据');
+      logService.info('开始初始化基础数据');
 
       await db.configDao.initMarketData();
-      appLogger.i('市场数据初始化成功');
+      logService.info('市场数据初始化成功');
 
       await db.configDao.initSystemConfigs();
-      appLogger.i('系统配置初始化成功');
+      logService.info('系统配置初始化成功');
 
-      appLogger.i('基础数据初始化完成');
+      logService.info('基础数据初始化完成');
     } catch (e, stackTrace) {
-      appLogger.e('基础数据初始化失败', error: e, stackTrace: stackTrace);
+      logService.error('基础数据初始化失败', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -136,7 +136,7 @@ class DatabaseService {
       final count = symbolCount.data['count'] as int? ?? 0;
 
       if (count > 0) {
-        appLogger.i('检测到已有 $count 支股票数据');
+        logService.info('检测到已有 $count 支股票数据');
         return true;
       }
 
@@ -150,14 +150,14 @@ class DatabaseService {
       final klineDataCount = klineCount.data['count'] as int? ?? 0;
 
       if (klineDataCount > 0) {
-        appLogger.i('检测到已有K线数据');
+        logService.info('检测到已有K线数据');
         return true;
       }
 
       return false;
     } catch (e) {
       // 如果查询失败，可能表还不存在
-      appLogger.w('检查现有数据失败: $e');
+      logService.warn('检查现有数据失败: $e');
       return false;
     }
   }
@@ -207,7 +207,7 @@ class DatabaseService {
     final dateStr =
         '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-    print(
+    logService.debug(
         '🔍 [DatabaseService] getIndexData: symbol=$symbol, period=$period, date=$dateStr');
 
     final result = await (db.select(db.indexData)
@@ -218,9 +218,10 @@ class DatabaseService {
         .getSingleOrNull();
 
     if (result != null) {
-      print('✅ [DatabaseService] getIndexData: 找到数据 close=${result.close}');
+      logService.debug(
+          '✅ [DatabaseService] getIndexData: 找到数据 close=${result.close}');
     } else {
-      print('❌ [DatabaseService] getIndexData: 未找到数据');
+      logService.debug('❌ [DatabaseService] getIndexData: 未找到数据');
     }
 
     if (result != null) {

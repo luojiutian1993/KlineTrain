@@ -13,6 +13,7 @@ import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/data/utils/indicator_calculator.dart';
 import 'package:kline_trainer/data/services/cache/cache_manager.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 part 'kline_repository.g.dart';
 
@@ -93,20 +94,21 @@ class KlineRepository {
         '${symbol}_${period}_${startTime.millisecondsSinceEpoch}_${endTime.millisecondsSinceEpoch}';
     final cached = _klineRangeCache[cacheKey];
     if (cached != null) {
-      print(
+      logService.debug(
           '📦 [KlineRepository] 从缓存获取K线范围数据: $symbol, count=${cached.length}');
       return cached;
     }
 
-    print('🔴🔴🔴 [5.Repository查询] fetchKlineDataFromDbWithDateRange 开始');
-    print('🔴🔴🔴 [5.Repository查询] 参数:');
-    print('🔴🔴🔴 [5.Repository查询]   - symbol: $symbol');
-    print('🔴🔴🔴 [5.Repository查询]   - period: $period');
-    print('🔴🔴🔴 [5.Repository查询]   - startTime: $startTime');
-    print('🔴🔴🔴 [5.Repository查询]   - endTime: $endTime');
+    logService
+        .debug('🔴🔴🔴 [5.Repository查询] fetchKlineDataFromDbWithDateRange 开始');
+    logService.debug('🔴🔴🔴 [5.Repository查询] 参数:');
+    logService.debug('🔴🔴🔴 [5.Repository查询]   - symbol: $symbol');
+    logService.debug('🔴🔴🔴 [5.Repository查询]   - period: $period');
+    logService.debug('🔴🔴🔴 [5.Repository查询]   - startTime: $startTime');
+    logService.debug('🔴🔴🔴 [5.Repository查询]   - endTime: $endTime');
     try {
       final dbService = await _getDbService();
-      print(
+      logService.debug(
           '🔴🔴🔴 [5.Repository查询] 获取到dbService，调用 klineDao.getKlineDataRange');
       final dbData = await dbService.klineDao.getKlineDataRange(
         symbol,
@@ -115,9 +117,9 @@ class KlineRepository {
         endTime,
       );
 
-      print('🔴🔴🔴 [5.Repository查询] klineDao返回数据: ${dbData.length} 条');
+      logService.debug('🔴🔴🔴 [5.Repository查询] klineDao返回数据: ${dbData.length} 条');
       if (dbData.isEmpty) {
-        print('🔴🔴🔴 [5.Repository查询] 数据为空，返回空列表');
+        logService.debug('🔴🔴🔴 [5.Repository查询] 数据为空，返回空列表');
         return [];
       }
 
@@ -133,14 +135,15 @@ class KlineRepository {
                 turnover: item.amount,
               ))
           .toList();
-      print('🔴🔴🔴 [5.Repository查询] 转换完成，返回 ${result.length} 条KlineModel');
+      logService.debug('🔴🔴🔴 [5.Repository查询] 转换完成，返回 ${result.length} 条KlineModel');
 
       // 缓存到内部缓存
       _klineRangeCache[cacheKey] = result;
-      print('📦 [KlineRepository] 缓存K线范围数据: $symbol, count=${result.length}');
+      logService.debug(
+          '📦 [KlineRepository] 缓存K线范围数据: $symbol, count=${result.length}');
       return result;
     } catch (e) {
-      print('🔴🔴🔴 [5.Repository查询] 异常: $e');
+      logService.debug('🔴🔴🔴 [5.Repository查询] 异常: $e');
       return [];
     }
   }

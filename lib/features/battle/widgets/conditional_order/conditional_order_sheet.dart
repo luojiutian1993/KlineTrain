@@ -15,6 +15,7 @@ import 'package:kline_trainer/features/battle/providers/conditional_order_provid
 import 'package:kline_trainer/features/battle/widgets/conditional_order/tabs/grid_order_tab.dart';
 import 'package:kline_trainer/features/battle/widgets/conditional_order/tabs/my_orders_tab.dart';
 import 'package:kline_trainer/features/battle/widgets/conditional_order/tabs/placeholder_tab.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 
 /// 条件单弹框
@@ -75,7 +76,7 @@ class _ConditionalOrderSheetState extends ConsumerState<ConditionalOrderSheet>
         );
       });
     } catch (e) {
-      print('🔴 [ConditionalOrderSheet] 初始化失败: $e');
+      logService.debug('🔴 [ConditionalOrderSheet] 初始化失败: $e');
     }
   }
 

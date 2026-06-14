@@ -1,7 +1,3 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
@@ -22,6 +18,7 @@ import 'package:kline_trainer/features/battle/widgets/trade_amount_sheet.dart';
 import 'package:kline_trainer/features/training/widgets/kline_chart.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class BattleScreen extends ConsumerStatefulWidget {
   final String? initialSymbol;
@@ -128,16 +125,18 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
   @override
   void didUpdateWidget(BattleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    print('🔵 [BattleScreen] didUpdateWidget');
-    print('🔵   - old replaySessionId: ${oldWidget.replaySessionId}');
-    print('🔵   - new replaySessionId: ${widget.replaySessionId}');
-    print('🔵   - old isReplayMode: ${oldWidget.isReplayMode}');
-    print('🔵   - new isReplayMode: ${widget.isReplayMode}');
+    logService.debug('🔵 [BattleScreen] didUpdateWidget');
+    logService
+        .debug('🔵   - old replaySessionId: ${oldWidget.replaySessionId}');
+    logService.debug('🔵   - new replaySessionId: ${widget.replaySessionId}');
+    logService.debug('🔵   - old isReplayMode: ${oldWidget.isReplayMode}');
+    logService.debug('🔵   - new isReplayMode: ${widget.isReplayMode}');
 
     if (widget.replaySessionId != null &&
         (widget.replaySessionId != oldWidget.replaySessionId ||
             widget.isReplayMode != oldWidget.isReplayMode)) {
-      print('🔵 [BattleScreen] replaySessionId或isReplayMode变化，重新初始化');
+      logService
+          .debug('🔵 [BattleScreen] replaySessionId或isReplayMode变化，重新初始化');
       _initialize();
     }
   }

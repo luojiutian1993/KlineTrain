@@ -1,8 +1,5 @@
-// ignore_for_file: avoid_print
-// 遗留调试日志：已通过 ignore_for_file 豁免 avoid_print 规则。
-// 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
-
 import 'package:kline_trainer/data/database/daos/holiday_dao.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 /// 中国农历节假日计算辅助类
 /// 使用已知的农历节日数据库进行简化计算
@@ -158,7 +155,7 @@ class HolidayInitializer {
       await _initializeYearHolidays(year);
     }
 
-    print('✅ [HolidayInitializer] 节假日数据初始化完成 (2000-$currentYear)');
+    logService.debug('✅ [HolidayInitializer] 节假日数据初始化完成 (2000-$currentYear)');
   }
 
   Future<void> _initializeYearHolidays(int year) async {

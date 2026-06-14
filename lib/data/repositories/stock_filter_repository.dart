@@ -6,7 +6,7 @@ import '../database/app_database.dart';
 import '../models/stock_filter_condition_model.dart';
 import '../models/stock_filter_result_model.dart';
 import '../../core/enums/stock_filter_condition.dart';
-import '../../shared/utils/logger.dart';
+import '../../shared/utils/log_service.dart';
 
 /// 选股查询超时时间（秒）
 const _kFilterTimeoutSeconds = 60;
@@ -46,7 +46,7 @@ class StockFilterRepository {
     final effectiveEndDate = endDate ?? date ?? maxDate ?? DateTime.now();
     final conditionStartDate = startDate ?? minDate;
 
-    appLogger.i(
+    logService.info(
       '开始选股: condition=${condition.name}, '
       'conditionStartDate=$conditionStartDate, '
       'conditionEndDate=$effectiveEndDate, '
@@ -58,13 +58,13 @@ class StockFilterRepository {
         final hasCache =
             await _stockFilterDao.hasCachedResults(effectiveEndDate, condition);
         if (hasCache) {
-          appLogger.i('使用缓存的选股结果');
+          logService.info('使用缓存的选股结果');
           final cachedResults = await _stockFilterDao.getCachedFilterResults(
             effectiveEndDate,
             condition,
           );
           stopwatch.stop();
-          appLogger.i('选股完成(缓存), 耗时: ${stopwatch.elapsedMilliseconds}ms');
+          logService.info('选股完成(缓存), 耗时: ${stopwatch.elapsedMilliseconds}ms');
           return StockFilterResultResponse(
             condition: condition.name,
             conditionName: condition.label,
@@ -99,7 +99,7 @@ class StockFilterRepository {
         operationName: 'filterByCondition(${condition.name})',
       );
 
-      appLogger.i('选股完成: 共 ${symbols.length} 支股票满足条件');
+      logService.info('选股完成: 共 ${symbols.length} 支股票满足条件');
 
       final items = await _withTimeout(
         _getStockDetails(symbols, effectiveEndDate,
@@ -111,11 +111,11 @@ class StockFilterRepository {
       if (useCache && condition != StockFilterCondition.random) {
         await _stockFilterDao.saveFilterResults(
             effectiveEndDate, condition, symbols);
-        appLogger.i('选股结果已缓存');
+        logService.info('选股结果已缓存');
       }
 
       stopwatch.stop();
-      appLogger.i('选股完成, 耗时: ${stopwatch.elapsedMilliseconds}ms');
+      logService.info('选股完成, 耗时: ${stopwatch.elapsedMilliseconds}ms');
 
       return StockFilterResultResponse(
         condition: condition.name,
@@ -128,7 +128,7 @@ class StockFilterRepository {
       );
     } catch (e, stackTrace) {
       stopwatch.stop();
-      appLogger.e('选股失败, 耗时: ${stopwatch.elapsedMilliseconds}ms',
+      logService.error('选股失败, 耗时: ${stopwatch.elapsedMilliseconds}ms',
           error: e, stackTrace: stackTrace);
       rethrow;
     }
@@ -174,7 +174,7 @@ class StockFilterRepository {
 
     if (symbols.isEmpty) return results;
 
-    appLogger.i('开始获取 ${symbols.length} 支股票的详情...');
+    logService.info('开始获取 ${symbols.length} 支股票的详情...');
 
     // 一次性获取所有标的信息，避免循环查询
     final symbolList = await _stockFilterDao.getActiveSymbols();
@@ -184,7 +184,7 @@ class StockFilterRepository {
       try {
         final symbol = symbolMap[symbolCode];
         if (symbol == null) {
-          appLogger.w('标的不存在: $symbolCode');
+          logService.warn('标的不存在: $symbolCode');
           continue;
         }
 
@@ -212,12 +212,12 @@ class StockFilterRepository {
           changePercent: symbol.change ?? 0,
         ));
       } catch (e) {
-        appLogger.w('获取股票详情失败: $symbolCode', error: e);
+        logService.warn('获取股票详情失败: $symbolCode');
         continue;
       }
     }
 
-    appLogger.i('股票详情获取完成，共 ${results.length} 条');
+    logService.info('股票详情获取完成，共 ${results.length} 条');
     return results;
   }
 
@@ -261,7 +261,7 @@ class StockFilterRepository {
   }
 
   Future<void> clearCache({DateTime? date}) async {
-    appLogger.i('清除选股缓存: date=$date');
+    logService.info('清除选股缓存: date=$date');
     _returnCache.clear();
     _cacheTimestamps.clear();
   }
@@ -293,7 +293,7 @@ class StockFilterRepository {
           .key;
       _returnCache.remove(oldestKey);
       _cacheTimestamps.remove(oldestKey);
-      appLogger.i('缓存数量超过限制，已清理最旧的缓存');
+      logService.info('缓存数量超过限制，已清理最旧的缓存');
     }
   }
 

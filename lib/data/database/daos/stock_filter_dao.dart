@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import '../app_database.dart';
 import '../tables/tables.dart';
 import '../../../core/enums/stock_filter_condition.dart';
-import '../../../shared/utils/logger.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 part 'stock_filter_dao.g.dart';
 
@@ -15,7 +15,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
   Future<List<Symbol>> getActiveSymbols(
       {String? marketCode, List<String>? marketCodes}) async {
-    appLogger.i(
+    logService.info(
         'getActiveSymbols - marketCode: $marketCode, marketCodes: $marketCodes');
 
     // 过滤掉无效的市场代码
@@ -24,7 +24,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       validMarketCodes = marketCodes
           .where((code) => ['XSHG', 'XSHE', 'HKEX'].contains(code))
           .toList();
-      appLogger.i('过滤后有效的市场代码: $validMarketCodes');
+      logService.info('过滤后有效的市场代码: $validMarketCodes');
     }
 
     final query = select(symbols)..where((t) => t.enabled.equals(true));
@@ -36,7 +36,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
 
     final result = await query.get();
-    appLogger.i('getActiveSymbols - 返回 ${result.length} 个标的');
+    logService.info('getActiveSymbols - 返回 ${result.length} 个标的');
     return result;
   }
 
@@ -108,7 +108,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取K线数据库的时间范围
   Future<(DateTime, DateTime)> getKlineDateRange() async {
-    appLogger.i('开始查询K线数据日期范围...');
+    logService.info('开始查询K线数据日期范围...');
 
     try {
       // 使用 customSelect 避免 DateTime 类型转换问题
@@ -122,21 +122,21 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       final maxDateStr = combinedResult.read<String?>('max_date');
 
       if (minDateStr == null || maxDateStr == null) {
-        appLogger.w('K线数据表为空，返回默认日期范围');
+        logService.warn('K线数据表为空，返回默认日期范围');
         return (DateTime(2000, 1, 1), DateTime.now());
       }
 
       final minDate = _stringToDate(minDateStr);
       final maxDate = _stringToDate(maxDateStr);
 
-      appLogger.i('查询到的日期范围: min=$minDate, max=$maxDate');
+      logService.info('查询到的日期范围: min=$minDate, max=$maxDate');
 
       return (
         minDate ?? DateTime(2000, 1, 1),
         maxDate ?? DateTime.now(),
       );
     } catch (e, stackTrace) {
-      appLogger.e('查询K线日期范围失败', error: e, stackTrace: stackTrace);
+      logService.error('查询K线日期范围失败', error: e, stackTrace: stackTrace);
       return (DateTime(2000, 1, 1), DateTime.now());
     }
   }
@@ -149,7 +149,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime endDate, {
     int? limit,
   }) async {
-    appLogger.i('批量获取 ${symbols.length} 个标的的K线数据...');
+    logService.info('批量获取 ${symbols.length} 个标的的K线数据...');
 
     final query = select(klineData)
       ..where((t) => t.symbol.isIn(symbols))
@@ -173,7 +173,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       list.sort((a, b) => b.tradeDate.compareTo(a.tradeDate));
     }
 
-    appLogger.i('批量查询完成，获取到 ${results.length} 条K线数据');
+    logService.info('批量查询完成，获取到 ${results.length} 条K线数据');
     return grouped;
   }
 
@@ -183,7 +183,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     String period,
     DateTime date,
   ) async {
-    appLogger.i('批量获取 ${symbols.length} 个标的在 $date 的K线数据...');
+    logService.info('批量获取 ${symbols.length} 个标的在 $date 的K线数据...');
 
     final result = <String, KlineDataData?>{};
     if (symbols.isEmpty) return result;
@@ -220,7 +220,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       result.putIfAbsent(symbol, () => null);
     }
 
-    appLogger.i('批量日期查询完成');
+    logService.info('批量日期查询完成');
     return result;
   }
 
@@ -231,7 +231,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量计算 ${symbols.length} 个标的的历史最高收盘价...');
+    logService.info('批量计算 ${symbols.length} 个标的的历史最高收盘价...');
 
     final result = <String, double>{};
     if (symbols.isEmpty) return result;
@@ -266,7 +266,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       result.putIfAbsent(symbol, () => 0.0);
     }
 
-    appLogger.i('批量历史最高计算完成');
+    logService.info('批量历史最高计算完成');
     return result;
   }
 
@@ -469,7 +469,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    appLogger.i('getReturn30dTop50 - 开始计算30日涨幅前50%');
+    logService.info('getReturn30dTop50 - 开始计算30日涨幅前50%');
 
     final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
     final returns = <String, double>{};
@@ -483,7 +483,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
 
     if (returns.isEmpty) {
-      appLogger.w('getReturn30dTop50 - 未找到符合条件的股票');
+      logService.warn('getReturn30dTop50 - 未找到符合条件的股票');
       return [];
     }
 
@@ -491,8 +491,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    appLogger
-        .i('getReturn30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService
+        .info('getReturn30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -500,7 +500,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    appLogger.i('getReturn15dTop50 - 开始计算15日涨幅前50%');
+    logService.info('getReturn15dTop50 - 开始计算15日涨幅前50%');
 
     final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
     final returns = <String, double>{};
@@ -514,7 +514,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
 
     if (returns.isEmpty) {
-      appLogger.w('getReturn15dTop50 - 未找到符合条件的股票');
+      logService.warn('getReturn15dTop50 - 未找到符合条件的股票');
       return [];
     }
 
@@ -522,8 +522,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    appLogger
-        .i('getReturn15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService
+        .info('getReturn15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -531,7 +531,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    appLogger.i('getLoss30dTop50 - 开始计算30日跌幅前50%');
+    logService.info('getLoss30dTop50 - 开始计算30日跌幅前50%');
 
     final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
     final losses = <String, double>{};
@@ -545,7 +545,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
 
     if (losses.isEmpty) {
-      appLogger.w('getLoss30dTop50 - 未找到符合条件的股票');
+      logService.warn('getLoss30dTop50 - 未找到符合条件的股票');
       return [];
     }
 
@@ -553,8 +553,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    appLogger
-        .i('getLoss30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService
+        .info('getLoss30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -562,7 +562,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    appLogger.i('getLoss15dTop50 - 开始计算15日跌幅前50%');
+    logService.info('getLoss15dTop50 - 开始计算15日跌幅前50%');
 
     final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
     final losses = <String, double>{};
@@ -576,7 +576,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
 
     if (losses.isEmpty) {
-      appLogger.w('getLoss15dTop50 - 未找到符合条件的股票');
+      logService.warn('getLoss15dTop50 - 未找到符合条件的股票');
       return [];
     }
 
@@ -584,8 +584,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    appLogger
-        .i('getLoss15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService
+        .info('getLoss15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -818,7 +818,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       marketCodes: marketCodes,
     );
 
-    appLogger.i('_filterSingleSymbolCheck - 开始检查 ${allSymbols.length} 个标的...');
+    logService.info('_filterSingleSymbolCheck - 开始检查 ${allSymbols.length} 个标的...');
 
     if (allSymbols.isEmpty) return [];
 
@@ -848,7 +848,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       results.addAll(batchResults.where((s) => s != null).cast<String>());
     }
 
-    appLogger.i('_filterSingleSymbolCheck - 完成，共找到 ${results.length} 个符合条件的标的');
+    logService.info('_filterSingleSymbolCheck - 完成，共找到 ${results.length} 个符合条件的标的');
     return results;
   }
 
@@ -859,7 +859,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的历史新高...');
+    logService.info('批量检查 ${symbols.length} 个标的的历史新高...');
 
     if (symbols.isEmpty) return [];
 
@@ -884,7 +884,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       }
     }
 
-    appLogger.i('批量历史新高检查完成，找到 ${results.length} 个符合条件的标的');
+    logService.info('批量历史新高检查完成，找到 ${results.length} 个符合条件的标的');
     return results;
   }
 
@@ -896,7 +896,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的${isUpTrend ? '上升' : '下降'}趋势...');
+    logService.info('批量检查 ${symbols.length} 个标的的${isUpTrend ? '上升' : '下降'}趋势...');
 
     if (symbols.isEmpty) return [];
 
@@ -971,7 +971,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       }
     }
 
-    appLogger.i('批量趋势检查完成，找到 ${results.length} 个符合条件的标的');
+    logService.info('批量趋势检查完成，找到 ${results.length} 个符合条件的标的');
     return results;
   }
 
@@ -989,7 +989,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的年内新高...');
+    logService.info('批量检查 ${symbols.length} 个标的的年内新高...');
 
     if (symbols.isEmpty) return [];
 
@@ -1028,7 +1028,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的200日新高...');
+    logService.info('批量检查 ${symbols.length} 个标的的200日新高...');
 
     if (symbols.isEmpty) return [];
 
@@ -1063,7 +1063,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查涨停
   Future<List<String>> batchCheckLimitUp(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的涨停...');
+    logService.info('批量检查 ${symbols.length} 个标的的涨停...');
 
     if (symbols.isEmpty) return [];
 
@@ -1088,7 +1088,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查连续涨停
   Future<List<String>> batchCheckConsecutiveLimitUp(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的连续涨停...');
+    logService.info('批量检查 ${symbols.length} 个标的的连续涨停...');
 
     if (symbols.isEmpty) return [];
 
@@ -1129,7 +1129,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查量价齐升
   Future<List<String>> batchCheckVolumePriceUp(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的量价齐升...');
+    logService.info('批量检查 ${symbols.length} 个标的的量价齐升...');
 
     if (symbols.isEmpty) return [];
 
@@ -1169,7 +1169,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的历史新低...');
+    logService.info('批量检查 ${symbols.length} 个标的的历史新低...');
 
     if (symbols.isEmpty) return [];
 
@@ -1225,7 +1225,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的年内新低...');
+    logService.info('批量检查 ${symbols.length} 个标的的年内新低...');
 
     if (symbols.isEmpty) return [];
 
@@ -1278,7 +1278,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查200日新低
   Future<List<String>> batchCheck200DayLow(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的200日新低...');
+    logService.info('批量检查 ${symbols.length} 个标的的200日新低...');
 
     if (symbols.isEmpty) return [];
 
@@ -1328,7 +1328,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查跌停
   Future<List<String>> batchCheckLimitDown(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的跌停...');
+    logService.info('批量检查 ${symbols.length} 个标的的跌停...');
 
     if (symbols.isEmpty) return [];
 
@@ -1353,7 +1353,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   /// 批量检查连续跌停
   Future<List<String>> batchCheckConsecutiveLimitDown(
       List<String> symbols, DateTime date) async {
-    appLogger.i('批量检查 ${symbols.length} 个标的的连续跌停...');
+    logService.info('批量检查 ${symbols.length} 个标的的连续跌停...');
 
     if (symbols.isEmpty) return [];
 
@@ -1396,7 +1396,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    appLogger.i('批量计算 ${symbols.length} 个标的的${n}日收益率...');
+    logService.info('批量计算 ${symbols.length} 个标的的${n}日收益率...');
 
     final result = <String, double>{};
     if (symbols.isEmpty) return result;
@@ -1455,7 +1455,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       }
     }
 
-    appLogger.i('批量计算${n}日收益率完成，成功计算 ${result.length} 个标的');
+    logService.info('批量计算${n}日收益率完成，成功计算 ${result.length} 个标的');
     return result;
   }
 

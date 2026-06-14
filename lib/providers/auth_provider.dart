@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/models/user_model.dart';
-import '../shared/utils/logger.dart';
+import '../shared/utils/log_service.dart';
 
 part 'auth_provider.g.dart';
 
@@ -9,37 +9,37 @@ part 'auth_provider.g.dart';
 class AuthNotifier extends _$AuthNotifier {
   @override
   bool build() {
-    appLogger.d('[AuthNotifier] build: initial state = false');
+    logService.debug('[AuthNotifier] build: initial state = false');
     return false;
   }
 
   Future<bool> silentLogin() async {
-    appLogger.d('[AuthNotifier] silentLogin: 开始静默登录...');
+    logService.debug('[AuthNotifier] silentLogin: 开始静默登录...');
     try {
       final userRepo = UserRepository();
       final user = await userRepo.getUserByPhone('13071103531');
 
       if (user != null) {
-        appLogger.d('[AuthNotifier] silentLogin: 找到默认账号 ${user.phone}');
+        logService.debug('[AuthNotifier] silentLogin: 找到默认账号 ${user.phone}');
         state = true;
         ref.read(currentUserNotifierProvider.notifier).setUser(user);
-        appLogger.d('[AuthNotifier] silentLogin: 登录成功');
+        logService.debug('[AuthNotifier] silentLogin: 登录成功');
         return true;
       }
-      appLogger.d('[AuthNotifier] silentLogin: 未找到默认账号');
+      logService.debug('[AuthNotifier] silentLogin: 未找到默认账号');
       return false;
     } catch (e) {
-      appLogger.e('[AuthNotifier] silentLogin: 异常 $e');
+      logService.error('[AuthNotifier] silentLogin: 异常 $e');
       return false;
     }
   }
 
   Future<void> login(String phone, String password) async {
-    appLogger.d('[AuthNotifier] login: 开始登录 phone=$phone');
+    logService.debug('[AuthNotifier] login: 开始登录 phone=$phone');
     
     final userRepository = UserRepository();
     final isValid = await userRepository.verifyPassword(phone, password);
-    appLogger.d('[AuthNotifier] login: verifyPassword=$isValid');
+    logService.debug('[AuthNotifier] login: verifyPassword=$isValid');
 
     if (!isValid) {
       throw Exception('手机号或密码错误');
@@ -50,20 +50,20 @@ class AuthNotifier extends _$AuthNotifier {
       throw Exception('手机号或密码错误');
     }
 
-    appLogger.d('[AuthNotifier] login: 用户 $phone 登录成功');
+    logService.debug('[AuthNotifier] login: 用户 $phone 登录成功');
     state = true;
     ref.read(currentUserNotifierProvider.notifier).setUser(user);
-    appLogger.d('[AuthNotifier] login: currentUserNotifier 已设置');
+    logService.debug('[AuthNotifier] login: currentUserNotifier 已设置');
   }
 
   Future<void> logout() async {
-    appLogger.d('[AuthNotifier] logout');
+    logService.debug('[AuthNotifier] logout');
     state = false;
     ref.read(currentUserNotifierProvider.notifier).clearUser();
   }
 
   Future<bool> register(String phone, String password, String email) async {
-    appLogger.d('[AuthNotifier] register: phone=$phone');
+    logService.debug('[AuthNotifier] register: phone=$phone');
     
     final userRepository = UserRepository();
     
@@ -89,7 +89,7 @@ class AuthNotifier extends _$AuthNotifier {
     await userRepository.saveUserToDatabase(newUser, password: password);
     state = true;
     ref.read(currentUserNotifierProvider.notifier).setUser(newUser);
-    appLogger.d('[AuthNotifier] register: 注册成功');
+    logService.debug('[AuthNotifier] register: 注册成功');
     return true;
   }
 }
@@ -98,17 +98,17 @@ class AuthNotifier extends _$AuthNotifier {
 class CurrentUserNotifier extends _$CurrentUserNotifier {
   @override
   UserModel? build() {
-    appLogger.d('[CurrentUserNotifier] build: null');
+    logService.debug('[CurrentUserNotifier] build: null');
     return null;
   }
 
   void setUser(UserModel user) {
-    appLogger.d('[CurrentUserNotifier] setUser: ${user.phone}');
+    logService.debug('[CurrentUserNotifier] setUser: ${user.phone}');
     state = user;
   }
 
   void clearUser() {
-    appLogger.d('[CurrentUserNotifier] clearUser');
+    logService.debug('[CurrentUserNotifier] clearUser');
     state = null;
   }
 }

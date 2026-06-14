@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class PerformanceMetric {
   final String operation;
@@ -68,7 +69,7 @@ class PerformanceMonitorService {
 
   void startOperation(String operationName) {
     if (_activeTimers.containsKey(operationName)) {
-      print('⚠️ [PerformanceMonitor] Operation $operationName already running');
+      logService.debug('⚠️ [PerformanceMonitor] Operation $operationName already running');
       return;
     }
     _activeTimers[operationName] = Stopwatch()..start();
@@ -77,7 +78,7 @@ class PerformanceMonitorService {
   void endOperation(String operationName, {Map<String, dynamic>? metadata}) {
     final timer = _activeTimers.remove(operationName);
     if (timer == null) {
-      print('⚠️ [PerformanceMonitor] No active timer for $operationName');
+      logService.debug('⚠️ [PerformanceMonitor] No active timer for $operationName');
       return;
     }
 
@@ -93,7 +94,7 @@ class PerformanceMonitorService {
       _history.removeRange(0, _history.length - _maxHistorySize);
     }
 
-    print('⏱️ [PerformanceMonitor] $operationName: ${metric.durationMs}ms');
+    logService.debug('⏱️ [PerformanceMonitor] $operationName: ${metric.durationMs}ms');
   }
 
   PerformanceReport generateReport(String operationName) {
@@ -136,14 +137,14 @@ class PerformanceMonitorService {
   void printAllReports() {
     final operations = _history.map((m) => m.operation).toSet();
     for (final op in operations) {
-      print(generateReport(op));
+      logService.debug(generateReport(op));
     }
   }
 
   void clearHistory() {
     _history.clear();
     _activeTimers.clear();
-    print('🧹 [PerformanceMonitor] History cleared');
+    logService.debug('🧹 [PerformanceMonitor] History cleared');
   }
 
   Map<String, dynamic> getStats() {
