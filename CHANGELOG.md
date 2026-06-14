@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.4.0] - 2026-06-14
+
+### Added
+- refactor(navigation): 优化Battle Navigation导航逻辑
+- refactor(docs): 完善实战模块多周期K线筛选文档
+
+### Changed
+- refactor(docs): 更新需求池文档
+
 ## [12.3.0] - 2026-06-13
 
 ### Added
