@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.5.0] - 2026-06-14
+
+### Added
+- fix(indicator): 修复IndicatorCalculator计算逻辑
+- fix(chart): 修复UnifiedIndicatorChart图表显示
+
 ## [13.4.0] - 2026-06-14
 
 ### Added
