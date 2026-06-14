@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.3.0] - 2026-06-14
+
+### Added
+- docs(indicator): 新增IndicatorPanel技术设计文档
+- docs(project): 新增缓存清理方案与回滚方案文档
+
+### Changed
+- refactor(cache): 重构缓存层，优化Cache结构
+- refactor(data): 优化数据服务(IndexDataImportService, IndexDataSyncService等)
+- refactor(database): 更新数据库结构和DAO层
+- refactor(repository): 更新Repository实现
+- refactor(app): 更新App入口配置
+
 ## [13.2.0] - 2026-06-14
 
 ### Added
