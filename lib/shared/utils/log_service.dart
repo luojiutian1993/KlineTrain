@@ -30,7 +30,8 @@ class LogService {
     await SentryFlutter.init(
       (options) {
         options.dsn = dsn;
-        options.environment = environment ?? (kReleaseMode ? 'production' : 'development');
+        options.environment =
+            environment ?? (kReleaseMode ? 'production' : 'development');
         options.release = release ?? '1.0.0';
         options.tracesSampleRate = tracesSampleRate;
         options.enableAutoPerformanceTracing = true;
@@ -76,7 +77,8 @@ class LogService {
     }
   }
 
-  void perf(String operation, Duration duration, [Map<String, dynamic>? metadata]) {
+  void perf(String operation, Duration duration,
+      [Map<String, dynamic>? metadata]) {
     _logger.perf(operation, duration, metadata);
     _performanceMonitor.record(
       PerformanceMetric.functionExecution,
@@ -159,7 +161,8 @@ class LogService {
     }
   }
 
-  void configure({LogConfig? logConfig, PerformanceThresholds? perfThresholds}) {
+  void configure(
+      {LogConfig? logConfig, PerformanceThresholds? perfThresholds}) {
     if (logConfig != null) {
       AppLogger.configure(logConfig);
     }

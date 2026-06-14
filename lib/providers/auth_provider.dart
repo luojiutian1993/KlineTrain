@@ -36,7 +36,7 @@ class AuthNotifier extends _$AuthNotifier {
 
   Future<void> login(String phone, String password) async {
     logService.debug('[AuthNotifier] login: 开始登录 phone=$phone');
-    
+
     final userRepository = UserRepository();
     final isValid = await userRepository.verifyPassword(phone, password);
     logService.debug('[AuthNotifier] login: verifyPassword=$isValid');
@@ -64,9 +64,9 @@ class AuthNotifier extends _$AuthNotifier {
 
   Future<bool> register(String phone, String password, String email) async {
     logService.debug('[AuthNotifier] register: phone=$phone');
-    
+
     final userRepository = UserRepository();
-    
+
     final existingUser = await userRepository.getUserByPhone(phone);
     if (existingUser != null) {
       throw Exception('该手机号已注册，请直接登录或找回密码');

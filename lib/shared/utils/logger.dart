@@ -55,9 +55,8 @@ class AppLogger {
                 ),
         );
 
-  static LogConfig _defaultConfig = kReleaseMode
-      ? LogConfig.production
-      : LogConfig.development;
+  static LogConfig _defaultConfig =
+      kReleaseMode ? LogConfig.production : LogConfig.development;
 
   static void configure(LogConfig config) {
     _defaultConfig = config;
@@ -87,7 +86,8 @@ class AppLogger {
     }
   }
 
-  void perf(String operation, Duration duration, [Map<String, dynamic>? metadata]) {
+  void perf(String operation, Duration duration,
+      [Map<String, dynamic>? metadata]) {
     if (_shouldLog(LogLevel.info)) {
       final msg = '[PERF] $operation took ${duration.inMilliseconds}ms';
       _logger.i(metadata != null ? '$msg | $metadata' : msg);

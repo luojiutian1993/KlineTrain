@@ -189,7 +189,8 @@ class BattleDataProcessor {
     logService.debug('  - 训练天数（工作日）: $trainingDays');
     logService.debug('  - 预加载天数（工作日）: $preloadDays (仅日志)');
     logService.debug('  - 指标前置天数（工作日）: $indicatorPreloadDays');
-    logService.debug('  - 总交易日: $totalRequiredDays (AppConstants.minKlineDataDays)');
+    logService
+        .debug('  - 总交易日: $totalRequiredDays (AppConstants.minKlineDataDays)');
     logService.debug('  - 缓冲天数: $bufferDays');
     logService.debug('  - 估算日历天: $estimatedCalendarDays');
     logService.debug('  - 数据加载范围: $dataStartTime ~ $dataEndTime');

@@ -66,7 +66,8 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (Migrator m, int from, int to) async {
           logService.debug('🚀 [Migration] onUpgrade: from=$from, to=$to');
           if (from < 2) {
-            logService.debug('🔧 [Migration] 创建 stockFilterResults 和 dailyStockStats');
+            logService.debug(
+                '🔧 [Migration] 创建 stockFilterResults 和 dailyStockStats');
             await m.createTable(stockFilterResults);
             await m.createTable(dailyStockStats);
           }

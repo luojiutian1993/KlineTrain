@@ -73,8 +73,10 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   void didUpdateWidget(MainTabPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     logService.debug('🟡 [MainTabPage] didUpdateWidget');
-    logService.debug('🟡   - oldWidget.battleParams: ${oldWidget.battleParams?.symbol}');
-    logService.debug('🟡   - widget.battleParams: ${widget.battleParams?.symbol}');
+    logService.debug(
+        '🟡   - oldWidget.battleParams: ${oldWidget.battleParams?.symbol}');
+    logService
+        .debug('🟡   - widget.battleParams: ${widget.battleParams?.symbol}');
     if (widget.battleParams != null) {
       final shouldSwitchToBattle = widget.battleParams?.symbol !=
               oldWidget.battleParams?.symbol ||

@@ -114,8 +114,7 @@ class ConditionOrderChecker {
 
     // 过滤当前 session + type='grid' 的条件单
     final activeGridOrders = orders
-        .where((o) =>
-            o.sessionId == state.currentSessionId && o.type == 'grid')
+        .where((o) => o.sessionId == state.currentSessionId && o.type == 'grid')
         .toList();
 
     if (activeGridOrders.isEmpty) return GridExecutionSummary.empty;
@@ -162,7 +161,8 @@ class ConditionOrderChecker {
     try {
       levels = GridJsonCodec.decodeLevels(levelsJson);
     } catch (e) {
-      logService.debug('🔴 [ConditionOrderChecker] parameters JSON 解析失败 orderId=${order.id}');
+      logService.debug(
+          '🔴 [ConditionOrderChecker] parameters JSON 解析失败 orderId=${order.id}');
       return GridExecutionSummary.empty;
     }
 
@@ -230,11 +230,10 @@ class ConditionOrderChecker {
     }
 
     // 持久化条件单
-    final newGridFilled = updatedLevels
-        .where((l) => l.state == GridLevelState.triggered)
-        .length;
-    final allProcessed = updatedLevels
-        .every((l) => l.state != GridLevelState.pending);
+    final newGridFilled =
+        updatedLevels.where((l) => l.state == GridLevelState.triggered).length;
+    final allProcessed =
+        updatedLevels.every((l) => l.state != GridLevelState.pending);
     final newStatus = allProcessed ? 'triggered' : 'active';
 
     await _db.tradeDao.updateConditionalOrder(
@@ -251,9 +250,7 @@ class ConditionOrderChecker {
     final currentState = stateGetter();
     for (final exec in executions) {
       try {
-        await _db.tradeDao.attachedDatabase
-            .into(_db.tradeDao.trades)
-            .insert(
+        await _db.tradeDao.attachedDatabase.into(_db.tradeDao.trades).insert(
               TradesCompanion.insert(
                 sessionId: order.sessionId,
                 userId: _userId,
@@ -386,7 +383,8 @@ class ConditionOrderChecker {
         );
         stateSetter(newState);
 
-        logService.debug('🔵 [ConditionOrderChecker] 买入成交: 价=${level.price} × ${level.quantity}股, '
+        logService.debug(
+            '🔵 [ConditionOrderChecker] 买入成交: 价=${level.price} × ${level.quantity}股, '
             '新余额=${result.$2.toStringAsFixed(2)}, '
             '新持仓=${result.$3.toStringAsFixed(2)}股, '
             '新成本=${result.$4.toStringAsFixed(2)}');
@@ -411,7 +409,8 @@ class ConditionOrderChecker {
           level.quantity.toDouble(),
         );
         if (!result.$1 || result.$7 == null) {
-          logService.debug('🔴 [ConditionOrderChecker] sell 执行失败: ${result.$1}');
+          logService
+              .debug('🔴 [ConditionOrderChecker] sell 执行失败: ${result.$1}');
           return null;
         }
         // 构建新 state 并写入 BattleProvider
@@ -426,7 +425,8 @@ class ConditionOrderChecker {
         );
         stateSetter(newState);
 
-        logService.debug('🔵 [ConditionOrderChecker] 卖出成交: 价=${level.price} × ${level.quantity}股, '
+        logService.debug(
+            '🔵 [ConditionOrderChecker] 卖出成交: 价=${level.price} × ${level.quantity}股, '
             '利润=${result.$6.toStringAsFixed(2)}, '
             '新余额=${result.$2.toStringAsFixed(2)}, '
             '新持仓=${result.$3.toStringAsFixed(2)}股, '

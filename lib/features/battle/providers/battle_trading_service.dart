@@ -47,7 +47,8 @@ class BattleTradingService {
     // 验证是否有足够余额
     final cost = price * quantity;
     if (cost > state.accountBalance) {
-      logService.debug('🔴 [BattleTradingService] buy: 余额不足，需要 $cost，可用 ${state.accountBalance}');
+      logService.debug(
+          '🔴 [BattleTradingService] buy: 余额不足，需要 $cost，可用 ${state.accountBalance}');
       return (
         false,
         state.accountBalance,
@@ -79,8 +80,10 @@ class BattleTradingService {
 
     final averageCost =
         newPositionQuantity > 0 ? newPositionCost / newPositionQuantity : 0.0;
-    logService.debug('🔵 [BattleTradingService] buy: 价格=$price, 数量=$quantity, 成本=$cost');
-    logService.debug('🔵 [BattleTradingService] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost, 平均成本=$averageCost');
+    logService.debug(
+        '🔵 [BattleTradingService] buy: 价格=$price, 数量=$quantity, 成本=$cost');
+    logService.debug(
+        '🔵 [BattleTradingService] buy: 新持仓数量=$newPositionQuantity, 新总成本=$newPositionCost, 平均成本=$averageCost');
 
     return (
       true,
@@ -129,7 +132,8 @@ class BattleTradingService {
       );
     }
     if (quantity > state.positionQuantity) {
-      logService.debug('🔴 [BattleTradingService] sell: 卖出数量超过持仓，想要卖出 $quantity，持仓 ${state.positionQuantity}');
+      logService.debug(
+          '🔴 [BattleTradingService] sell: 卖出数量超过持仓，想要卖出 $quantity，持仓 ${state.positionQuantity}');
       return (
         false,
         state.accountBalance,
@@ -168,7 +172,8 @@ class BattleTradingService {
         // 该批次全部卖出
         sellCost += lot.quantity * lot.price;
         remainingSellQty -= lot.quantity;
-        logService.debug('🔵 [BattleTradingService] sell: 批次全卖: 价格=${lot.price}, 数量=${lot.quantity}');
+        logService.debug(
+            '🔵 [BattleTradingService] sell: 批次全卖: 价格=${lot.price}, 数量=${lot.quantity}');
       } else {
         // 该批次部分卖出
         sellCost += remainingSellQty * lot.price;
@@ -176,7 +181,8 @@ class BattleTradingService {
           price: lot.price,
           quantity: lot.quantity - remainingSellQty,
         ));
-        logService.debug('🔵 [BattleTradingService] sell: 批次部分卖: 价格=${lot.price}, 卖出数量=${remainingSellQty}, 剩余数量=${lot.quantity - remainingSellQty}');
+        logService.debug(
+            '🔵 [BattleTradingService] sell: 批次部分卖: 价格=${lot.price}, 卖出数量=${remainingSellQty}, 剩余数量=${lot.quantity - remainingSellQty}');
         remainingSellQty = 0;
       }
     }
@@ -189,10 +195,12 @@ class BattleTradingService {
     final newPositionCost = state.positionCost - sellCost;
 
     // 调试：打印新批次状态
-    logService.debug('🔵 [BattleTradingService] sell: 新批次数量=${newPositionLots.length}');
+    logService.debug(
+        '🔵 [BattleTradingService] sell: 新批次数量=${newPositionLots.length}');
     for (int i = 0; i < newPositionLots.length; i++) {
       final lot = newPositionLots[i];
-      logService.debug('🔵 [BattleTradingService] sell: 新批次$i: 价格=${lot.price}, 数量=${lot.quantity}, 成本=${lot.cost}');
+      logService.debug(
+          '🔵 [BattleTradingService] sell: 新批次$i: 价格=${lot.price}, 数量=${lot.quantity}, 成本=${lot.cost}');
     }
 
     final newTradePoint = TradePoint(
@@ -206,9 +214,12 @@ class BattleTradingService {
       quantity: quantity.toInt(),
     );
 
-    logService.debug('🔵 [BattleTradingService] sell (FIFO): 价格=$price, 数量=$quantity, 收入=$sellRevenue');
-    logService.debug('🔵 [BattleTradingService] sell (FIFO): 卖出成本=$sellCost, 利润=$profit');
-    logService.debug('🔵 [BattleTradingService] sell (FIFO): 原总成本=${state.positionCost}, 剩余总成本=$newPositionCost, 剩余数量=$newPositionQuantity');
+    logService.debug(
+        '🔵 [BattleTradingService] sell (FIFO): 价格=$price, 数量=$quantity, 收入=$sellRevenue');
+    logService.debug(
+        '🔵 [BattleTradingService] sell (FIFO): 卖出成本=$sellCost, 利润=$profit');
+    logService.debug(
+        '🔵 [BattleTradingService] sell (FIFO): 原总成本=${state.positionCost}, 剩余总成本=$newPositionCost, 剩余数量=$newPositionQuantity');
 
     return (
       true,
@@ -241,7 +252,8 @@ class BattleTradingService {
     final sellRevenue = price * quantity;
     final profit = sellRevenue - state.positionCost;
 
-    logService.debug('🔵 [BattleTradingService] 准备清算: 数量=$quantity, 成本=${state.positionCost}, 营收=$sellRevenue, 利润=$profit');
+    logService.debug(
+        '🔵 [BattleTradingService] 准备清算: 数量=$quantity, 成本=${state.positionCost}, 营收=$sellRevenue, 利润=$profit');
 
     final liquidationTrade = TradePoint(
       index: index,
@@ -340,7 +352,8 @@ class BattleTradingService {
           createdAt: Value(now),
         ),
       );
-      logService.debug('🔵 [BattleTradingService] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
+      logService.debug(
+          '🔵 [BattleTradingService] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
     }
 
     logService.debug('✅ [BattleTradingService] 训练记录已保存: sessionId=$sessionId');

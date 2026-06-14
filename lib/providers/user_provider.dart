@@ -34,8 +34,8 @@ class UserNotifier extends StateNotifier<UserState> {
 
   void _syncWithCurrentUser() {
     final currentUser = _ref.read(currentUserNotifierProvider);
-    logService
-        .debug('[UserNotifier] _syncWithCurrentUser: phone=${currentUser?.phone}');
+    logService.debug(
+        '[UserNotifier] _syncWithCurrentUser: phone=${currentUser?.phone}');
     if (currentUser != null) {
       state = state.copyWith(user: currentUser);
     }

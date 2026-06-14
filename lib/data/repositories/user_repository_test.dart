@@ -14,7 +14,7 @@ void main() {
   setUpAll(() async {
     // 初始化 Flutter binding
     TestWidgetsFlutterBinding.ensureInitialized();
-    
+
     // 初始化数据库
     await DatabaseService.instance.initialize();
     userRepository = UserRepository();
@@ -28,7 +28,7 @@ void main() {
     test('测试1: 初始状态下数据库应该没有用户', () async {
       // 清理数据
       await userRepository.deleteAllUsers();
-      
+
       final user = await userRepository.getCurrentUser();
       expect(user, isNull);
       logService.debug('✅ 测试1通过: 初始数据库为空');
@@ -50,7 +50,7 @@ void main() {
       );
 
       await userRepository.saveUserToDatabase(testUser);
-      
+
       // 验证保存成功
       final savedUser = await userRepository.getCurrentUser();
       expect(savedUser, isNotNull);
@@ -81,7 +81,8 @@ void main() {
       final updatedUser = await userRepository.getCurrentUser();
       expect(updatedUser, isNotNull);
       expect(updatedUser!.nickname, equals('更新后的昵称'));
-      expect(updatedUser.avatarUrl, equals('https://example.com/new_avatar.png'));
+      expect(
+          updatedUser.avatarUrl, equals('https://example.com/new_avatar.png'));
       logService.debug('✅ 测试3通过: 用户资料更新成功');
       logService.debug('   新昵称: ${updatedUser.nickname}');
       logService.debug('   新头像: ${updatedUser.avatarUrl}');
@@ -108,17 +109,18 @@ void main() {
       final allUsers = await userRepository.getAllUsersFromDatabase();
       expect(allUsers.length, greaterThanOrEqualTo(2));
       logService.debug('✅ 测试4通过: 查询到 ${allUsers.length} 个用户');
-      
+
       for (var i = 0; i < allUsers.length; i++) {
         final u = allUsers[i];
-        logService.debug('   用户${i + 1}: ${u.nickname} (${u.phone}) - ${u.level.label}');
+        logService.debug(
+            '   用户${i + 1}: ${u.nickname} (${u.phone}) - ${u.level.label}');
       }
     });
 
     test('测试5: fetchUserProfile 自动创建用户', () async {
       // 清理所有用户
       await userRepository.deleteAllUsers();
-      
+
       // 调用 fetchUserProfile 应该自动创建测试用户
       final user = await userRepository.fetchUserProfile();
       expect(user, isNotNull);
@@ -129,27 +131,29 @@ void main() {
 
     test('测试6: 验证数据库中的用户数据', () async {
       final allUsers = await userRepository.getAllUsersFromDatabase();
-      
+
       logService.debug('\n📊 数据库用户数据汇总:');
       logService.debug('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       logService.debug('总用户数: ${allUsers.length}');
       logService.debug('');
-      
+
       for (final user in allUsers) {
         logService.debug('用户ID: ${user.userId}');
         logService.debug('  手机号: ${user.phone}');
         logService.debug('  昵称: ${user.nickname}');
-        logService.debug('  头像: ${user.avatarUrl.isEmpty ? "未设置" : user.avatarUrl}');
+        logService
+            .debug('  头像: ${user.avatarUrl.isEmpty ? "未设置" : user.avatarUrl}');
         logService.debug('  等级: ${user.level.label} (${user.level.value})');
         logService.debug('  训练次数: ${user.trainingCount}');
         logService.debug('  总收益率: ${user.totalReturnPercent}%');
-        logService.debug('  胜率: ${user.totalTrades > 0 ? (user.winCount / user.totalTrades * 100).toStringAsFixed(1) : 0}%');
+        logService.debug(
+            '  胜率: ${user.totalTrades > 0 ? (user.winCount / user.totalTrades * 100).toStringAsFixed(1) : 0}%');
         logService.debug('  学习进度: ${user.learningProgress}%');
         logService.debug('  创建时间: ${user.createdAt}');
         logService.debug('');
       }
       logService.debug('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      
+
       expect(allUsers.isNotEmpty, isTrue);
       logService.debug('✅ 测试6通过: 数据库数据验证完成');
     });

@@ -215,7 +215,8 @@ class HolidayInitializer {
 
   /// 春节 - 农历正月初一，放假7天
   Future<void> _generateSpringFestivalHoliday(int year) async {
-    final springFestivalDate = LunarHolidayCalculator.getSpringFestivalDate(year);
+    final springFestivalDate =
+        LunarHolidayCalculator.getSpringFestivalDate(year);
     if (springFestivalDate != null) {
       // 春节放假7天（正月初一至正月初七）
       for (int i = 0; i < 7; i++) {

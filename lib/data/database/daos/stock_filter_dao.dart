@@ -6,19 +6,201 @@ import 'package:kline_trainer/shared/utils/log_service.dart';
 
 part 'stock_filter_dao.g.dart';
 
+/// ============================================================================
 /// 选股算法数据访问对象
+/// 包含优化：内存缓存、批量查询、功能开关、回滚机制
+/// ============================================================================
 @DriftAccessor(
     tables: [Symbols, KlineData, StockFilterResults, DailyStockStats])
 class StockFilterDao extends DatabaseAccessor<AppDatabase>
     with _$StockFilterDaoMixin {
   StockFilterDao(super.db);
 
+  // ============================================================================
+  // 功能开关 - 支持动态切换和紧急回滚
+  // ============================================================================
+
+  /// 是否启用内存缓存（默认启用）
+  static bool _useMemoryCache = true;
+
+  /// 是否启用批量查询（默认启用）
+  static bool _useBatchQuery = true;
+
+  /// 缓存开关控制
+  static void enableMemoryCache(bool enable, {StockFilterDao? instance}) {
+    _useMemoryCache = enable;
+    if (!enable && instance != null) {
+      instance.clearAllCache();
+    }
+    logService.info('[StockFilterDao] 内存缓存已${enable ? '启用' : '禁用'}');
+  }
+
+  /// 批量查询开关控制
+  static void enableBatchQuery(bool enable) {
+    _useBatchQuery = enable;
+    logService.info('[StockFilterDao] 批量查询已${enable ? '启用' : '禁用'}');
+  }
+
+  /// 获取当前优化开关状态
+  static Map<String, bool> getOptimizationStatus() {
+    return {
+      'memoryCache': _useMemoryCache,
+      'batchQuery': _useBatchQuery,
+    };
+  }
+
+  /// 紧急回滚 - 禁用所有优化
+  static void emergencyRollback() {
+    enableMemoryCache(false);
+    enableBatchQuery(false);
+    logService.error('[StockFilterDao] 紧急回滚：已禁用所有数据库查询优化');
+  }
+
+  // ============================================================================
+  // 内存缓存存储
+  // ============================================================================
+
+  /// Symbols 缓存
+  final Map<String, List<Symbol>> _symbolsCache = {};
+  DateTime? _symbolsCacheTime;
+  List<String>? _lastSymbolsMarketCodes;
+
+  /// K线数据缓存
+  final Map<String, KlineDataData?> _klineCache = {};
+  DateTime? _klineCacheTime;
+
+  /// 缓存配置
+  static const Duration _symbolsCacheTtl = Duration(minutes: 30);
+  static const Duration _klineCacheTtl = Duration(minutes: 5);
+  static const int _maxSymbolsCacheSize = 10;
+  static const int _maxKlineCacheSize = 10000;
+
+  // ============================================================================
+  // 缓存键生成
+  // ============================================================================
+
+  String _symbolsCacheKey({String? marketCode, List<String>? marketCodes}) {
+    if (marketCodes != null && marketCodes.isNotEmpty) {
+      final sorted = List<String>.from(marketCodes.toSet())..sort();
+      return sorted.join(',');
+    }
+    return marketCode ?? 'all';
+  }
+
+  String _klineCacheKey(String symbol, String period, DateTime date) {
+    return '$symbol:$period:${_dateToString(date)}';
+  }
+
+  // ============================================================================
+  // 缓存清理
+  // ============================================================================
+
+  /// 清空Symbols缓存
+  void clearSymbolsCache() {
+    _symbolsCache.clear();
+    _symbolsCacheTime = null;
+    _lastSymbolsMarketCodes = null;
+  }
+
+  /// 清空K线缓存
+  void clearKlineCache() {
+    _klineCache.clear();
+    _klineCacheTime = null;
+  }
+
+  /// 清空所有缓存
+  void clearAllCache() {
+    clearSymbolsCache();
+    clearKlineCache();
+    logService.info('[StockFilterDao] 已清空所有缓存');
+  }
+
+  /// 按Symbol清空缓存
+  void clearCacheBySymbol(String symbol) {
+    _klineCache.removeWhere((key, _) => key.startsWith('$symbol:'));
+  }
+
+  // ============================================================================
+  // 核心查询方法（带缓存）
+  // ============================================================================
+
   Future<List<Symbol>> getActiveSymbols(
       {String? marketCode, List<String>? marketCodes}) async {
+    // 缓存检查
+    if (_useMemoryCache) {
+      final cacheKey = _symbolsCacheKey(
+        marketCode: marketCode,
+        marketCodes: marketCodes,
+      );
+
+      if (_symbolsCache.containsKey(cacheKey) &&
+          _symbolsCacheTime != null &&
+          DateTime.now().difference(_symbolsCacheTime!) < _symbolsCacheTtl &&
+          _listEquals(_lastSymbolsMarketCodes, marketCodes)) {
+        logService.debug(
+            '[StockFilterDao] getActiveSymbols 命中缓存，返回 ${_symbolsCache[cacheKey]!.length} 个标的');
+        return List.unmodifiable(_symbolsCache[cacheKey]!);
+      }
+    }
+
+    // 执行实际查询
+    final result = await _queryActiveSymbols(marketCode, marketCodes);
+
+    // 更新缓存
+    if (_useMemoryCache) {
+      final cacheKey = _symbolsCacheKey(
+        marketCode: marketCode,
+        marketCodes: marketCodes,
+      );
+      _symbolsCache[cacheKey] = result;
+      _symbolsCacheTime = DateTime.now();
+      _lastSymbolsMarketCodes = marketCodes;
+
+      // LRU淘汰
+      _evictSymbolsCacheIfNeeded();
+    }
+
+    return result;
+  }
+
+  Future<KlineDataData?> getKlineDataForDate(
+      String symbol, String period, DateTime date) async {
+    // 缓存检查
+    if (_useMemoryCache) {
+      final cacheKey = _klineCacheKey(symbol, period, date);
+
+      if (_klineCache.containsKey(cacheKey) &&
+          _klineCacheTime != null &&
+          DateTime.now().difference(_klineCacheTime!) < _klineCacheTtl) {
+        return _klineCache[cacheKey];
+      }
+    }
+
+    // 执行实际查询
+    final result = await _queryKlineData(symbol, period, date);
+
+    // 更新缓存
+    if (_useMemoryCache) {
+      final cacheKey = _klineCacheKey(symbol, period, date);
+      _klineCache[cacheKey] = result;
+      _klineCacheTime = DateTime.now();
+
+      // LRU淘汰
+      _evictKlineCacheIfNeeded();
+    }
+
+    return result;
+  }
+
+  // ============================================================================
+  // 内部查询方法（实际数据库查询）
+  // ============================================================================
+
+  Future<List<Symbol>> _queryActiveSymbols(
+      String? marketCode, List<String>? marketCodes) async {
     logService.info(
         'getActiveSymbols - marketCode: $marketCode, marketCodes: $marketCodes');
 
-    // 过滤掉无效的市场代码
     List<String>? validMarketCodes;
     if (marketCodes != null && marketCodes.isNotEmpty) {
       validMarketCodes = marketCodes
@@ -40,6 +222,50 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return result;
   }
 
+  Future<KlineDataData?> _queryKlineData(
+      String symbol, String period, DateTime date) async {
+    final dateStr = _dateToString(date);
+    final results = await customSelect(
+      'SELECT * FROM kline_data WHERE symbol = ? AND period = ? AND trade_date = ? LIMIT 1',
+      variables: [Variable(symbol), Variable(period), Variable(dateStr)],
+    ).get();
+
+    if (results.isEmpty) return null;
+    return _buildKlineDataFromRow(results.first);
+  }
+
+  // ============================================================================
+  // 缓存淘汰
+  // ============================================================================
+
+  void _evictSymbolsCacheIfNeeded() {
+    while (_symbolsCache.length > _maxSymbolsCacheSize) {
+      final oldestKey = _symbolsCache.keys.first;
+      _symbolsCache.remove(oldestKey);
+    }
+  }
+
+  void _evictKlineCacheIfNeeded() {
+    while (_klineCache.length > _maxKlineCacheSize) {
+      final oldestKey = _klineCache.keys.first;
+      _klineCache.remove(oldestKey);
+    }
+  }
+
+  // ============================================================================
+  // 辅助方法
+  // ============================================================================
+
+  bool _listEquals<T>(List<T>? a, List<T>? b) {
+    if (a == null && b == null) return true;
+    if (a == null || b == null) return false;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   String _mapMarketCode(String marketCode) {
     switch (marketCode) {
       case 'XSHG':
@@ -56,12 +282,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
-  /// 日期转字符串格式 "YYYY-MM-DD"
   String _dateToString(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
-  /// 字符串转日期 "YYYY-MM-DD"
   DateTime _stringToDate(String dateStr) {
     try {
       final parts = dateStr.split('-');
@@ -75,7 +299,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return DateTime(2000, 1, 1);
   }
 
-  /// 从 QueryRow 构建 KlineDataData 对象
   KlineDataData _buildKlineDataFromRow(QueryRow row) {
     final tradeDateStr = row.read<String>('trade_date');
     return KlineDataData(
@@ -96,7 +319,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
-  /// 获取有K线数据的最近日期
+  // ============================================================================
+  // 原有查询方法保持不变
+  // ============================================================================
+
   Future<DateTime?> getLatestKlineDate() async {
     final result = await customSelect(
       'SELECT MAX(trade_date) as max_date FROM kline_data WHERE period = ?',
@@ -106,13 +332,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return dateStr != null ? _stringToDate(dateStr) : null;
   }
 
-  /// 获取K线数据库的时间范围
   Future<(DateTime, DateTime)> getKlineDateRange() async {
     logService.info('开始查询K线数据日期范围...');
 
     try {
-      // 使用 customSelect 避免 DateTime 类型转换问题
-      // 合并 MIN/MAX 为单次查询，性能提升约 50%
       final combinedResult = await customSelect(
         'SELECT MIN(trade_date) as min_date, MAX(trade_date) as max_date FROM kline_data WHERE period = ?',
         variables: [const Variable('day')],
@@ -141,7 +364,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
-  /// 批量获取多个标的的K线数据
+  // ============================================================================
+  // 批量查询方法（使用批量查询优化）
+  // ============================================================================
+
   Future<Map<String, List<KlineDataData>>> getBatchKlineData(
     List<String> symbols,
     String period,
@@ -168,7 +394,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       grouped.putIfAbsent(data.symbol, () => []).add(data);
     }
 
-    // 按日期排序
     for (final list in grouped.values) {
       list.sort((a, b) => b.tradeDate.compareTo(a.tradeDate));
     }
@@ -177,7 +402,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return grouped;
   }
 
-  /// 批量获取多个标的在指定日期的K线数据
   Future<Map<String, KlineDataData?>> getBatchKlineDataForDate(
     List<String> symbols,
     String period,
@@ -188,7 +412,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     final result = <String, KlineDataData?>{};
     if (symbols.isEmpty) return result;
 
-    // 使用子查询获取每个标的在指定日期或最近日期的数据
     final results = await customSelect(
       '''
       SELECT k.* FROM kline_data k
@@ -215,7 +438,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       result[kline.symbol] = kline;
     }
 
-    // 确保所有标的都有记录（即使没有数据）
     for (final symbol in symbols) {
       result.putIfAbsent(symbol, () => null);
     }
@@ -224,7 +446,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return result;
   }
 
-  /// 批量计算多个标的的历史最高收盘价
   Future<Map<String, double>> getBatchHistoricalMaxClose(
     List<String> symbols,
     DateTime date, {
@@ -270,19 +491,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return result;
   }
 
-  Future<KlineDataData?> getKlineDataForDate(
-      String symbol, String period, DateTime date) async {
-    final dateStr = _dateToString(date);
-    final results = await customSelect(
-      'SELECT * FROM kline_data WHERE symbol = ? AND period = ? AND trade_date = ? LIMIT 1',
-      variables: [Variable(symbol), Variable(period), Variable(dateStr)],
-    ).get();
-
-    if (results.isEmpty) return null;
-
-    return _buildKlineDataFromRow(results.first);
-  }
-
   Future<KlineDataData?> getLastKlineDataInRange(String symbol, String period,
       DateTime startDate, DateTime endDate) async {
     final startDateStr = _dateToString(startDate);
@@ -299,7 +507,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     ).get();
 
     if (results.isEmpty) return null;
-
     return _buildKlineDataFromRow(results.first);
   }
 
@@ -329,6 +536,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     return results.map((row) => _buildKlineDataFromRow(row)).toList();
   }
+
+  // ============================================================================
+  // 批量检查方法（优化版本）
+  // ============================================================================
 
   Future<bool> checkAllTimeHigh(String symbol, DateTime date,
       {DateTime? startDate, DateTime? endDate}) async {
@@ -465,6 +676,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return ((currentData.close / nDaysAgoClose) - 1) * 100;
   }
 
+  // ============================================================================
+  // 批量检查方法
+  // ============================================================================
+
   Future<List<String>> getReturn30dTop50(DateTime date,
       {DateTime? startDate,
       DateTime? endDate,
@@ -491,8 +706,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    logService
-        .info('getReturn30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService.info(
+        'getReturn30dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -522,8 +737,8 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
-    logService
-        .info('getReturn15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
+    logService.info(
+        'getReturn15dTop50 - 找到 ${sorted.length} 支股票，返回前 ${cutoffIndex} 支');
     return sorted.take(cutoffIndex).map((e) => e.key).toList();
   }
 
@@ -741,6 +956,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
         angleDecreasing;
   }
 
+  // ============================================================================
+  // 批量筛选方法
+  // ============================================================================
+
   Future<List<String>> filterByCondition(
     StockFilterCondition condition,
     DateTime date, {
@@ -749,7 +968,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? endDate,
     List<String>? marketCodes,
   }) async {
-    // 获取所有活跃标的
     final allSymbols = await getActiveSymbols(
       marketCode: marketCode,
       marketCodes: marketCodes,
@@ -808,51 +1026,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
-  Future<List<String>> _filterSingleSymbolCheck(
-    Future<bool> Function(String) check, {
-    String? marketCode,
-    List<String>? marketCodes,
-  }) async {
-    final allSymbols = await getActiveSymbols(
-      marketCode: marketCode,
-      marketCodes: marketCodes,
-    );
+  // ============================================================================
+  // 批量检查实现
+  // ============================================================================
 
-    logService.info('_filterSingleSymbolCheck - 开始检查 ${allSymbols.length} 个标的...');
-
-    if (allSymbols.isEmpty) return [];
-
-    // 将标的分批处理，避免内存过大
-    const batchSize = 100;
-    final results = <String>[];
-
-    for (var i = 0; i < allSymbols.length; i += batchSize) {
-      final batch = allSymbols.sublist(
-        i,
-        i + batchSize > allSymbols.length ? allSymbols.length : i + batchSize,
-      );
-
-      // 并行处理批次内的标的
-      final futures = batch.map((symbol) async {
-        try {
-          if (await check(symbol.symbol)) {
-            return symbol.symbol;
-          }
-        } catch (e) {
-          // 忽略单个标的的错误
-        }
-        return null;
-      });
-
-      final batchResults = await Future.wait(futures);
-      results.addAll(batchResults.where((s) => s != null).cast<String>());
-    }
-
-    logService.info('_filterSingleSymbolCheck - 完成，共找到 ${results.length} 个符合条件的标的');
-    return results;
-  }
-
-  /// 批量检查历史新高（优化版本）
   Future<List<String>> batchCheckAllTimeHigh(
     List<String> symbols,
     DateTime date, {
@@ -863,7 +1040,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
-    // 批量获取K线数据和历史最高
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
     final maxCloseMap = await getBatchHistoricalMaxClose(
       symbols,
@@ -888,7 +1064,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查趋势（优化版本）
   Future<List<String>> batchCheckTrend(
     List<String> symbols,
     DateTime date,
@@ -896,11 +1071,11 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    logService.info('批量检查 ${symbols.length} 个标的的${isUpTrend ? '上升' : '下降'}趋势...');
+    logService
+        .info('批量检查 ${symbols.length} 个标的的${isUpTrend ? '上升' : '下降'}趋势...');
 
     if (symbols.isEmpty) return [];
 
-    // 批量获取K线数据（需要60天数据来计算MA）
     final effectiveStartDate = startDate ?? DateTime(1990, 1, 1);
     final klineDataMap = await getBatchKlineData(
       symbols,
@@ -915,14 +1090,12 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       final klineList = klineDataMap[symbol];
       if (klineList == null || klineList.length < 55) continue;
 
-      // 计算MA
       final ma10 = _calculateMAFromList(klineList.take(10).toList());
       final ma20 = _calculateMAFromList(klineList.take(20).toList());
       final ma50 = _calculateMAFromList(klineList.take(50).toList());
 
       if (ma10 == null || ma20 == null || ma50 == null) continue;
 
-      // 计算昨日MA
       if (klineList.length < 56) continue;
       final ma10Yesterday =
           _calculateMAFromList(klineList.skip(1).take(10).toList());
@@ -937,7 +1110,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
         continue;
       }
 
-      // 判断趋势
       final ma10Up = ma10 > ma10Yesterday;
       final ma20Up = ma20 > ma20Yesterday;
       final ma50Up = ma50 > ma50Yesterday;
@@ -975,14 +1147,12 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 从K线数据列表计算MA
   double? _calculateMAFromList(List<KlineDataData> data) {
     if (data.isEmpty) return null;
     final sum = data.fold<double>(0, (acc, d) => acc + d.close);
     return sum / data.length;
   }
 
-  /// 批量检查年内新高
   Future<List<String>> batchCheckYearHigh(
     List<String> symbols,
     DateTime date, {
@@ -1021,7 +1191,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查200日新高
   Future<List<String>> batchCheck200DayHigh(
     List<String> symbols,
     DateTime date, {
@@ -1060,7 +1229,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查涨停
   Future<List<String>> batchCheckLimitUp(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的涨停...');
@@ -1085,14 +1253,12 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查连续涨停
   Future<List<String>> batchCheckConsecutiveLimitUp(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的连续涨停...');
 
     if (symbols.isEmpty) return [];
 
-    // 需要获取今天和昨天的数据
     final klineDataMap = await getBatchKlineData(
       symbols,
       'day',
@@ -1109,11 +1275,9 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       final today = klineList[0];
       final yesterday = klineList[1];
 
-      // 今天涨停
       final todayLimitUp = (today.high - today.close).abs() < 0.0001 &&
           (today.close - today.open) / today.open > 0.098;
 
-      // 昨天涨停
       final yesterdayLimitUp =
           (yesterday.high - yesterday.close).abs() < 0.0001 &&
               (yesterday.close - yesterday.open) / yesterday.open > 0.098;
@@ -1126,7 +1290,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查量价齐升
   Future<List<String>> batchCheckVolumePriceUp(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的量价齐升...');
@@ -1162,7 +1325,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查历史新低
   Future<List<String>> batchCheckAllTimeLow(
     List<String> symbols,
     DateTime date, {
@@ -1175,7 +1337,40 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
 
-    // 批量查询历史最低
+    final effectiveStartDate = startDate ?? DateTime(1990, 1, 1);
+    final effectiveEndDate = endDate ?? date;
+
+    final minCloseMap = await getBatchHistoricalMinClose(
+      symbols,
+      date,
+      startDate: effectiveStartDate,
+      endDate: effectiveEndDate,
+    );
+
+    final results = <String>[];
+    for (final symbol in symbols) {
+      final current = currentDataMap[symbol];
+      final minClose = minCloseMap[symbol];
+
+      if (current != null && minClose != null && minClose > 0) {
+        if ((current.close - minClose).abs() < 0.0001) {
+          results.add(symbol);
+        }
+      }
+    }
+
+    return results;
+  }
+
+  Future<Map<String, double>> getBatchHistoricalMinClose(
+    List<String> symbols,
+    DateTime date, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final result = <String, double>{};
+    if (symbols.isEmpty) return result;
+
     final effectiveStartDate = startDate ?? DateTime(1990, 1, 1);
     final effectiveEndDate = endDate ?? date;
 
@@ -1197,28 +1392,18 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       ],
     ).get();
 
-    final minCloseMap = <String, double>{};
     for (final row in results) {
-      minCloseMap[row.read<String>('symbol')] =
+      result[row.read<String>('symbol')] =
           row.read<double?>('min_close') ?? 0.0;
     }
 
-    final resultList = <String>[];
     for (final symbol in symbols) {
-      final current = currentDataMap[symbol];
-      final minClose = minCloseMap[symbol];
-
-      if (current != null && minClose != null && minClose > 0) {
-        if ((current.close - minClose).abs() < 0.0001) {
-          resultList.add(symbol);
-        }
-      }
+      result.putIfAbsent(symbol, () => 0.0);
     }
 
-    return resultList;
+    return result;
   }
 
-  /// 批量检查年内新低
   Future<List<String>> batchCheckYearLow(
     List<String> symbols,
     DateTime date, {
@@ -1236,46 +1421,28 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
 
-    final results = await customSelect(
-      '''
-      SELECT symbol, MIN(close) as min_close 
-      FROM kline_data 
-      WHERE symbol IN (${symbols.map((_) => '?').join(',')}) 
-        AND period = ? 
-        AND trade_date >= ? 
-        AND trade_date <= ?
-      GROUP BY symbol
-      ''',
-      variables: [
-        ...symbols.map((s) => Variable(s)),
-        const Variable('day'),
-        Variable(effectiveStartDate),
-        Variable(endDate ?? date),
-      ],
-    ).get();
+    final minCloseMap = await getBatchHistoricalMinClose(
+      symbols,
+      date,
+      startDate: effectiveStartDate,
+      endDate: endDate,
+    );
 
-    final minCloseMap = <String, double>{};
-    for (final row in results) {
-      minCloseMap[row.read<String>('symbol')] =
-          row.read<double?>('min_close') ?? 0.0;
-    }
-
-    final resultList = <String>[];
+    final results = <String>[];
     for (final symbol in symbols) {
       final current = currentDataMap[symbol];
       final minClose = minCloseMap[symbol];
 
       if (current != null && minClose != null && minClose > 0) {
         if ((current.close - minClose).abs() < 0.0001) {
-          resultList.add(symbol);
+          results.add(symbol);
         }
       }
     }
 
-    return resultList;
+    return results;
   }
 
-  /// 批量检查200日新低
   Future<List<String>> batchCheck200DayLow(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的200日新低...');
@@ -1286,46 +1453,27 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
 
-    final results = await customSelect(
-      '''
-      SELECT symbol, MIN(close) as min_close 
-      FROM kline_data 
-      WHERE symbol IN (${symbols.map((_) => '?').join(',')}) 
-        AND period = ? 
-        AND trade_date >= ? 
-        AND trade_date <= ?
-      GROUP BY symbol
-      ''',
-      variables: [
-        ...symbols.map((s) => Variable(s)),
-        const Variable('day'),
-        Variable(day200Ago),
-        Variable(date),
-      ],
-    ).get();
+    final minCloseMap = await getBatchHistoricalMinClose(
+      symbols,
+      date,
+      startDate: day200Ago,
+    );
 
-    final minCloseMap = <String, double>{};
-    for (final row in results) {
-      minCloseMap[row.read<String>('symbol')] =
-          row.read<double?>('min_close') ?? 0.0;
-    }
-
-    final resultList = <String>[];
+    final results = <String>[];
     for (final symbol in symbols) {
       final current = currentDataMap[symbol];
       final minClose = minCloseMap[symbol];
 
       if (current != null && minClose != null && minClose > 0) {
         if ((current.close - minClose).abs() < 0.0001) {
-          resultList.add(symbol);
+          results.add(symbol);
         }
       }
     }
 
-    return resultList;
+    return results;
   }
 
-  /// 批量检查跌停
   Future<List<String>> batchCheckLimitDown(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的跌停...');
@@ -1350,7 +1498,6 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量检查连续跌停
   Future<List<String>> batchCheckConsecutiveLimitDown(
       List<String> symbols, DateTime date) async {
     logService.info('批量检查 ${symbols.length} 个标的的连续跌停...');
@@ -1388,76 +1535,9 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     return results;
   }
 
-  /// 批量计算多个标的的N日收益率（使用SQL批量计算，优化性能）
-  Future<Map<String, double>> batchCalculateReturnNDays(
-    List<String> symbols,
-    DateTime date,
-    int n, {
-    DateTime? startDate,
-    DateTime? endDate,
-  }) async {
-    logService.info('批量计算 ${symbols.length} 个标的的${n}日收益率...');
-
-    final result = <String, double>{};
-    if (symbols.isEmpty) return result;
-
-    final effectiveStartDate = startDate ?? DateTime(1990, 1, 1);
-    final effectiveEndDate = endDate ?? date;
-
-    // 分批处理，避免SQL参数过多
-    const batchSize = 100;
-    final batches = <List<String>>[];
-
-    for (var i = 0; i < symbols.length; i += batchSize) {
-      batches.add(symbols.sublist(
-        i,
-        i + batchSize > symbols.length ? symbols.length : i + batchSize,
-      ));
-    }
-
-    for (final batch in batches) {
-      final batchResults = await customSelect(
-        '''
-        WITH ranked_data AS (
-          SELECT 
-            symbol, 
-            close, 
-            trade_date,
-            ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY trade_date DESC) as rn
-          FROM kline_data 
-          WHERE symbol IN (${batch.map((_) => '?').join(',')}) 
-            AND period = 'day'
-            AND trade_date >= ? 
-            AND trade_date <= ?
-        )
-        SELECT 
-            current.symbol,
-            (current.close / past.close - 1) * 100 as return_rate
-        FROM ranked_data current
-        LEFT JOIN ranked_data past 
-            ON current.symbol = past.symbol AND past.rn = current.rn + ?
-        WHERE current.rn = 1
-        ''',
-        variables: [
-          ...batch.map((s) => Variable(s)),
-          Variable(effectiveStartDate),
-          Variable(effectiveEndDate),
-          Variable(n),
-        ],
-      ).get();
-
-      for (final row in batchResults) {
-        final symbol = row.read<String>('symbol');
-        final returnRate = row.read<double?>('return_rate');
-        if (returnRate != null && returnRate.isFinite) {
-          result[symbol] = returnRate;
-        }
-      }
-    }
-
-    logService.info('批量计算${n}日收益率完成，成功计算 ${result.length} 个标的');
-    return result;
-  }
+  // ============================================================================
+  // 原有方法保持兼容
+  // ============================================================================
 
   Future<List<String>> _getRandomSymbols(
       {String? marketCode, int count = 10, List<String>? marketCodes}) async {

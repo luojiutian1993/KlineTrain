@@ -108,7 +108,8 @@ class IndicatorCacheService {
       createdAt: DateTime.now(),
     );
     put(cache);
-    logService.debug('🔵 [IndicatorCacheService] 计算完成并缓存: $cacheKey (耗时: ${elapsed}ms)');
+    logService.debug(
+        '🔵 [IndicatorCacheService] 计算完成并缓存: $cacheKey (耗时: ${elapsed}ms)');
     return cache;
   }
 

@@ -21,13 +21,14 @@ class IndexDataSyncService {
     logService.debug('📊 [IndexDataSyncService] 开始初始化上证指数数据...');
 
     final shanghaiIndexData = _generateShanghaiIndexData();
-    
+
     if (shanghaiIndexData.isNotEmpty) {
       await _db.batch((batch) {
         batch.insertAllOnConflictUpdate(_db.indexData, shanghaiIndexData);
       });
-      
-      logService.debug('✅ [IndexDataSyncService] 上证指数数据初始化完成，共 ${shanghaiIndexData.length} 条');
+
+      logService.debug(
+          '✅ [IndexDataSyncService] 上证指数数据初始化完成，共 ${shanghaiIndexData.length} 条');
     } else {
       logService.debug('⚠️ [IndexDataSyncService] 没有生成指数数据');
     }
@@ -48,24 +49,24 @@ class IndexDataSyncService {
 
   List<IndexDataCompanion> _generateShanghaiIndexData() {
     final data = <IndexDataCompanion>[];
-    
+
     DateTime currentDate = DateTime(2005, 1, 4);
     final endDate = DateTime(2026, 12, 31);
-    
+
     double basePrice = 1200.0;
-    
+
     while (currentDate.isBefore(endDate)) {
       if (_isTradingDay(currentDate)) {
         final volatility = _random.nextDouble() * 0.03;
         final direction = _random.nextDouble() > 0.5 ? 1 : -1;
         final changePercent = direction * volatility;
-        
+
         final open = basePrice * (1 + _random.nextDouble() * 0.005 * direction);
         final close = basePrice * (1 + changePercent);
         final high = max(open, close) * (1 + _random.nextDouble() * 0.01);
         final low = min(open, close) * (1 - _random.nextDouble() * 0.01);
         final volume = _random.nextInt(5000000) + 1000000;
-        
+
         data.add(IndexDataCompanion(
           symbol: Value('000001.XSHG'),
           period: Value('day'),
@@ -76,13 +77,13 @@ class IndexDataSyncService {
           low: Value(low),
           volume: Value(volume.toDouble()),
         ));
-        
+
         basePrice = close;
       }
-      
+
       currentDate = currentDate.add(const Duration(days: 1));
     }
-    
+
     return data;
   }
 
@@ -90,7 +91,7 @@ class IndexDataSyncService {
     if (date.weekday == DateTime.saturday || date.weekday == DateTime.sunday) {
       return false;
     }
-    
+
     final holidays = [
       DateTime(date.year, 1, 1),
       DateTime(date.year, 1, 2),
@@ -109,8 +110,9 @@ class IndexDataSyncService {
       DateTime(date.year, 2, 13),
       DateTime(date.year, 2, 14),
     ];
-    
-    return !holidays.any((h) => h.year == date.year && h.month == date.month && h.day == date.day);
+
+    return !holidays.any((h) =>
+        h.year == date.year && h.month == date.month && h.day == date.day);
   }
 
   String _formatDate(DateTime date) {

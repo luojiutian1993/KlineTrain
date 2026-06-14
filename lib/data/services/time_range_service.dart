@@ -30,9 +30,8 @@ class TimeRangeService {
     try {
       // 优先使用缓存的日期范围
       final cached = _cachedDateRange;
-      final (minDate, maxDate) = cached != null
-          ? cached
-          : await _stockFilterDao.getKlineDateRange();
+      final (minDate, maxDate) =
+          cached != null ? cached : await _stockFilterDao.getKlineDateRange();
       if (cached == null) {
         logService.warn('⚠️ [TimeRangeService] 缓存未命中，执行数据库查询');
         // 查询后写入缓存
@@ -43,7 +42,7 @@ class TimeRangeService {
       logService.info('数据库日期范围: min=$minDate, max=$maxDate');
 
       final now = DateTime.now();
-      
+
       // 验证日期有效性
       if (minDate.isAfter(maxDate)) {
         logService.warn('数据库日期范围无效(min > max)，使用默认日期范围');
@@ -53,22 +52,25 @@ class TimeRangeService {
       // 检查数据量是否足够
       final dataRangeDays = maxDate.difference(minDate).inDays;
       if (dataRangeDays < trainingDays + 300) {
-        logService.warn('数据库数据不足，当前数据范围: $dataRangeDays天，需要至少${trainingDays + 300}天');
-        
+        logService
+            .warn('数据库数据不足，当前数据范围: $dataRangeDays天，需要至少${trainingDays + 300}天');
+
         // 如果数据量非常少，使用默认日期
         if (dataRangeDays < trainingDays) {
           return _generateDefaultTrainingDate(trainingDays);
         }
-        
+
         // 如果有一些数据，尽量使用可用数据
         final adjustedEarliestStartDate = minDate;
-        final adjustedLatestStartDate = maxDate.subtract(Duration(days: trainingDays));
-        
+        final adjustedLatestStartDate =
+            maxDate.subtract(Duration(days: trainingDays));
+
         if (adjustedEarliestStartDate.isAfter(adjustedLatestStartDate)) {
           return _generateDefaultTrainingDate(trainingDays);
         }
-        
-        return _generateRandomDate(adjustedEarliestStartDate, adjustedLatestStartDate);
+
+        return _generateRandomDate(
+            adjustedEarliestStartDate, adjustedLatestStartDate);
       }
 
       final earliestStartDate = minDate.add(const Duration(days: 300));
@@ -81,7 +83,6 @@ class TimeRangeService {
       }
 
       return _generateRandomDate(earliestStartDate, latestStartDate);
-      
     } catch (e, stackTrace) {
       logService.error('获取数据库日期范围失败，使用默认日期', error: e, stackTrace: stackTrace);
       return _generateDefaultTrainingDate(trainingDays);
@@ -92,21 +93,22 @@ class TimeRangeService {
     final random = Random();
     final daysBetween = latest.difference(earliest).inDays;
     logService.info('可选天数范围: $daysBetween天');
-    
+
     final randomDays = random.nextInt(daysBetween + 1);
     final result = earliest.add(Duration(days: randomDays));
     logService.info('生成的训练起始日期: $result');
-    
+
     return result;
   }
 
   DateTime _generateDefaultTrainingDate(int trainingDays) {
     logService.info('使用默认日期生成训练起始时间');
-    
+
     final now = DateTime.now();
     final defaultMaxDate = DateTime(now.year - 1, now.month, now.day);
     final defaultMinDate = DateTime(now.year - 5, now.month, now.day);
-    
-    return _generateRandomDate(defaultMinDate, defaultMaxDate.subtract(Duration(days: trainingDays)));
+
+    return _generateRandomDate(
+        defaultMinDate, defaultMaxDate.subtract(Duration(days: trainingDays)));
   }
 }

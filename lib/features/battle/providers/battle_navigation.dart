@@ -26,7 +26,7 @@ class BattleNavigation {
     // 只移动当前训练日位置，不改变 visibleStartIndex
     if (state.klineTimeframe != KlineTimeframe.day &&
         state.visibleStartIndex == 0) {
-      return (newIndex, 0, true);  // 保持 visibleStartIndex=0
+      return (newIndex, 0, true); // 保持 visibleStartIndex=0
     }
 
     final newVisibleStartIndex = max(0, newIndex - state.visibleKlineCount + 1);

@@ -123,7 +123,8 @@ class CacheManager {
 
     if (_useSecondaryCache && syncToSecondary && _secondaryCache != null) {
       try {
-        await _secondaryCache!.setWithNamespace(namespace, key, value, ttl: ttl);
+        await _secondaryCache!
+            .setWithNamespace(namespace, key, value, ttl: ttl);
       } catch (e) {
         if (kDebugMode) {
           logService.debug('Failed to sync to secondary cache: $e');
@@ -133,14 +134,16 @@ class CacheManager {
   }
 
   Future<T?> getWithNamespace<T>(String namespace, String key) async {
-    final primaryValue = await _primaryCache.getWithNamespace<T>(namespace, key);
+    final primaryValue =
+        await _primaryCache.getWithNamespace<T>(namespace, key);
     if (primaryValue != null) {
       return primaryValue;
     }
 
     if (_useSecondaryCache && _secondaryCache != null) {
       try {
-        final secondaryValue = await _secondaryCache!.getWithNamespace<T>(namespace, key);
+        final secondaryValue =
+            await _secondaryCache!.getWithNamespace<T>(namespace, key);
         if (secondaryValue != null) {
           await _primaryCache.setWithNamespace(namespace, key, secondaryValue);
           return secondaryValue;
@@ -177,7 +180,8 @@ class CacheManager {
         await _secondaryCache!.clearNamespace(namespace);
       } catch (e) {
         if (kDebugMode) {
-          logService.debug('Failed to clear namespace from secondary cache: $e');
+          logService
+              .debug('Failed to clear namespace from secondary cache: $e');
         }
       }
     }

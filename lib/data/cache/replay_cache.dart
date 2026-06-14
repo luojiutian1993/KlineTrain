@@ -61,7 +61,8 @@ class ReplayCache {
     final key = _klineCacheKey(symbol, start, end);
     final cached = _klineCache[key];
     if (cached != null) {
-      logService.debug('📦 [ReplayCache] 从缓存获取K线数据: $symbol, count=${cached.length}');
+      logService
+          .debug('📦 [ReplayCache] 从缓存获取K线数据: $symbol, count=${cached.length}');
     }
     return cached;
   }

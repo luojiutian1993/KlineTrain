@@ -105,7 +105,8 @@ class ErrorReporter {
 
     if (_errors.length > _maxErrors) {
       final oldestKey = _errors.entries
-          .reduce((a, b) => a.value.timestamp.isBefore(b.value.timestamp) ? a : b)
+          .reduce(
+              (a, b) => a.value.timestamp.isBefore(b.value.timestamp) ? a : b)
           .key;
       _errors.remove(oldestKey);
     }
@@ -166,9 +167,8 @@ class ErrorReporter {
       'critical_count': _errors.values
           .where((e) => e.severity == ErrorSeverity.critical)
           .length,
-      'high_count': _errors.values
-          .where((e) => e.severity == ErrorSeverity.high)
-          .length,
+      'high_count':
+          _errors.values.where((e) => e.severity == ErrorSeverity.high).length,
       'errors': _errors.values.map((e) => e.toJson()).toList(),
     };
     return summary;

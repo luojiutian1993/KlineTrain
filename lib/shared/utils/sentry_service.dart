@@ -25,7 +25,8 @@ class SentryService {
     await SentryFlutter.init(
       (options) {
         options.dsn = dsn;
-        options.environment = environment ?? (kReleaseMode ? 'production' : 'development');
+        options.environment =
+            environment ?? (kReleaseMode ? 'production' : 'development');
         options.release = release ?? '1.0.0';
         options.tracesSampleRate = tracesSampleRate;
         options.enableAutoPerformanceTracing = true;
@@ -71,7 +72,8 @@ class SentryService {
     required int durationMs,
     required String severity,
   }) async {
-    final level = severity == 'CRITICAL' ? SentryLevel.error : SentryLevel.warning;
+    final level =
+        severity == 'CRITICAL' ? SentryLevel.error : SentryLevel.warning;
 
     await Sentry.captureMessage(
       '[PERF $severity] $operation took ${durationMs}ms',
@@ -149,7 +151,7 @@ class SentryService {
     T Function() fn,
   ) {
     final transaction = Sentry.startTransaction(name, operation);
-    
+
     try {
       final result = fn();
       transaction.status = SpanStatus.ok();
@@ -174,7 +176,7 @@ class SentryService {
     Future<T> Function() fn,
   ) async {
     final transaction = Sentry.startTransaction(name, operation);
-    
+
     try {
       final result = await fn();
       transaction.status = SpanStatus.ok();

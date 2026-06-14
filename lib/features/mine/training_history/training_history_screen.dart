@@ -54,7 +54,8 @@ class _TrainingHistoryScreenState extends ConsumerState<TrainingHistoryScreen>
     try {
       final dbService = DatabaseService.instance;
       _sessions = await dbService.trainingDao.getUserSessions(1);
-      logService.debug('🐛 [TrainingHistoryScreen] 加载到 ${_sessions.length} 条训练记录');
+      logService
+          .debug('🐛 [TrainingHistoryScreen] 加载到 ${_sessions.length} 条训练记录');
       TrainingNotifier.instance.clearPendingUpdate();
     } catch (e) {
       logService.debug('🐛 [TrainingHistoryScreen] 加载失败: $e');

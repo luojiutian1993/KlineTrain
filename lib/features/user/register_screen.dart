@@ -22,7 +22,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _sendVerifyCode() async {
     if (_phoneController.text.length != 11) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请输入正确的手机号')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请输入正确的手机号')));
       return;
     }
     setState(() => _verifyCodeCooldown = 60);
@@ -39,44 +40,45 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   void _register() async {
     if (_phoneController.text.length != 11) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请输入正确的手机号')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请输入正确的手机号')));
       return;
     }
     if (_codeController.text.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请输入6位验证码')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请输入6位验证码')));
       return;
     }
     if (_passwordController.text.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('密码至少6位')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('密码至少6位')));
       return;
     }
 
     setState(() => _isLoading = true);
-    
+
     try {
-      final success = await ref.read(authNotifierProvider.notifier).register(
-        _phoneController.text, 
-        _passwordController.text, 
-        ''
-      );
-      
+      final success = await ref
+          .read(authNotifierProvider.notifier)
+          .register(_phoneController.text, _passwordController.text, '');
+
       setState(() => _isLoading = false);
-      
+
       if (success) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('注册成功！'), backgroundColor: Colors.green)
-          );
-          Future.delayed(const Duration(seconds: 1), () => context.go(AppRoutes.home));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('注册成功！'), backgroundColor: Colors.green));
+          Future.delayed(
+              const Duration(seconds: 1), () => context.go(AppRoutes.home));
         }
       }
     } catch (e) {
       setState(() => _isLoading = false);
       logService.error('[RegisterScreen] 注册异常: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red)
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red));
       }
     }
   }
@@ -91,12 +93,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: Column(
             children: [
               const SizedBox(height: 80),
-              const Text('注册账号', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text('注册账号',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               const Text('开启您的K线学习之旅', style: TextStyle(color: AppTheme.muted)),
               const SizedBox(height: 40),
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18)),
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
@@ -129,10 +133,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           SizedBox(
                             width: 120,
                             child: ElevatedButton(
-                              onPressed: _verifyCodeCooldown != null ? null : _sendVerifyCode,
+                              onPressed: _verifyCodeCooldown != null
+                                  ? null
+                                  : _sendVerifyCode,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppTheme.accent,
-                                padding: const EdgeInsets.symmetric(vertical: 18),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 18),
                               ),
                               child: _verifyCodeCooldown != null
                                   ? Text('${_verifyCodeCooldown}s')
@@ -160,9 +167,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             backgroundColor: AppTheme.accent,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                           ),
-                          child: _isLoading 
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('注册', style: TextStyle(fontSize: 16)),
+                          child: _isLoading
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white)
+                              : const Text('注册',
+                                  style: TextStyle(fontSize: 16)),
                         ),
                       ),
                     ],

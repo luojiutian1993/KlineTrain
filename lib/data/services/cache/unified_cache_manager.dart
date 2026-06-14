@@ -384,7 +384,8 @@ abstract class InvalidationRule {
   InvalidationRule({required this.namespace});
 
   bool shouldInvalidate(String source, dynamic data);
-  void invalidate(String namespace, String prefix, Map<String, CacheRegion> regions);
+  void invalidate(
+      String namespace, String prefix, Map<String, CacheRegion> regions);
 }
 
 // ============================================================================
@@ -637,9 +638,11 @@ class UnifiedCacheManager {
         final startTime = DateTime.now();
         await task.execute(_regions);
         final elapsed = DateTime.now().difference(startTime).inMilliseconds;
-        logService.info('[UnifiedCacheManager] 预热任务完成: ${task.name} (${elapsed}ms)');
+        logService
+            .info('[UnifiedCacheManager] 预热任务完成: ${task.name} (${elapsed}ms)');
       } catch (e) {
-        logService.error('[UnifiedCacheManager] 预热任务失败: ${task.name}', error: e);
+        logService.error('[UnifiedCacheManager] 预热任务失败: ${task.name}',
+            error: e);
       }
     }
 
@@ -708,7 +711,8 @@ class UnifiedCacheManager {
   /// 报告缓存状态
   void report() {
     final memory = getMemoryUsage();
-    logService.info('[UnifiedCacheManager] 内存使用: ${memory.estimatedMemoryMB}MB, ${memory.totalEntries} 条目');
+    logService.info(
+        '[UnifiedCacheManager] 内存使用: ${memory.estimatedMemoryMB}MB, ${memory.totalEntries} 条目');
 
     for (final entry in getAllStats().entries) {
       final stats = entry.value;

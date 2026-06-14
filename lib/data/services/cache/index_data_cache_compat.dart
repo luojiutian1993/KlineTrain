@@ -25,7 +25,8 @@ import 'unified_cache_manager.dart';
 
 /// @deprecated 请使用 UnifiedCacheManager
 class IndexDataCacheCompat {
-  static final IndexDataCacheCompat _instance = IndexDataCacheCompat._internal();
+  static final IndexDataCacheCompat _instance =
+      IndexDataCacheCompat._internal();
   factory IndexDataCacheCompat() => _instance;
 
   final UnifiedCacheManager _cache = UnifiedCacheManager();
@@ -324,8 +325,7 @@ class IndexDataCacheCompat {
       if (todayData.open == 0) {
         amplitude = 0.0;
       } else {
-        amplitude =
-            (todayData.close - todayData.open) / todayData.open * 100;
+        amplitude = (todayData.close - todayData.open) / todayData.open * 100;
       }
     }
 
@@ -362,8 +362,7 @@ class IndexDataCacheCompat {
     }
     _amplitudeCache.clear();
     _cache.clearByPrefix(CacheNamespace.indexData, prefix);
-    logService.debug(
-        '[IndexDataCacheCompat] 清理 symbol=$targetSymbol 的缓存');
+    logService.debug('[IndexDataCacheCompat] 清理 symbol=$targetSymbol 的缓存');
   }
 
   /// 清理上证指数缓存
@@ -415,7 +414,8 @@ class IndexDataCacheCompat {
   ) async {
     try {
       final dbService = DatabaseService.instance;
-      return await dbService.getIndexDataRange(symbol, period, startDate, endDate);
+      return await dbService.getIndexDataRange(
+          symbol, period, startDate, endDate);
     } catch (e) {
       logService.debug('❌ [IndexDataCacheCompat] 从数据库获取范围失败: $e');
       return [];

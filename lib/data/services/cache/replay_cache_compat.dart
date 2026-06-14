@@ -22,11 +22,9 @@ class ReplayCacheCompat {
 
   bool get isInitialized => _initialized;
 
-  String _sessionCacheKey(int sessionId) =>
-      'session_$sessionId';
+  String _sessionCacheKey(int sessionId) => 'session_$sessionId';
 
-  String _tradesCacheKey(int sessionId) =>
-      'trades_$sessionId';
+  String _tradesCacheKey(int sessionId) => 'trades_$sessionId';
 
   String _klineCacheKey(String symbol, DateTime start, DateTime end) =>
       'kline_${symbol}_${start.millisecondsSinceEpoch}_${end.millisecondsSinceEpoch}';
@@ -50,8 +48,8 @@ class ReplayCacheCompat {
     final cached = _cache.get<List<Trade>>(
         CacheNamespace.session, _tradesCacheKey(sessionId));
     if (cached != null) {
-      logService.debug(
-          '📦 [ReplayCacheCompat] 从缓存获取交易记录: sessionId=$sessionId');
+      logService
+          .debug('📦 [ReplayCacheCompat] 从缓存获取交易记录: sessionId=$sessionId');
       return cached;
     }
 
@@ -103,7 +101,9 @@ class ReplayCacheCompat {
     logService.debug('📦 [ReplayCacheCompat] 已清空缓存');
   }
 
-  int get sessionCount => _cache.getRegionsInfo()[CacheNamespace.session]?['size'] ?? 0;
+  int get sessionCount =>
+      _cache.getRegionsInfo()[CacheNamespace.session]?['size'] ?? 0;
   int get tradeCacheCount => 0;
-  int get klineCacheCount => _cache.getRegionsInfo()[CacheNamespace.replay]?['size'] ?? 0;
+  int get klineCacheCount =>
+      _cache.getRegionsInfo()[CacheNamespace.replay]?['size'] ?? 0;
 }

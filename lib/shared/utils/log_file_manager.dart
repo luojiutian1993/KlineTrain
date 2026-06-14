@@ -46,7 +46,8 @@ class LogFileManager {
   Future<IOSink> getSink(String filePath) async {
     if (_sinks.containsKey(filePath)) {
       final file = File(filePath);
-      if (await file.exists() && await file.length() > _config.maxFileSizeBytes) {
+      if (await file.exists() &&
+          await file.length() > _config.maxFileSizeBytes) {
         await _rotateLog(filePath);
       }
       return _sinks[filePath]!;
@@ -54,7 +55,7 @@ class LogFileManager {
 
     await _ensureDirectoryExists(filePath);
     final file = File(filePath);
-    
+
     if (await file.exists() && await file.length() > _config.maxFileSizeBytes) {
       await _rotateLog(filePath);
     }
@@ -76,7 +77,7 @@ class LogFileManager {
 
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final rotatedPath = '$filePath.$timestamp';
-    
+
     final file = File(filePath);
     if (await file.exists()) {
       await file.rename(rotatedPath);
@@ -115,7 +116,7 @@ class LogFileManager {
 
   Future<void> cleanupOldLogs() async {
     final docDir = await getApplicationDocumentsDirectory();
-    
+
     await _cleanupDirectory('${docDir.path}/errors');
     await _cleanupDirectory('${docDir.path}/performance');
   }
@@ -155,7 +156,8 @@ class LogFileManager {
     return stats;
   }
 
-  Future<void> _addLogDirStats(Map<String, dynamic> stats, String dirPath) async {
+  Future<void> _addLogDirStats(
+      Map<String, dynamic> stats, String dirPath) async {
     final key = dirPath.split('/').last;
     try {
       final dir = Directory(dirPath);

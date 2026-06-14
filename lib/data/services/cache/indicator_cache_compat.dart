@@ -78,8 +78,8 @@ class IndicatorCacheCompat {
     }
 
     // 从统一缓存获取
-    final unifiedCached = _cache.get<IndicatorCacheEntry>(
-        CacheNamespace.indicator, cacheKey);
+    final unifiedCached =
+        _cache.get<IndicatorCacheEntry>(CacheNamespace.indicator, cacheKey);
     if (unifiedCached != null) {
       _memoryCache[cacheKey] = unifiedCached;
       return unifiedCached;
@@ -107,8 +107,7 @@ class IndicatorCacheCompat {
 
     final existing = get(cacheKey);
     if (existing != null) {
-      logService.debug(
-          '🔵 [IndicatorCacheCompat] 缓存命中: $cacheKey');
+      logService.debug('🔵 [IndicatorCacheCompat] 缓存命中: $cacheKey');
       return existing;
     }
 
@@ -127,7 +126,8 @@ class IndicatorCacheCompat {
       createdAt: DateTime.now(),
     );
     put(entry);
-    logService.debug('🔵 [IndicatorCacheCompat] 计算完成并缓存: $cacheKey (${elapsed}ms)');
+    logService
+        .debug('🔵 [IndicatorCacheCompat] 计算完成并缓存: $cacheKey (${elapsed}ms)');
     return entry;
   }
 

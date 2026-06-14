@@ -167,8 +167,7 @@ class _ConditionalOrderSheetState extends ConsumerState<ConditionalOrderSheet>
         unselectedLabelColor: AppTheme.muted,
         indicatorColor: AppTheme.accent,
         indicatorSize: TabBarIndicatorSize.label,
-        labelStyle:
-            const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         unselectedLabelStyle: const TextStyle(fontSize: 14),
         tabs: const [
           Tab(text: '网格交易'),

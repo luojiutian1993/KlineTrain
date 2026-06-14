@@ -24,8 +24,8 @@ class PeriodAggregatorCacheCompat {
     final cacheKey = '${symbol}_${tf.name}';
 
     // 尝试从统一缓存获取
-    final cached = _cache.get<List<KlineModel>>(
-        CacheNamespace.periodKline, cacheKey);
+    final cached =
+        _cache.get<List<KlineModel>>(CacheNamespace.periodKline, cacheKey);
     if (cached != null) {
       return cached;
     }
@@ -44,8 +44,7 @@ class PeriodAggregatorCacheCompat {
   bool hasCached(String symbol, KlineTimeframe tf) {
     if (tf == KlineTimeframe.day) return true; // 日线总是可透传
     final cacheKey = '${symbol}_${tf.name}';
-    return _cache.get<List<KlineModel>>(
-            CacheNamespace.periodKline, cacheKey) !=
+    return _cache.get<List<KlineModel>>(CacheNamespace.periodKline, cacheKey) !=
         null;
   }
 

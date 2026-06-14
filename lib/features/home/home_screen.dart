@@ -527,11 +527,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                                   final url =
                                       '/main?tab=1&symbol=${stock.symbol}&name=${Uri.encodeComponent(stock.symbolName)}&market=${stock.marketCode}&date=$dateStr$filterParams';
-                                  logService.debug('🔵🔵🔵 [1.首页跳转] 跳转URL: $url');
+                                  logService
+                                      .debug('🔵🔵🔵 [1.首页跳转] 跳转URL: $url');
 
                                   logService.debug('🔵🔵🔵 [1.首页跳转] 开始跳转...');
                                   context.go(url);
-                                  logService.debug('🔵🔵🔵 [1.首页跳转] context.go() 执行完成');
+                                  logService.debug(
+                                      '🔵🔵🔵 [1.首页跳转] context.go() 执行完成');
                                 }
                               },
                         style: ElevatedButton.styleFrom(

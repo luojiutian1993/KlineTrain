@@ -69,7 +69,8 @@ class PerformanceMonitorService {
 
   void startOperation(String operationName) {
     if (_activeTimers.containsKey(operationName)) {
-      logService.debug('⚠️ [PerformanceMonitor] Operation $operationName already running');
+      logService.debug(
+          '⚠️ [PerformanceMonitor] Operation $operationName already running');
       return;
     }
     _activeTimers[operationName] = Stopwatch()..start();
@@ -78,7 +79,8 @@ class PerformanceMonitorService {
   void endOperation(String operationName, {Map<String, dynamic>? metadata}) {
     final timer = _activeTimers.remove(operationName);
     if (timer == null) {
-      logService.debug('⚠️ [PerformanceMonitor] No active timer for $operationName');
+      logService
+          .debug('⚠️ [PerformanceMonitor] No active timer for $operationName');
       return;
     }
 
@@ -94,11 +96,13 @@ class PerformanceMonitorService {
       _history.removeRange(0, _history.length - _maxHistorySize);
     }
 
-    logService.debug('⏱️ [PerformanceMonitor] $operationName: ${metric.durationMs}ms');
+    logService.debug(
+        '⏱️ [PerformanceMonitor] $operationName: ${metric.durationMs}ms');
   }
 
   PerformanceReport generateReport(String operationName) {
-    final metrics = _history.where((m) => m.operation == operationName).toList();
+    final metrics =
+        _history.where((m) => m.operation == operationName).toList();
     if (metrics.isEmpty) {
       return PerformanceReport(
         operation: operationName,

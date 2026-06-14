@@ -1,8 +1,8 @@
 # Flutter移动端架构规范
 
-> **文档版本**: v2.0
+> **文档版本**: v2.1
 > **创建日期**: 2026-05-28
-> **最后更新**: 2026-06-01
+> **最后更新**: 2026-06-14
 > **适用范围**: K线训练营App所有页面（首页、实战、我的、记录等）
 > **状态**: 正式版，已在项目中验证
 
@@ -1133,6 +1133,88 @@ try {
   _logger.e('[$runtimeType] 操作失败: $e', e, stackTrace);
   rethrow;
 }
+```
+
+#### 经验9: 高频路径日志优化 ⚠️ (2026-06-14)
+
+**问题**：日志输出影响滑动性能（实测卡顿明显）
+
+**教训**：
+- 高频路径（滑动、缩放等）禁止日志输出
+- DEBUG日志仅用于开发调试
+- 生产环境INFO+级别才输出
+
+**最佳实践**：
+```
+// ❌ 禁止：高频路径日志
+void onPanUpdate() {
+  logService.debug('pan update: $dx, $dy'); // 每次滑动都输出
+}
+
+// ✅ 正确：移除高频路径日志
+void onPanUpdate() {
+  _updatePosition(dx, dy); // 无日志
+}
+```
+
+#### 经验10: 统一缓存管理 ⚠️ (2026-06-14)
+
+**问题**：多个缓存实现分散，策略不一致
+
+**教训**：
+- 使用UnifiedCacheManager统一管理
+- 配置化设置TTL和容量
+- 提供兼容层保持向后兼容
+
+**最佳实践**：
+```dart
+// ✅ 推荐：使用统一缓存管理器
+final cache = UnifiedCacheManager().getRegion('index_data');
+await cache.set('key', data, ttl: Duration(hours: 1));
+
+// ❌ 禁止：自行实现缓存
+class MyCache {
+  final Map<String, dynamic> _cache = {};
+}
+```
+
+#### 经验11: 数据库查询优化 ⚠️ (2026-06-14)
+
+**问题**：单次筛选调用getActiveSymbols多次，导致N×M次查询
+
+**教训**：
+- 批量操作使用批量查询接口
+- 相同数据短期不重复查询
+- 添加内存缓存减少数据库压力
+
+**最佳实践**：
+```dart
+// ✅ 推荐：批量查询
+final dataMap = await dao.getBatchKlineDataForDate(symbols, 'day', date);
+
+// ❌ 禁止：循环单条查询
+for (final symbol in symbols) {
+  final data = await dao.getKlineDataForDate(symbol, 'day', date);
+}
+```
+
+#### 经验12: 回滚机制 ⚠️ (2026-06-14)
+
+**问题**：优化后出现问题无法快速恢复
+
+**教训**：
+- 每个优化功能添加开关控制
+- 提供紧急回滚方法
+- 文档和代码同步更新
+
+**最佳实践**：
+```dart
+// 功能开关
+StockFilterDao.enableMemoryCache(true);
+StockFilterDao.enableBatchQuery(true);
+
+// 紧急回滚
+StockFilterDao.emergencyRollback();
 ```
 
 ---

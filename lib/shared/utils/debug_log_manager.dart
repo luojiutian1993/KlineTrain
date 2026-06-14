@@ -85,8 +85,7 @@ class DebugLogManager {
         ? ' | ${extra.entries.map((e) => '${e.key}=${e.value}').join(', ')}'
         : '';
 
-    final logMessage =
-        '[CR-004-DEBUG][${category.code}] $message$extraStr';
+    final logMessage = '[CR-004-DEBUG][${category.code}] $message$extraStr';
 
     if (DebugLogConfig.outputToConsole) {
       logService.debug(logMessage);
