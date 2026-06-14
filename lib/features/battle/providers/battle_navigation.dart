@@ -1,9 +1,12 @@
 import 'dart:math';
 import 'package:kline_trainer/features/battle/models/battle_state.dart';
+import 'package:kline_trainer/shared/constants/app_constants.dart';
 
 /// 导航服务 - 负责时间线导航、阶段管理等
 class BattleNavigation {
   /// 下一天
+  /// [Bug-Fix v1.5] 周月季年线下且 visibleStartIndex==0 时，保持缩放比例
+  /// 避免点击下一步时 K 线忽大忽小
   (int newDayIndex, int newVisibleStartIndex, bool canProceed) nextDay(
     BattleState state,
   ) {
@@ -17,6 +20,14 @@ class BattleNavigation {
     }
 
     final newIndex = state.currentDayIndex + 1;
+
+    // [Bug-Fix v1.5] 周月季年线下且 visibleStartIndex==0 时，保持缩放比例
+    // 只移动当前训练日位置，不改变 visibleStartIndex
+    if (state.klineTimeframe != KlineTimeframe.day &&
+        state.visibleStartIndex == 0) {
+      return (newIndex, 0, true);  // 保持 visibleStartIndex=0
+    }
+
     final newVisibleStartIndex = max(0, newIndex - state.visibleKlineCount + 1);
     return (newIndex, newVisibleStartIndex, true);
   }
