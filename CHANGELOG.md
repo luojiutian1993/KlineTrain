@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.6.0] - 2026-06-14
+
+### Added
+- docs(order): 新增订单管理系统功能说明文档
+- docs(order): 新增订单管理系统技术方案文档
+- docs(order): 新增订单管理系统需求文档
+- docs(order): 新增订单管理系统范例参考
+
 ## [13.5.0] - 2026-06-14
 
 ### Added
