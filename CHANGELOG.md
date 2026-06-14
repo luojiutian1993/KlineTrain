@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.1.0] - 2026-06-14
+
+### Added
+- feat(cache): 新增统一缓存管理器(UnifiedCacheManager)
+- feat(cache): 新增缓存兼容层(IndexDataCacheCompat, IndicatorCacheCompat等)
+- feat(docs): 新增存储层一体化方案、缓存清理方案、项目规范制定等文档
+
+### Changed
+- refactor(repository): 更新K线仓库实现
+- refactor(main): 更新主入口文件
+
 ## [13.0.0] - 2026-06-14
 
 ### Added
