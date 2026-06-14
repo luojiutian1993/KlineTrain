@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.0.0] - 2026-06-14
+
+### Added
+- feat(system): 新增日志服务(LogService)、日志文件管理器(LogFileManager)
+- feat(system): 新增Sentry错误追踪服务(ErrorReporter, SentryService)
+- feat(system): 新增性能监控器(PerformanceMonitor, PerformanceMonitorService)
+- feat(system): 新增DebugLogManager调试日志管理器
+- feat(battle): 完善Battle模块各服务和Provider
+- feat(database): 更新数据库结构和DAO层
+
+### Changed
+- refactor(services): 重构数据服务层，优化缓存管理
+- refactor(providers): 更新Provider实现，完善状态管理
+- refactor(utils): 优化工具类，完善日志和监控功能
+- refactor(screens): 更新各模块页面，完善UI和功能
+
 ## [12.4.0] - 2026-06-14
 
 ### Added

@@ -117,7 +117,8 @@ class KlineRepository {
         endTime,
       );
 
-      logService.debug('🔴🔴🔴 [5.Repository查询] klineDao返回数据: ${dbData.length} 条');
+      logService
+          .debug('🔴🔴🔴 [5.Repository查询] klineDao返回数据: ${dbData.length} 条');
       if (dbData.isEmpty) {
         logService.debug('🔴🔴🔴 [5.Repository查询] 数据为空，返回空列表');
         return [];
@@ -135,7 +136,8 @@ class KlineRepository {
                 turnover: item.amount,
               ))
           .toList();
-      logService.debug('🔴🔴🔴 [5.Repository查询] 转换完成，返回 ${result.length} 条KlineModel');
+      logService.debug(
+          '🔴🔴🔴 [5.Repository查询] 转换完成，返回 ${result.length} 条KlineModel');
 
       // 缓存到内部缓存
       _klineRangeCache[cacheKey] = result;

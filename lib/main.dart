@@ -7,6 +7,7 @@ import 'data/cache/replay_cache.dart';
 import 'data/database/database_service.dart';
 import 'data/services/index_data_import_service.dart';
 import 'data/services/time_range_service.dart';
+import 'data/services/cache/unified_cache_manager.dart';
 import 'shared/utils/log_service.dart';
 import 'shared/utils/performance_monitor.dart';
 import 'shared/utils/health_monitor.dart';
@@ -26,6 +27,10 @@ void main() async {
     _registerHealthChecks();
     logService.info('健康监控系统初始化完成');
 
+    // 初始化统一缓存管理器
+    await _initializeUnifiedCache();
+    logService.info('统一缓存管理器初始化完成');
+
     await DatabaseService.instance.initialize();
     logService.info('数据库初始化完成');
 
@@ -37,6 +42,9 @@ void main() async {
 
     await _initializeIndexData();
     logService.info('上证综指数据初始化完成');
+
+    // 报告缓存状态
+    _reportCacheStatus();
 
     healthMonitor.startPeriodicChecks();
     logService.info('定时健康检查已启动');
@@ -57,6 +65,29 @@ void main() async {
         },
       ),
     );
+  }
+}
+
+/// 初始化统一缓存管理器
+Future<void> _initializeUnifiedCache() async {
+  try {
+    logService.debug('📦 [Main] 开始初始化统一缓存管理器...');
+    final cache = UnifiedCacheManager();
+    await cache.initialize();
+    logService.debug('📦 [Main] 统一缓存管理器初始化完成');
+  } catch (e) {
+    logService.debug('❌ [Main] 统一缓存管理器初始化失败: $e');
+    logService.error('统一缓存管理器初始化失败', error: e);
+  }
+}
+
+/// 报告缓存状态
+void _reportCacheStatus() {
+  try {
+    final cache = UnifiedCacheManager();
+    cache.report();
+  } catch (e) {
+    logService.debug('❌ [Main] 报告缓存状态失败: $e');
   }
 }
 
@@ -151,5 +182,34 @@ void _registerHealthChecks() {
       status: HealthStatus.healthy,
       message: '应用初始化完成',
     );
+  });
+
+  healthMonitor.registerCheck('cache', () async {
+    try {
+      final cache = UnifiedCacheManager();
+      if (cache.isInitialized) {
+        final memory = cache.getMemoryUsage();
+        return HealthCheckResult(
+          component: 'cache',
+          status: HealthStatus.healthy,
+          message: '缓存已初始化，使用 ${memory.estimatedMemoryMB}MB',
+          responseTime: Duration.zero,
+        );
+      } else {
+        return HealthCheckResult(
+          component: 'cache',
+          status: HealthStatus.unhealthy,
+          message: '缓存未初始化',
+          responseTime: Duration.zero,
+        );
+      }
+    } catch (e) {
+      return HealthCheckResult(
+        component: 'cache',
+        status: HealthStatus.unhealthy,
+        message: '缓存检查失败: $e',
+        responseTime: Duration.zero,
+      );
+    }
   });
 }
