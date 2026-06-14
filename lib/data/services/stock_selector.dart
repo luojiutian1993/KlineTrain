@@ -5,7 +5,6 @@ import 'package:kline_trainer/data/repositories/kline_repository.dart';
 import 'package:kline_trainer/data/services/data_sufficiency_checker.dart';
 import 'package:kline_trainer/data/services/trading_day_calculator.dart';
 import 'package:kline_trainer/features/battle/models/battle_config.dart';
-import 'package:kline_trainer/features/battle/services/training_config_service.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class StockSelectionResult {

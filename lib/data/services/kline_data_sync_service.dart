@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import '../database/database_service.dart';
 import '../database/app_database.dart';
-import '../database/tables/kline_data_table.dart';
 import '../models/kline_model.dart';
 import '../api/kline_api.dart';
 import 'package:logger/logger.dart';

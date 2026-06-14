@@ -354,10 +354,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
       logService.info('查询到的日期范围: min=$minDate, max=$maxDate');
 
-      return (
-        minDate ?? DateTime(2000, 1, 1),
-        maxDate ?? DateTime.now(),
-      );
+      return (minDate, maxDate);
     } catch (e, stackTrace) {
       logService.error('查询K线日期范围失败', error: e, stackTrace: stackTrace);
       return (DateTime(2000, 1, 1), DateTime.now());

@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'app_database.dart';
 import 'daos/daos.dart';
-import '../services/stock_data_sync_service.dart';
 import '../models/index_model.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
 import 'exceptions/database_exceptions.dart';
@@ -120,45 +119,6 @@ class DatabaseService {
     } catch (e, stackTrace) {
       logService.error('基础数据初始化失败', error: e, stackTrace: stackTrace);
       rethrow;
-    }
-  }
-
-  /// 检查数据库中是否已经有数据
-  Future<bool> _checkHasExistingData() async {
-    try {
-      // 检查 symbols 表是否有数据
-      final symbolCount = await db
-          .customSelect(
-            'SELECT COUNT(*) as count FROM symbols',
-          )
-          .getSingle();
-
-      final count = symbolCount.data['count'] as int? ?? 0;
-
-      if (count > 0) {
-        logService.info('检测到已有 $count 支股票数据');
-        return true;
-      }
-
-      // 也可以检查 kline_data 表
-      final klineCount = await db
-          .customSelect(
-            'SELECT COUNT(*) as count FROM kline_data LIMIT 1',
-          )
-          .getSingle();
-
-      final klineDataCount = klineCount.data['count'] as int? ?? 0;
-
-      if (klineDataCount > 0) {
-        logService.info('检测到已有K线数据');
-        return true;
-      }
-
-      return false;
-    } catch (e) {
-      // 如果查询失败，可能表还不存在
-      logService.warn('检查现有数据失败: $e');
-      return false;
     }
   }
 

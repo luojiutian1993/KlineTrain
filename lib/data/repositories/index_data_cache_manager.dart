@@ -3,7 +3,6 @@
 // 后续专项重构时请改为 appLogger（详见 docs/审计报告/20260606-P1中优先级修复报告.md）
 
 import 'dart:collection';
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:kline_trainer/shared/utils/log_service.dart';
 import '../models/index_model.dart';

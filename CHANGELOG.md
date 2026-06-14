@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.2.0] - 2026-06-14
+
+### Added
+- feat(system): 完善日志服务(LogService)和日志管理器
+- feat(system): 完善错误追踪(SentryService, ErrorReporter)
+- feat(system): 完善性能监控(PerformanceMonitor)
+- feat(docs): 新增数据缓存优化方案、缓存清理方案、缓存管理规范与技术方案
+
+### Changed
+- refactor(cache): 完善统一缓存管理器(UnifiedCacheManager)
+- refactor(cache): 完善缓存兼容层实现
+- refactor(battle): 更新Battle模块服务和Provider
+- refactor(providers): 更新各模块Provider实现
+- refactor(screens): 更新各模块页面
+
 ## [13.1.0] - 2026-06-14
 
 ### Added

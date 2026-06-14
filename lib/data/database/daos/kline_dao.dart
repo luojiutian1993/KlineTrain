@@ -479,11 +479,6 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     return normalized;
   }
 
-  /// DateTime转Unix时间戳（秒）
-  int _dateTimeToTimestamp(DateTime dt) {
-    return dt.millisecondsSinceEpoch ~/ 1000;
-  }
-
   /// 获取指定时间范围内的K线数据
   /// 使用原始SQL直接过滤日期，手动解析DateTime避免Drift二次解析问题
   Future<List<KlineDataData>> getKlineDataRange(
@@ -627,21 +622,5 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
     }
     throw ArgumentError(
         'Cannot parse DateTime from $value (type: ${value.runtimeType})');
-  }
-
-  KlineDataData _parseKlineDataFromRow(QueryRow row) {
-    return KlineDataData(
-      symbol: row.readString('symbol'),
-      marketCode: row.readString('market_code'),
-      period: row.readString('period'),
-      tradeDate: _parseDateTime(row.read<dynamic>('trade_date')),
-      open: row.readDouble('open'),
-      high: row.readDouble('high'),
-      low: row.readDouble('low'),
-      close: row.readDouble('close'),
-      volume: row.readDouble('volume'),
-      amount: row.readDouble('amount'),
-      createdAt: _parseDateTime(row.read<dynamic>('created_at')),
-    );
   }
 }

@@ -4,7 +4,6 @@
 
 import 'dart:math';
 
-import 'package:drift/drift.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:kline_trainer/data/api/kline_api.dart';

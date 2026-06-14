@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import '../database/database_service.dart';
 import '../database/app_database.dart';
-import '../database/tables/tables.dart';
 import '../models/user_model.dart';
 import '../models/notice_model.dart';
 import '../../shared/utils/log_service.dart';
