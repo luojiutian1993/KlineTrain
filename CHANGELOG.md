@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.0.0] - 2026-06-14
+
+### Added
+- feat(pool): 重构股票池系统，新增PoolDAO和PoolTables
+- feat(pool): 新增PoolPrecomputeService预计算服务
+- feat(pool): 新增ListingDateInitializer上市日期初始化器
+- feat(utils): 新增TradingCalendarUtils交易日历工具
+- feat(prototype): 新增板块页面原型(sector_prototype_v1.0.html)
+- feat(docs): 新增股票池系统完整文档(需求/技术方案/功能说明)
+- feat(bin): 新增股票池重建脚本(bin/rebuild_pool.dart等)
+
+### Changed
+- refactor(database): 更新数据库结构和DAO层
+- refactor(repository): 更新StockFilterRepository
+- refactor(main): 更新主入口文件
+
 ## [13.6.0] - 2026-06-14
 
 ### Added
