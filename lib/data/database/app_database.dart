@@ -34,6 +34,25 @@ part 'app_database.g.dart';
     VersionHistory,
     Holidays,
     IndexData,
+    // T-01: 18 张候选池表
+    PoolAllTimeHigh,
+    PoolAllTimeLow,
+    PoolYearHigh,
+    PoolYearLow,
+    PoolDay200High,
+    PoolDay200Low,
+    PoolReturn30dTop,
+    PoolReturn15dTop,
+    PoolLoss30dTop,
+    PoolLoss15dTop,
+    PoolLimitUp,
+    PoolLimitDown,
+    PoolConsecutiveLimitUp,
+    PoolConsecutiveLimitDown,
+    PoolVolumePriceUp,
+    PoolUpTrend,
+    PoolDownTrend,
+    PoolRandom,
   ],
   daos: [
     UserDao,
@@ -51,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -107,6 +126,37 @@ class AppDatabase extends _$AppDatabase {
             // 老数据不需要回填，复盘时会通过 session.startDate 计算得出
             logService.debug('🔧 [Migration] initial_start_index 字段添加完成');
           }
+          // T-01: v7 → v8 新增 18 张候选池表 + symbols.listing_date 字段
+          if (from < 8) {
+            logService.debug(
+                '🔧 [Migration] v7→v8: 新增 symbols.listing_date 字段 + 18 张候选池表');
+            // 新增 listing_date 字段
+            await m.addColumn(symbols, symbols.listingDate);
+            logService.debug('🔧 [Migration] symbols.listing_date 字段添加完成');
+            // 创建 18 张候选池表
+            await m.createTable(poolAllTimeHigh);
+            await m.createTable(poolAllTimeLow);
+            await m.createTable(poolYearHigh);
+            await m.createTable(poolYearLow);
+            await m.createTable(poolDay200High);
+            await m.createTable(poolDay200Low);
+            await m.createTable(poolReturn30dTop);
+            await m.createTable(poolReturn15dTop);
+            await m.createTable(poolLoss30dTop);
+            await m.createTable(poolLoss15dTop);
+            await m.createTable(poolLimitUp);
+            await m.createTable(poolLimitDown);
+            await m.createTable(poolConsecutiveLimitUp);
+            await m.createTable(poolConsecutiveLimitDown);
+            await m.createTable(poolVolumePriceUp);
+            await m.createTable(poolUpTrend);
+            await m.createTable(poolDownTrend);
+            await m.createTable(poolRandom);
+            logService.debug('🔧 [Migration] 18 张候选池表创建完成');
+            // 推断 listing_date（首次启动时从 K 线数据的最早交易日填充）
+            await _initializeListingDates();
+            logService.debug('🔧 [Migration] listing_date 字段初始化完成');
+          }
           logService.debug('✅ [Migration] onUpgrade: 完成');
         },
       );
@@ -133,6 +183,22 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _initializeHolidays() async {
     final initializer = HolidayInitializer(holidayDao);
     await initializer.initializeHolidays();
+  }
+
+  /// T-01: 推断 symbols.listing_date 字段
+  /// 从 K 线数据的最早交易日推断每只股票的上市日期
+  Future<void> _initializeListingDates() async {
+    // 从 K 线数据的最早交易日推断 listing_date
+    // 使用原始 SQL 以避免 Drift 表引用问题
+    await customStatement('''
+      UPDATE symbols
+      SET listing_date = (
+        SELECT MIN(trade_date) FROM kline_data k
+        WHERE k.symbol = symbols.symbol AND k.period = 'day'
+      )
+      WHERE listing_date IS NULL;
+    ''');
+    logService.info('✅ [listing_date] 字段初始化完成');
   }
 }
 

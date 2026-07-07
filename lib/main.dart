@@ -8,6 +8,7 @@ import 'data/database/database_service.dart';
 import 'data/services/index_data_import_service.dart';
 import 'data/services/time_range_service.dart';
 import 'data/services/cache/unified_cache_manager.dart';
+import 'data/services/pool_precompute_service.dart';
 import 'shared/utils/log_service.dart';
 import 'shared/utils/performance_monitor.dart';
 import 'shared/utils/health_monitor.dart';
@@ -33,6 +34,9 @@ void main() async {
 
     await DatabaseService.instance.initialize();
     logService.info('数据库初始化完成');
+
+    // 检查候选池是否为空，如果为空则触发全量重建
+    await _checkAndRebuildPoolIfEmpty();
 
     // 预热日期范围缓存（避免后续重复全表查询）
     await _preheatDateRangeCache();
@@ -140,6 +144,32 @@ Future<void> _initializeIndexData() async {
   } catch (e) {
     logService.debug('❌ [Main] 数据初始化失败: $e');
     logService.error('数据初始化失败', error: e);
+  }
+}
+
+/// 检查候选池是否为空，如果为空则触发全量重建
+Future<void> _checkAndRebuildPoolIfEmpty() async {
+  try {
+    logService.debug('📦 [Main] 检查候选池数据...');
+    final database = DatabaseService.instance.db;
+    final precomputeService = PoolPrecomputeService(database);
+    final stats = await precomputeService.getPoolStats();
+    final total = stats.values.fold(0, (a, b) => a + b);
+
+    if (total == 0) {
+      logService.info('候选池为空，触发全量重建...');
+      await precomputeService.rebuildAllConditions();
+
+      final afterStats = await precomputeService.getPoolStats();
+      final afterTotal = afterStats.values.fold(0, (a, b) => a + b);
+
+      logService.info('候选池全量重建完成，共生成 $afterTotal 条记录');
+    } else {
+      logService.info('候选池已有 $total 条数据，跳过重建');
+    }
+  } catch (e) {
+    logService.debug('❌ [Main] 候选池检查或重建失败: $e');
+    logService.error('候选池检查或重建失败', error: e);
   }
 }
 

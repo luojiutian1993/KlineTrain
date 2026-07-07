@@ -3,6 +3,7 @@ import '../app_database.dart';
 import '../tables/tables.dart';
 import '../../../core/enums/stock_filter_condition.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
+import 'package:kline_trainer/utils/trading_calendar_utils.dart';
 
 part 'stock_filter_dao.g.dart';
 
@@ -15,6 +16,100 @@ part 'stock_filter_dao.g.dart';
 class StockFilterDao extends DatabaseAccessor<AppDatabase>
     with _$StockFilterDaoMixin {
   StockFilterDao(super.db);
+
+  // ============================================================================
+  // 辅助方法
+  // ============================================================================
+
+  /// 获取节假日日期集合（用于交易日计算）
+  Future<Set<String>> getHolidayDateSet() async {
+    return _getHolidayDateSet();
+  }
+
+  /// 获取节假日日期集合（私有版本）
+  Future<Set<String>> _getHolidayDateSet() async {
+    final result = await customSelect(
+      "SELECT date FROM holidays WHERE is_holiday = 1",
+    ).get();
+
+    return result.map((row) => row.data['date'] as String).toSet();
+  }
+
+  /// T-06: 获取股票的上市日期
+  /// 返回 null 表示未找到或未推断
+  Future<String?> _getListingDate(String symbol) async {
+    final result = await customSelect(
+      "SELECT listing_date FROM symbols WHERE symbol = '$symbol'",
+    ).getSingleOrNull();
+
+    return result?.data['listing_date'] as String?;
+  }
+
+  /// T-06: 检查股票上市天数是否满足最低要求
+  /// [symbol] 股票代码
+  /// [date] 检查日期
+  /// [minDays] 最低上市天数要求
+  /// 返回 true 表示满足条件，可以参与计算
+  Future<bool> _isEligibleByListingDays(
+    String symbol,
+    DateTime date,
+    int minDays,
+  ) async {
+    final listingDateStr = await _getListingDate(symbol);
+    if (listingDateStr == null) return false; // 未找到上市日期，跳过
+
+    final listingDate = DateTime.tryParse(listingDateStr);
+    if (listingDate == null) return false; // 日期解析失败，跳过
+
+    final daysSinceListing = date.difference(listingDate).inDays;
+    return daysSinceListing >= minDays;
+  }
+
+  /// T-06: 获取股票的有效数据起始日期
+  /// 用于一年新高/低、200日新高/低等需要取实际数据的场景
+  /// [symbol] 股票代码
+  /// [date] 检查日期
+  /// [maxDays] 最大可用天数（如 252 或 200）
+  /// 返回：实际可用的起始日期
+  Future<DateTime> _getEffectiveStartDate(
+    String symbol,
+    DateTime date,
+    int maxDays,
+  ) async {
+    final listingDateStr = await _getListingDate(symbol);
+    if (listingDateStr == null) {
+      // 未找到上市日期，使用交易日计算
+      return TradingCalendarUtils.getNthTradingDayBeforeSync(
+        date,
+        n: maxDays,
+        holidays: await _getHolidayDateSet(),
+      );
+    }
+
+    final listingDate = DateTime.tryParse(listingDateStr);
+    if (listingDate == null) {
+      return TradingCalendarUtils.getNthTradingDayBeforeSync(
+        date,
+        n: maxDays,
+        holidays: await _getHolidayDateSet(),
+      );
+    }
+
+    // 计算从上市到当前有多少天
+    final daysSinceListing = date.difference(listingDate).inDays;
+
+    if (daysSinceListing >= maxDays) {
+      // 上市天数足够，使用交易日计算
+      return TradingCalendarUtils.getNthTradingDayBeforeSync(
+        date,
+        n: maxDays,
+        holidays: await _getHolidayDateSet(),
+      );
+    } else {
+      // 上市天数不足，使用上市日期作为起始
+      return listingDate;
+    }
+  }
 
   // ============================================================================
   // 功能开关 - 支持动态切换和紧急回滚
@@ -1037,6 +1132,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
+    // T-06: 停牌判断 - 当日无 K 线数据跳过
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
     final maxCloseMap = await getBatchHistoricalMaxClose(
       symbols,
@@ -1047,10 +1143,17 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
+
+      // T-06: 上市日期校验 - 不足 30 天不参与
+      final isEligible = await _isEligibleByListingDays(symbol, date, 30);
+      if (!isEligible) continue;
+
       final maxClose = maxCloseMap[symbol];
 
-      if (current != null && maxClose != null && maxClose > 0) {
+      if (maxClose != null && maxClose > 0) {
         if ((current.close - maxClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1086,6 +1189,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     for (final symbol in symbols) {
       final klineList = klineDataMap[symbol];
       if (klineList == null || klineList.length < 55) continue;
+
+      // T-06: 上市日期校验 - 不足 55 天不参与
+      final isEligible = await _isEligibleByListingDays(symbol, date, 55);
+      if (!isEligible) continue;
 
       final ma10 = _calculateMAFromList(klineList.take(10).toList());
       final ma20 = _calculateMAFromList(klineList.take(20).toList());
@@ -1160,25 +1267,35 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
-    final yearStart = DateTime(date.year, 1, 1);
-    final effectiveStartDate = startDate != null && startDate.isAfter(yearStart)
-        ? startDate
-        : yearStart;
+    // T-05: 使用 252 交易日窗口（而非自然年 1月1日）
+    // 因为节假日调休，实际日历天数约 340-370 天
 
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
-    final maxCloseMap = await getBatchHistoricalMaxClose(
-      symbols,
-      date,
-      startDate: effectiveStartDate,
-      endDate: endDate,
-    );
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
-      final maxClose = maxCloseMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
 
-      if (current != null && maxClose != null && maxClose > 0) {
+      // T-06: 获取该股票的有效起始日期（考虑上市不足一年的情况）
+      final symbolStartDate = await _getEffectiveStartDate(symbol, date, 252);
+      final symbolEffectiveStartDate =
+          startDate != null && startDate.isAfter(symbolStartDate)
+              ? startDate
+              : symbolStartDate;
+
+      // 重新获取该股票的历史最高收盘价（使用实际起始日期）
+      final symbolMaxCloseMap = await getBatchHistoricalMaxClose(
+        [symbol],
+        date,
+        startDate: symbolEffectiveStartDate,
+        endDate: endDate,
+      );
+
+      final maxClose = symbolMaxCloseMap[symbol];
+
+      if (maxClose != null && maxClose > 0) {
         if ((current.close - maxClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1198,25 +1315,34 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
-    final day200Ago = date.subtract(const Duration(days: 200));
-    final effectiveStartDate = startDate != null && startDate.isAfter(day200Ago)
-        ? startDate
-        : day200Ago;
+    // T-05: 使用 200 交易日窗口（而非日历日 200 天）
 
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
-    final maxCloseMap = await getBatchHistoricalMaxClose(
-      symbols,
-      date,
-      startDate: effectiveStartDate,
-      endDate: endDate,
-    );
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
-      final maxClose = maxCloseMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
 
-      if (current != null && maxClose != null && maxClose > 0) {
+      // T-06: 获取该股票的有效起始日期（考虑上市不足200天的情况）
+      final symbolStartDate = await _getEffectiveStartDate(symbol, date, 200);
+      final symbolEffectiveStartDate =
+          startDate != null && startDate.isAfter(symbolStartDate)
+              ? startDate
+              : symbolStartDate;
+
+      // 重新获取该股票的历史最高收盘价（使用实际起始日期）
+      final symbolMaxCloseMap = await getBatchHistoricalMaxClose(
+        [symbol],
+        date,
+        startDate: symbolEffectiveStartDate,
+        endDate: endDate,
+      );
+
+      final maxClose = symbolMaxCloseMap[symbol];
+
+      if (maxClose != null && maxClose > 0) {
         if ((current.close - maxClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1238,11 +1364,9 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     for (final symbol in symbols) {
       final kline = klineDataMap[symbol];
       if (kline != null) {
+        // T-04: 涨停判定仅基于 close = high（不检查涨幅）
         if ((kline.high - kline.close).abs() < 0.0001) {
-          final change = (kline.close - kline.open) / kline.open;
-          if (change > 0.098) {
-            results.add(symbol);
-          }
+          results.add(symbol);
         }
       }
     }
@@ -1272,12 +1396,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       final today = klineList[0];
       final yesterday = klineList[1];
 
-      final todayLimitUp = (today.high - today.close).abs() < 0.0001 &&
-          (today.close - today.open) / today.open > 0.098;
-
+      // T-04: 连板判定仅基于 close = high（不检查涨幅）
+      final todayLimitUp = (today.high - today.close).abs() < 0.0001;
       final yesterdayLimitUp =
-          (yesterday.high - yesterday.close).abs() < 0.0001 &&
-              (yesterday.close - yesterday.open) / yesterday.open > 0.098;
+          (yesterday.high - yesterday.close).abs() < 0.0001;
 
       if (todayLimitUp && yesterdayLimitUp) {
         results.add(symbol);
@@ -1332,6 +1454,7 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
+    // T-06: 停牌判断 - 当日无 K 线数据跳过
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
 
     final effectiveStartDate = startDate ?? DateTime(1990, 1, 1);
@@ -1346,10 +1469,17 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
+
+      // T-06: 上市日期校验 - 不足 30 天不参与
+      final isEligible = await _isEligibleByListingDays(symbol, date, 30);
+      if (!isEligible) continue;
+
       final minClose = minCloseMap[symbol];
 
-      if (current != null && minClose != null && minClose > 0) {
+      if (minClose != null && minClose > 0) {
         if ((current.close - minClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1411,26 +1541,32 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
-    final yearStart = DateTime(date.year, 1, 1);
-    final effectiveStartDate = startDate != null && startDate.isAfter(yearStart)
-        ? startDate
-        : yearStart;
-
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
-
-    final minCloseMap = await getBatchHistoricalMinClose(
-      symbols,
-      date,
-      startDate: effectiveStartDate,
-      endDate: endDate,
-    );
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
-      final minClose = minCloseMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
 
-      if (current != null && minClose != null && minClose > 0) {
+      // T-06: 获取该股票的有效起始日期（考虑上市不足一年的情况）
+      final symbolStartDate = await _getEffectiveStartDate(symbol, date, 252);
+      final symbolEffectiveStartDate =
+          startDate != null && startDate.isAfter(symbolStartDate)
+              ? startDate
+              : symbolStartDate;
+
+      // 重新获取该股票的历史最低收盘价（使用实际起始日期）
+      final symbolMinCloseMap = await getBatchHistoricalMinClose(
+        [symbol],
+        date,
+        startDate: symbolEffectiveStartDate,
+        endDate: endDate,
+      );
+
+      final minClose = symbolMinCloseMap[symbol];
+
+      if (minClose != null && minClose > 0) {
         if ((current.close - minClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1446,22 +1582,28 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
 
     if (symbols.isEmpty) return [];
 
-    final day200Ago = date.subtract(const Duration(days: 200));
-
+    // T-06: 停牌判断 - 当日无 K 线数据跳过
     final currentDataMap = await getBatchKlineDataForDate(symbols, 'day', date);
-
-    final minCloseMap = await getBatchHistoricalMinClose(
-      symbols,
-      date,
-      startDate: day200Ago,
-    );
 
     final results = <String>[];
     for (final symbol in symbols) {
+      // T-06: 停牌判断
       final current = currentDataMap[symbol];
-      final minClose = minCloseMap[symbol];
+      if (current == null) continue; // 当日无 K 线数据，跳过
 
-      if (current != null && minClose != null && minClose > 0) {
+      // T-06: 获取该股票的有效起始日期（考虑上市不足200天的情况）
+      final symbolStartDate = await _getEffectiveStartDate(symbol, date, 200);
+
+      // 重新获取该股票的历史最低收盘价（使用实际起始日期）
+      final symbolMinCloseMap = await getBatchHistoricalMinClose(
+        [symbol],
+        date,
+        startDate: symbolStartDate,
+      );
+
+      final minClose = symbolMinCloseMap[symbol];
+
+      if (minClose != null && minClose > 0) {
         if ((current.close - minClose).abs() < 0.0001) {
           results.add(symbol);
         }
@@ -1483,11 +1625,9 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
     for (final symbol in symbols) {
       final kline = klineDataMap[symbol];
       if (kline != null) {
+        // T-04: 跌停判定仅基于 close = low（不检查跌幅）
         if ((kline.close - kline.low).abs() < 0.0001) {
-          final change = (kline.close - kline.open) / kline.open;
-          if (change < -0.098) {
-            results.add(symbol);
-          }
+          results.add(symbol);
         }
       }
     }
@@ -1517,12 +1657,10 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       final today = klineList[0];
       final yesterday = klineList[1];
 
-      final todayLimitDown = (today.close - today.low).abs() < 0.0001 &&
-          (today.close - today.open) / today.open < -0.098;
-
+      // T-04: 连续跌停判定仅基于 close = low（不检查跌幅）
+      final todayLimitDown = (today.close - today.low).abs() < 0.0001;
       final yesterdayLimitDown =
-          (yesterday.close - yesterday.low).abs() < 0.0001 &&
-              (yesterday.close - yesterday.open) / yesterday.open < -0.098;
+          (yesterday.close - yesterday.low).abs() < 0.0001;
 
       if (todayLimitDown && yesterdayLimitDown) {
         results.add(symbol);

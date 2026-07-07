@@ -4,11 +4,15 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import '../database/app_database.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
+import 'package:kline_trainer/data/services/pool_precompute_service.dart';
 
 class StockDataSyncService {
   final AppDatabase _appDb;
+  late final PoolPrecomputeService _poolPrecomputeService;
 
-  StockDataSyncService(this._appDb);
+  StockDataSyncService(this._appDb) {
+    _poolPrecomputeService = PoolPrecomputeService(_appDb);
+  }
 
   Future<bool> syncFromExternalDatabase() async {
     try {
@@ -64,6 +68,15 @@ class StockDataSyncService {
       await externalDb.close();
 
       logService.debug('股票数据同步完成！共同步 $syncedCount 支股票');
+
+      // T-09: 同步完成后触发候选池增量预计算
+      // 获取同步的日期范围（简化：使用同步期间的实际日期范围）
+      await _poolPrecomputeService.onKlineDataSynced(
+        startDate: DateTime.now().subtract(const Duration(days: 1)),
+        endDate: DateTime.now(),
+        affectedSymbols: stockList.map((s) => s['symbol'] as String).toList(),
+      );
+
       return true;
     } catch (e) {
       logService.debug('数据同步失败: $e');

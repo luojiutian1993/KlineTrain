@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../database/database_service.dart';
 import '../database/daos/stock_filter_dao.dart';
+import '../database/daos/pool_dao.dart';
 import '../database/app_database.dart';
 import '../models/stock_filter_condition_model.dart';
 import '../models/stock_filter_result_model.dart';
@@ -16,14 +17,21 @@ const _kCacheExpireMinutes = 5;
 
 class StockFilterRepository {
   final StockFilterDao _stockFilterDao;
+  final PoolDao _poolDao;
+
+  // T-10: 双轨运行开关，默认 true（优先使用候选池）
+  static bool useCandidatePool = true;
 
   // 内存缓存 - 存储计算结果
   final Map<String, Map<String, double>> _returnCache = {};
   final Map<String, int> _cacheTimestamps = {};
 
-  StockFilterRepository({StockFilterDao? stockFilterDao})
-      : _stockFilterDao =
-            stockFilterDao ?? DatabaseService.instance.stockFilterDao;
+  StockFilterRepository({
+    StockFilterDao? stockFilterDao,
+    PoolDao? poolDao,
+  })  : _stockFilterDao =
+            stockFilterDao ?? DatabaseService.instance.stockFilterDao,
+        _poolDao = poolDao ?? PoolDao(DatabaseService.instance.db);
 
   List<StockFilterConditionModel> getAllConditions() {
     return StockFilterConditionModel.all;
@@ -50,9 +58,43 @@ class StockFilterRepository {
       '开始选股: condition=${condition.name}, '
       'conditionStartDate=$conditionStartDate, '
       'conditionEndDate=$effectiveEndDate, '
-      'trainingDays=$trainingDays',
+      'trainingDays=$trainingDays, '
+      'useCandidatePool=$useCandidatePool',
     );
 
+    // T-10: 优先使用候选池查询
+    if (useCandidatePool && condition != StockFilterCondition.random) {
+      try {
+        final poolRecords = await _poolDao.queryByCondition(condition);
+        if (poolRecords.isNotEmpty) {
+          logService.info('使用候选池查询: ${poolRecords.length} 条记录');
+          // 候选池查询成功，返回结果
+          stopwatch.stop();
+          return StockFilterResultResponse(
+            condition: condition.name,
+            conditionName: condition.label,
+            date: effectiveEndDate,
+            total: poolRecords.length,
+            items: poolRecords
+                .map((r) => StockFilterResultModel(
+                      symbol: r.symbol,
+                      symbolName: r.symbolName,
+                      marketCode: r.marketCode,
+                      closePrice: r.snapshotClose,
+                      changePercent: 0, // 候选池不存储涨跌幅
+                    ))
+                .toList(),
+            trainingStartDate: trainingStartDate,
+            trainingDays: trainingDays,
+          );
+        }
+      } catch (e) {
+        logService.warn('候选池查询失败，回退实时计算: $e');
+        // 继续执行实时计算路径
+      }
+    }
+
+    // 实时计算路径
     try {
       if (useCache && condition != StockFilterCondition.random) {
         final hasCache =

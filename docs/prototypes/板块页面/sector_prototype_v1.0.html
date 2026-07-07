@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>K线训练营 · 板块页面 UI 原型 v1.0</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F7F5F3;
+    --surface: #FCFBFA;
+    --fg: #2A2622;
+    --muted: #8C847C;
+    --accent: #965A37;
+    --accent-soft: #C9A28A;
+    --border: #E3E0DC;
+    --up: #DC2F2F;
+    --down: #1FAE5B;
+    --gold: #D4A14A;
+    --silver: #B5B5B5;
+    --bronze: #B07544;
+    --warn: #E89B3C;
+  }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #ECE6DF 0%, #D9D0C5 100%);
+    color: var(--fg);
+    min-height: 100vh;
+    padding: 32px 16px 48px;
+  }
+  .prototype-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .prototype-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--fg);
+    letter-spacing: 0.5px;
+  }
+  .prototype-header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .phone-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 36px;
+    max-width: 1800px;
+    margin: 0 auto;
+  }
+  .phone {
+    width: 390px;
+    height: 800px;
+    background: #1c1c1e;
+    border-radius: 48px;
+    padding: 12px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    position: relative;
+  }
+  .phone::before {
+    content: '';
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 110px;
+    height: 28px;
+    background: #1c1c1e;
+    border-radius: 16px;
+    z-index: 10;
+  }
+  .phone-label {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .phone-sub {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .screen {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    border-radius: 36px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  /* 状态栏 */
+  .status-bar {
+    height: 44px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 28px 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+    background: var(--surface);
+  }
+  .status-bar .right { display: flex; gap: 6px; align-items: center; }
+  .battery {
+    width: 24px;
+    height: 12px;
+    border: 1.2px solid var(--fg);
+    border-radius: 3px;
+    position: relative;
+  }
+  .battery::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: 3px;
+    width: 2px;
+    height: 4px;
+    background: var(--fg);
+    border-radius: 0 1px 1px 0;
+  }
+  .battery::before {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 70%;
+    background: var(--fg);
+    border-radius: 1px;
+  }
+  /* AppBar */
+  .appbar {
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .appbar .title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .appbar .actions { display: flex; gap: 12px; }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .icon-btn:hover { background: rgba(150,90,55,0.08); }
+  .icon-btn svg { width: 20px; height: 20px; }
+  /* 周期选择 */
+  .period-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--surface);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+  }
+  .period-bar::-webkit-scrollbar { display: none; }
+  .period-chip {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .period-chip.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  /* 滚动区 */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 80px;
+  }
+  .content::-webkit-scrollbar { display: none; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 16px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .section-title .more { font-size: 12px; color: var(--muted); font-weight: 400; }
+  /* 热门板块横滑 */
+  .hot-sectors {
+    display: flex;
+    gap: 10px;
+    padding: 4px 16px 12px;
+    overflow-x: auto;
+  }
+  .hot-sectors::-webkit-scrollbar { display: none; }
+  .hot-card {
+    flex-shrink: 0;
+    width: 130px;
+    height: 140px;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    cursor: pointer;
+  }
+  .hot-card .rank {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .hot-card.rank-1 .rank { color: var(--gold); }
+  .hot-card.rank-2 .rank { color: var(--silver); }
+  .hot-card.rank-3 .rank { color: var(--bronze); }
+  .hot-card .icon-row { display: flex; align-items: center; gap: 6px; }
+  .hot-card .icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .hot-card .name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .hot-card .pct {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .hot-card .stocks {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  /* 全部板块 */
+  .all-sectors {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .all-sectors .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    cursor: pointer;
+  }
+  .all-sectors .header .left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .all-sectors .header .caret {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.2s;
+  }
+  .all-sectors.collapsed .header .caret { transform: rotate(-90deg); }
+  .sector-row {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .sector-row:hover { background: rgba(150,90,55,0.03); }
+  .sector-row .row1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .sector-row .name-cell { display: flex; align-items: center; gap: 8px; }
+  .sector-row .name-cell .name { font-size: 15px; font-weight: 500; }
+  .sector-row .right { display: flex; align-items: center; gap: 10px; }
+  .sector-row .pct { font-size: 16px; font-weight: 700; }
+  .sector-row .stocks { font-size: 12px; color: var(--muted); }
+  .sector-row .arrow { color: var(--muted); }
+  .sector-row .top3 {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .sector-row .top3 .up-stock { color: var(--up); }
+  .sector-row .top3 .down-stock { color: var(--down); }
+  /* 热股榜 */
+  .hot-stocks {
+    background: var(--surface);
+    border-top: 6px solid var(--bg);
+  }
+  .hot-stocks .row {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hot-stocks .rank {
+    width: 28px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: center;
+  }
+  .hot-stocks .rank.gold { color: var(--gold); }
+  .hot-stocks .rank.silver { color: var(--silver); }
+  .hot-stocks .rank.bronze { color: var(--bronze); }
+  .hot-stocks .info { flex: 1; margin-left: 8px; }
+  .hot-stocks .info .name { font-size: 14px; font-weight: 500; }
+  .hot-stocks .info .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hot-stocks .pct { font-size: 14px; font-weight: 600; margin-right: 12px; }
+  .train-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  /* 底部导航 */
+  .bottom-nav {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 76px;
+    background: rgba(252,251,250,0.95);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 6px 4px 24px;
+    z-index: 5;
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item svg { width: 24px; height: 24px; }
+  .nav-item .label { font-size: 11px; font-weight: 500; }
+  /* 详情页 */
+  .detail-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px 16px;
+  }
+  .detail-back {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .detail-summary {
+    padding: 0 16px 16px;
+  }
+  .detail-summary .name-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .detail-summary .icon-lg {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 16px; font-weight: 700;
+  }
+  .detail-summary .name-lg { font-size: 22px; font-weight: 600; }
+  .detail-summary .pct-row { display: flex; align-items: baseline; gap: 12px; }
+  .detail-summary .pct-lg { font-size: 32px; font-weight: 700; }
+  .detail-summary .pct-sub { font-size: 12px; color: var(--muted); }
+  .mini-chart {
+    height: 90px;
+    margin: 8px 16px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 8px;
+    position: relative;
+    overflow: hidden;
+  }
+  .mini-chart svg { width: 100%; height: 100%; }
+  /* 设计说明 */
+  .notes {
+    max-width: 1800px;
+    margin: 48px auto 0;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 24px 28px;
+    border: 1px solid var(--border);
+  }
+  .notes h2 { font-size: 18px; margin-bottom: 12px; color: var(--fg); }
+  .notes h3 { font-size: 14px; margin: 16px 0 8px; color: var(--accent); font-weight: 600; }
+  .notes p, .notes li { font-size: 13px; line-height: 1.7; color: var(--fg); }
+  .notes ul { padding-left: 22px; }
+  .notes code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  /* 弹层 */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .modal {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 16px 16px 28px;
+  }
+  .modal-handle {
+    width: 36px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 12px;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; text-align: center; margin-bottom: 14px; }
+  .period-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .period-grid .opt {
+    padding: 12px 0;
+    text-align: center;
+    background: var(--bg);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .period-grid .opt.active {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .custom-range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 10px;
+  }
+  .custom-range .date {
+    flex: 1;
+    text-align: center;
+    font-size: 13px;
+    color: var(--fg);
+  }
+  .custom-range .arrow { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="prototype-header">
+  <h1>K线训练营 · 板块导航页面 UI 原型</h1>
+  <p>基于需求澄清 v1.0（REQ-059）｜ 视觉设计参考，非最终代码</p>
+</div>
+
+<div class="phone-row">
+
+  <!-- 屏幕 1：板块主页（默认近1月） -->
+  <div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11"><path d="M0 8h2v3H0zm4-2h2v5H4zm4-2h2v7H8zm4-2h2v9h-2z" fill="currentColor"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 0C4 0 1 1.5 0 4l1.5 1C2.3 3.2 4.7 2 7.5 2s5.2 1.2 6 3L15 4c-1-2.5-4-4-7.5-4zm0 4c-2 0-3.7.8-4.5 2L4.5 7c.6-.8 1.7-1.5 3-1.5s2.4.7 3 1.5L12 6c-.8-1.2-2.5-2-4.5-2zm0 3a2 2 0 100 4 2 2 0 000-4z" fill="currentColor"/></svg>
+            <div class="battery"></div>
+          </span>
+        </div>
+        <div class="appbar">
+          <div class="title">板块</div>
+          <div class="actions">
+            <div class="icon-btn" title="筛选">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+            </div>
+            <div class="icon-btn" title="刷新">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0115-6.7L21 8M21 3v5h-5M21 12a9 9 0 01-15 6.7L3 16M3 21v-5h5"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="period-bar">
+          <div class="period-chip active">近1月</div>
+          <div class="period-chip">近3月</div>
+          <div class="period-chip">近6月</div>
+          <div class="period-chip">近1年</div>
+          <div class="period-chip">自定义</div>
+        </div>
+        <div class="content">
+          <div class="section-title">
+            <span>🔥 历史热门板块 · Top 10</span>
+            <span class="more">近 30 日</span>
+          </div>
+          <div class="hot-sectors">
+            <div class="hot-card rank-1">
+              <div class="rank">№1</div>
+              <div class="icon-row">
+                <div class="icon" style="background:#C9A28A">白</div>
+                <div class="name">白酒</div>
+              </div>
+              <div>
+                <div class="pct up">+18.4%</div>
+                <div class="stocks">成分股 23 只</div>
+              </div>
+            </div>
+            <div class="hot-card rank-2">
+              <div class="rank">№2</div>
+              <div class="icon-row">
+                <div class="icon" style="background:#7B8EA8">半</div>
+                <div class="name">半导体</div>
+              </div>
+              <div>
+                <div class="pct up">+14.2%</div>
+                <div class="stocks">成分股 56 只</div>
+              </div>
+            </div>
+            <div class="hot-card rank-3">
+              <div class="rank">№3</div>
+              <div class="icon-row">
+                <div class="icon" style="background:#5B9C7D">新</div>
+                <div class="name">新能源</div>
+              </div>
+              <div>
+                <div class="pct up">+11.8%</div>
+                <div class="stocks">成分股 89 只</div>
+              </div>
+            </div>
+            <div class="hot-card">
+              <div class="rank">№4</div>
+              <div class="icon-row">
+                <div class="icon" style="background:#B86E5B">银</div>
+                <div class="name">银行</div>
+              </div>
+              <div>
+                <div class="pct up">+7.5%</div>
+                <div class="stocks">成分股 38 只</div>
+              </div>
+            </div>
+            <div class="hot-card">
+              <div class="rank">№5</div>
+              <div class="icon-row">
+                <div class="icon" style="background:#A6845A">医</div>
+                <div class="name">医药</div>
+              </div>
+              <div>
+                <div class="pct up">+5.2%</div>
+                <div class="stocks">成分股 142 只</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="all-sectors">
+            <div class="header">
+              <div class="left">
+                <span>全部板块（共 56 个）</span>
+              </div>
+              <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="sector-row">
+              <div class="row1">
+                <div class="name-cell">
+                  <div class="icon" style="background:#C9A28A;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">白</div>
+                  <span class="name">白酒</span>
+                </div>
+                <div class="right">
+                  <span class="pct up">+18.4%</span>
+                  <span class="stocks">23只</span>
+                  <span class="arrow">›</span>
+                </div>
+              </div>
+              <div class="top3">
+                贵州茅台 <span class="up-stock">+5.2%</span> · 五粮液 <span class="up-stock">+3.1%</span> · 泸州老窖 <span class="up-stock">+2.8%</span>
+              </div>
+            </div>
+            <div class="sector-row">
+              <div class="row1">
+                <div class="name-cell">
+                  <div class="icon" style="background:#7B8EA8;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">半</div>
+                  <span class="name">半导体</span>
+                </div>
+                <div class="right">
+                  <span class="pct up">+14.2%</span>
+                  <span class="stocks">56只</span>
+                  <span class="arrow">›</span>
+                </div>
+              </div>
+              <div class="top3">
+                中芯国际 <span class="up-stock">+12.4%</span> · 长电科技 <span class="up-stock">+6.8%</span> · 兆易创新 <span class="up-stock">+4.1%</span>
+              </div>
+            </div>
+            <div class="sector-row">
+              <div class="row1">
+                <div class="name-cell">
+                  <div class="icon" style="background:#5B9C7D;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">新</div>
+                  <span class="name">新能源</span>
+                </div>
+                <div class="right">
+                  <span class="pct up">+11.8%</span>
+                  <span class="stocks">89只</span>
+                  <span class="arrow">›</span>
+                </div>
+              </div>
+              <div class="top3">
+                宁德时代 <span class="up-stock">+7.2%</span> · 比亚迪 <span class="up-stock">+5.6%</span> · 阳光电源 <span class="up-stock">+3.4%</span>
+              </div>
+            </div>
+            <div class="sector-row">
+              <div class="row1">
+                <div class="name-cell">
+                  <div class="icon" style="background:#B86E5B;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">银</div>
+                  <span class="name">银行</span>
+                </div>
+                <div class="right">
+                  <span class="pct up">+7.5%</span>
+                  <span class="stocks">38只</span>
+                  <span class="arrow">›</span>
+                </div>
+              </div>
+              <div class="top3">
+                招商银行 <span class="up-stock">+2.1%</span> · 兴业银行 <span class="up-stock">+1.8%</span> · 工商银行 <span class="up-stock">+1.2%</span>
+              </div>
+            </div>
+            <div class="sector-row">
+              <div class="row1">
+                <div class="name-cell">
+                  <div class="icon" style="background:#A6845A;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">医</div>
+                  <span class="name">医药</span>
+                </div>
+                <div class="right">
+                  <span class="pct up">+5.2%</span>
+                  <span class="stocks">142只</span>
+                  <span class="arrow">›</span>
+                </div>
+              </div>
+              <div class="top3">
+                恒瑞医药 <span class="up-stock">+4.3%</span> · 迈瑞医疗 <span class="up-stock">+3.5%</span> · 药明康德 <span class="up-stock">+2.1%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hot-stocks">
+            <div class="section-title" style="padding-left:16px;padding-right:16px">
+              <span>📈 跨板块热门股票 · Top 5</span>
+              <span class="more">近 30 日</span>
+            </div>
+            <div class="row">
+              <span class="rank gold">1</span>
+              <div class="info">
+                <div class="name">中芯国际</div>
+                <div class="meta">688981 · 半导体</div>
+              </div>
+              <span class="pct up">+28.4%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank silver">2</span>
+              <div class="info">
+                <div class="name">贵州茅台</div>
+                <div class="meta">600519 · 白酒</div>
+              </div>
+              <span class="pct up">+22.1%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank bronze">3</span>
+              <div class="info">
+                <div class="name">宁德时代</div>
+                <div class="meta">300750 · 新能源</div>
+              </div>
+              <span class="pct up">+18.7%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank">4</span>
+              <div class="info">
+                <div class="name">比亚迪</div>
+                <div class="meta">002594 · 新能源</div>
+              </div>
+              <span class="pct up">+15.2%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank">5</span>
+              <div class="info">
+                <div class="name">恒瑞医药</div>
+                <div class="meta">600276 · 医药</div>
+              </div>
+              <span class="pct up">+12.8%</span>
+              <button class="train-btn">训练</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-nav">
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>
+            <span class="label">首页</span>
+          </div>
+          <div class="nav-item active">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            <span class="label">板块</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg>
+            <span class="label">实战</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM4 9h16M9 4v16"/></svg>
+            <span class="label">记录</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+            <span class="label">我的</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="phone-label">屏幕 1 · 板块主页</div>
+    <div class="phone-sub">默认近1月 · 热门板块+全板块+热股榜</div>
+  </div>
+
+  <!-- 屏幕 2：周期选择弹层（点击"自定义"） -->
+  <div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11"><path d="M0 8h2v3H0zm4-2h2v5H4zm4-2h2v7H8zm4-2h2v9h-2z" fill="currentColor"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 0C4 0 1 1.5 0 4l1.5 1C2.3 3.2 4.7 2 7.5 2s5.2 1.2 6 3L15 4c-1-2.5-4-4-7.5-4zm0 4c-2 0-3.7.8-4.5 2L4.5 7c.6-.8 1.7-1.5 3-1.5s2.4.7 3 1.5L12 6c-.8-1.2-2.5-2-4.5-2zm0 3a2 2 0 100 4 2 2 0 000-4z" fill="currentColor"/></svg>
+            <div class="battery"></div>
+          </span>
+        </div>
+        <div class="appbar">
+          <div class="title">板块</div>
+          <div class="actions">
+            <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg></div>
+            <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0115-6.7L21 8M21 3v5h-5M21 12a9 9 0 01-15 6.7L3 16M3 21v-5h5"/></svg></div>
+          </div>
+        </div>
+        <div class="period-bar">
+          <div class="period-chip">近1月</div>
+          <div class="period-chip">近3月</div>
+          <div class="period-chip">近6月</div>
+          <div class="period-chip active">近1年</div>
+          <div class="period-chip">自定义</div>
+        </div>
+        <div class="content" style="opacity:0.4">
+          <div class="section-title"><span>🔥 历史热门板块 · Top 10</span><span class="more">近 1 年</span></div>
+          <div class="hot-sectors">
+            <div class="hot-card rank-1">
+              <div class="rank">№1</div>
+              <div class="icon-row"><div class="icon" style="background:#7B8EA8">半</div><div class="name">半导体</div></div>
+              <div><div class="pct up">+62.4%</div><div class="stocks">56只</div></div>
+            </div>
+            <div class="hot-card rank-2">
+              <div class="rank">№2</div>
+              <div class="icon-row"><div class="icon" style="background:#5B9C7D">新</div><div class="name">新能源</div></div>
+              <div><div class="pct up">+48.1%</div><div class="stocks">89只</div></div>
+            </div>
+            <div class="hot-card rank-3">
+              <div class="rank">№3</div>
+              <div class="icon-row"><div class="icon" style="background:#A6845A">医</div><div class="name">医药</div></div>
+              <div><div class="pct up">+22.5%</div><div class="stocks">142只</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-overlay">
+          <div class="modal">
+            <div class="modal-handle"></div>
+            <div class="modal-title">选择周期</div>
+            <div class="period-grid">
+              <div class="opt">近1月</div>
+              <div class="opt">近3月</div>
+              <div class="opt">近6月</div>
+              <div class="opt active">近1年</div>
+            </div>
+            <div class="custom-range">
+              <div class="date">📅 2025-07-04</div>
+              <div class="arrow">→</div>
+              <div class="date">📅 2026-07-04</div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button style="flex:1;padding:12px;background:var(--bg);border:none;border-radius:10px;font-size:14px;color:var(--fg)">取消</button>
+              <button style="flex:1;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600">确认</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="phone-label">屏幕 2 · 周期选择</div>
+    <div class="phone-sub">底部弹层 · 4 个固定周期 + 自定义日期</div>
+  </div>
+
+  <!-- 屏幕 3：板块详情页 -->
+  <div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11"><path d="M0 8h2v3H0zm4-2h2v5H4zm4-2h2v7H8zm4-2h2v9h-2z" fill="currentColor"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 0C4 0 1 1.5 0 4l1.5 1C2.3 3.2 4.7 2 7.5 2s5.2 1.2 6 3L15 4c-1-2.5-4-4-7.5-4zm0 4c-2 0-3.7.8-4.5 2L4.5 7c.6-.8 1.7-1.5 3-1.5s2.4.7 3 1.5L12 6c-.8-1.2-2.5-2-4.5-2zm0 3a2 2 0 100 4 2 2 0 000-4z" fill="currentColor"/></svg>
+            <div class="battery"></div>
+          </span>
+        </div>
+        <div class="appbar">
+          <div class="icon-btn" style="margin-left:-8px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </div>
+          <div class="title">板块详情</div>
+          <div class="actions">
+            <div class="icon-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="content">
+          <div class="detail-summary">
+            <div class="name-row">
+              <div class="icon-lg" style="background:#7B8EA8">半</div>
+              <div>
+                <div class="name-lg">半导体</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">成分股 56 只 · 近 1 月</div>
+              </div>
+            </div>
+            <div class="pct-row">
+              <span class="pct-lg up">+14.2%</span>
+              <span class="pct-sub">板块平均涨幅</span>
+            </div>
+          </div>
+          <div class="mini-chart">
+            <svg viewBox="0 0 350 70" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#DC2F2F" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#DC2F2F" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 50 L20 48 L40 45 L60 47 L80 40 L100 42 L120 35 L140 30 L160 32 L180 28 L200 25 L220 22 L240 25 L260 20 L280 18 L300 15 L320 12 L340 10 L350 8 L350 70 L0 70 Z" fill="url(#g1)"/>
+              <path d="M0 50 L20 48 L40 45 L60 47 L80 40 L100 42 L120 35 L140 30 L160 32 L180 28 L200 25 L220 22 L240 25 L260 20 L280 18 L300 15 L320 12 L340 10 L350 8" fill="none" stroke="#DC2F2F" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div style="padding:0 16px 8px;display:flex;align-items:center;justify-content:space-between">
+            <div style="font-size:14px;font-weight:600">成分股 · 涨幅榜</div>
+            <button class="train-btn" style="background:var(--accent)">全部训练</button>
+          </div>
+          <div class="hot-stocks" style="border-top:none">
+            <div class="row">
+              <span class="rank gold">1</span>
+              <div class="info">
+                <div class="name">中芯国际</div>
+                <div class="meta">688981</div>
+              </div>
+              <span class="pct up">+28.4%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank silver">2</span>
+              <div class="info">
+                <div class="name">长电科技</div>
+                <div class="meta">600584</div>
+              </div>
+              <span class="pct up">+18.2%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank bronze">3</span>
+              <div class="info">
+                <div class="name">兆易创新</div>
+                <div class="meta">603986</div>
+              </div>
+              <span class="pct up">+15.7%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank">4</span>
+              <div class="info">
+                <div class="name">韦尔股份</div>
+                <div class="meta">603501</div>
+              </div>
+              <span class="pct up">+12.3%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank">5</span>
+              <div class="info">
+                <div class="name">北方华创</div>
+                <div class="meta">002371</div>
+              </div>
+              <span class="pct up">+10.8%</span>
+              <button class="train-btn">训练</button>
+            </div>
+            <div class="row">
+              <span class="rank">6</span>
+              <div class="info">
+                <div class="name">紫光国微</div>
+                <div class="meta">002049</div>
+              </div>
+              <span class="pct up">+8.5%</span>
+              <button class="train-btn">训练</button>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-nav">
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-9 9-9M5 10v10h14V10"/></svg>
+            <span class="label">首页</span>
+          </div>
+          <div class="nav-item active">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            <span class="label">板块</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg>
+            <span class="label">实战</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM4 9h16M9 4v16"/></svg>
+            <span class="label">记录</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+            <span class="label">我的</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="phone-label">屏幕 3 · 板块详情</div>
+    <div class="phone-sub">板块概览 + 折线图 + 成分股榜</div>
+  </div>
+
+  <!-- 屏幕 4：空态 + 错误态 -->
+  <div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11"><path d="M0 8h2v3H0zm4-2h2v5H4zm4-2h2v7H8zm4-2h2v9h-2z" fill="currentColor"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 0C4 0 1 1.5 0 4l1.5 1C2.3 3.2 4.7 2 7.5 2s5.2 1.2 6 3L15 4c-1-2.5-4-4-7.5-4zm0 4c-2 0-3.7.8-4.5 2L4.5 7c.6-.8 1.7-1.5 3-1.5s2.4.7 3 1.5L12 6c-.8-1.2-2.5-2-4.5-2zm0 3a2 2 0 100 4 2 2 0 000-4z" fill="currentColor"/></svg>
+            <div class="battery"></div>
+          </span>
+        </div>
+        <div class="appbar">
+          <div class="title">板块</div>
+          <div class="actions">
+            <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg></div>
+            <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0115-6.7L21 8M21 3v5h-5M21 12a9 9 0 01-15 6.7L3 16M3 21v-5h5"/></svg></div>
+          </div>
+        </div>
+        <div class="period-bar">
+          <div class="period-chip">近1月</div>
+          <div class="period-chip">近3月</div>
+          <div class="period-chip">近6月</div>
+          <div class="period-chip">近1年</div>
+          <div class="period-chip active">自定义</div>
+        </div>
+        <div class="content" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:0 32px">
+          <div style="width:120px;height:120px;background:var(--bg);border-radius:60px;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.5">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="M21 21l-4.3-4.3"/>
+              <path d="M8 11h6"/>
+            </svg>
+          </div>
+          <div style="font-size:16px;font-weight:600;color:var(--fg);margin-bottom:8px">暂无热门板块</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.6">所选周期内数据不足<br/>请尝试调整时间范围</div>
+          <button style="margin-top:20px;padding:10px 24px;background:var(--accent);color:#fff;border:none;border-radius:20px;font-size:14px;font-weight:600">重置周期</button>
+        </div>
+        <div class="bottom-nav">
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-9 9-9M5 10v10h14V10"/></svg>
+            <span class="label">首页</span>
+          </div>
+          <div class="nav-item active">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            <span class="label">板块</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg>
+            <span class="label">实战</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM4 9h16M9 4v16"/></svg>
+            <span class="label">记录</span>
+          </div>
+          <div class="nav-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+            <span class="label">我的</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="phone-label">屏幕 4 · 空态</div>
+    <div class="phone-sub">自定义周期内无数据时</div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <h2>📋 设计说明（基于 REQ-059 需求澄清 v1.2）</h2>
+
+  <h3>① 视觉规范</h3>
+  <ul>
+    <li><strong>色板</strong>：完全沿用 <code>AppTheme</code>，主色 <code>#965A37</code>（accent 棕）、米白背景、涨红跌绿，无新色彩。</li>
+    <li><strong>新增：网络离线 Banner</strong>：橙色 <code>Colors.orange</code> 背景 + 深色文字，离线时显示"当前为离线数据 · 可能非实时"。</li>
+    <li><strong>排版</strong>：AppBar 标题 18 / 板块名 15-16 / 涨幅 22（卡片） 14（行）/ 排名 14-11。</li>
+    <li><strong>卡片圆角</strong>：16px（与"我的"页面一致）。</li>
+    <li><strong>板块图标</strong>：采用方案 A（Material Icon + 板块首字 + 行业配色块），不使用 emoji。</li>
+  </ul>
+
+  <h3>② 数据源：聚宽 JQData（重要变更）</h3>
+  <ul>
+    <li><strong>数据来源</strong>：板块模块数据来自<strong>聚宽（JQData）云端 API</strong>，与现有 App 纯离线 SQLite 架构存在本质差异。</li>
+    <li><strong>算法依据</strong>：完整复现 Python 聚宽代码逻辑（市值加权 + 次新股过滤 + 申万行业分类）。</li>
+    <li><strong>API 调用</strong>：通过 Platform Channel 或独立 Python 后端服务封装聚宽调用。</li>
+    <li><strong>⚠️ 需要网络连接</strong>：无网络时展示本地缓存 + 橙色 Banner 提示。</li>
+    <li><strong>离线降级</strong>：多级缓存策略（聚宽 API 缓存 24h + 本地 SQLite 缓存）</li>
+  </ul>
+
+  <h3>③ 5 Tab 导航栏（重要变更）</h3>
+  <ul>
+    <li>从原 4 Tab 扩展为 5 Tab：<strong>首页 → 板块 → 实战 → 记录 → 我的</strong>，板块索引 = 1。</li>
+    <li>旧链接 <code>?tab=1</code> 自动映射到"实战"（新索引 2），保持兼容。</li>
+    <li>底部导航栏仍使用 <code>BottomNavigationBarType.fixed</code>，iPhone SE 等小屏需测试。</li>
+  </ul>
+
+  <h3>④ 三个核心模块</h3>
+  <ul>
+    <li><strong>周期选择</strong>：5 个固定周期 + 自定义日期（底部弹层），默认近 1 月（与首页默认"近 1 年"不同）。</li>
+    <li><strong>热门板块</strong>：Top 10 横滑卡片（1-3 名金/银/铜高亮）+ 全部板块折叠列表（Top 3 成分股预览）。</li>
+    <li><strong>跨板块热股榜</strong>：Top 30（原型展示 5）含"训练"按钮，点击携带 symbol/market/sector 跳实战。</li>
+  </ul>
+
+  <h3>⑤ 命名空间隔离（重点）</h3>
+  <ul>
+    <li>本需求"板块"=<strong>行业板块 IndustrySector</strong>（白酒/半导体等），与现有"市场板块 MarketSector"（A股/港股等）<strong>完全分离</strong>。</li>
+    <li>代码命名：<code>IndustrySector</code> / <code>IndustrySectors</code> / <code>hotSectorsProvider</code>。</li>
+    <li>现有 <code>MarketSectors</code> / <code>MarketProvider</code> 完全不动。</li>
+    <li><strong>数据层隔离</strong>：板块模块使用独立的 <code>JqDataService</code>，不依赖现有 <code>StockFilterDao</code> / <code>KlineDao</code>。</li>
+  </ul>
+
+  <h3>⑥ 关键交互</h3>
+  <ul>
+    <li>板块卡片点击 → 板块详情页（屏幕 3）。</li>
+    <li>热股"训练"按钮 → 实战页（带 <code>sector</code> 上下文参数）。</li>
+    <li>周期切换 → 重新调用聚宽 API 计算，命中缓存 ≤ 500ms。</li>
+    <li>下拉刷新 → 重新计算所有板块表现（聚宽 API 调用）。</li>
+  </ul>
+
+  <h3>⑦ 状态页</h3>
+  <ul>
+    <li>屏幕 4：自定义周期内无数据时显示空态，提供"重置周期"按钮。</li>
+    <li>错误态复用现有 <code>ErrorPage</code>（带"重试"按钮），原型中未单独展示。</li>
+    <li>网络离线：橙色 Banner + 本地缓存数据（M-08 新增）。</li>
+  </ul>
+
+  <h3>⑧ 与现有系统的兼容性</h3>
+  <ul>
+    <li>首页 → 实战跳转 URL：<code>tab=1</code> → <code>tab=2</code>。</li>
+    <li>记录页 → 实战跳转 URL：<code>tab=1</code> → <code>tab=2</code>。</li>
+    <li>复盘页 → 实战跳转 URL：<code>tab=1</code> → <code>tab=2</code>。</li>
+    <li>首页 <code>_buildIndustrySectorSelector</code> 占位（"行业板块（后续实现）"）保留原样不动。</li>
+    <li><code>BattleScreenParams.entryMode</code> 字段不变。</li>
+    <li><strong>板块模块 API 调用不影响现有 SQLite 数据访问性能</strong>（独立 Service 层隔离）。</li>
+  </ul>
+
+  <h3>⑨ 性能指标（v1.2 更新）</h3>
+  <ul>
+    <li>首屏 ≤ 2.0s / 聚宽 API 首次响应 ≤ 3.0s / 周期切换 ≤ 2.0s（命中缓存 ≤ 500ms）。</li>
+    <li>滚动 FPS ≥ 55，内存增加 ≤ 50MB（比纯 SQLite 版多 20MB）。</li>
+    <li><strong>聚宽 API 限制</strong>：日调用量 ≤ 10,000 次/天，需多级缓存保护。</li>
+    <li><strong>部分离线</strong>：展示本地缓存降级数据，非完全离线。</li>
+  </ul>
+
+  <h3>⑩ 待用户评审确认（Q-01~Q-10）</h3>
+  <p>原型图作为视觉参考。需求澄清文档 v1.2（<a href="file:///Users/lin/dev/KlineTrain/docs/features/板块模块/板块页面_需求澄清.md">板块页面_需求澄清.md</a>）共 10 项决策（Q-01 ~ Q-10），其中 <strong>Q-09（聚宽账号）</strong>和<strong>Q-10（服务架构选型）</strong>为 v1.2 新增关键决策，直接影响技术方案设计。如对原型有任何调整意见，请一并提出。</p>
+</div>
+
+</body>
+</html>

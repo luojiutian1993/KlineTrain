@@ -2869,6 +2869,12 @@ class $SymbolsTable extends Symbols with TableInfo<$SymbolsTable, Symbol> {
   late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
       'updated_at', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _listingDateMeta =
+      const VerificationMeta('listingDate');
+  @override
+  late final GeneratedColumn<String> listingDate = GeneratedColumn<String>(
+      'listing_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2883,7 +2889,8 @@ class $SymbolsTable extends Symbols with TableInfo<$SymbolsTable, Symbol> {
         minTick,
         enabled,
         createdAt,
-        updatedAt
+        updatedAt,
+        listingDate
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2954,6 +2961,12 @@ class $SymbolsTable extends Symbols with TableInfo<$SymbolsTable, Symbol> {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
     }
+    if (data.containsKey('listing_date')) {
+      context.handle(
+          _listingDateMeta,
+          listingDate.isAcceptableOrUnknown(
+              data['listing_date']!, _listingDateMeta));
+    }
     return context;
   }
 
@@ -2989,6 +3002,8 @@ class $SymbolsTable extends Symbols with TableInfo<$SymbolsTable, Symbol> {
           .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}updated_at']),
+      listingDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}listing_date']),
     );
   }
 
@@ -3037,6 +3052,11 @@ class Symbol extends DataClass implements Insertable<Symbol> {
 
   /// 更新时间
   final String? updatedAt;
+
+  /// 上市日期（YYYY-MM-DD）
+  /// 首次启动时从 K 线数据的最早交易日推断
+  /// 用于算法边界条件校验（上市不足 30/55 天过滤）
+  final String? listingDate;
   const Symbol(
       {required this.id,
       required this.symbol,
@@ -3050,7 +3070,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       this.minTick,
       required this.enabled,
       this.createdAt,
-      this.updatedAt});
+      this.updatedAt,
+      this.listingDate});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3082,6 +3103,9 @@ class Symbol extends DataClass implements Insertable<Symbol> {
     }
     if (!nullToAbsent || updatedAt != null) {
       map['updated_at'] = Variable<String>(updatedAt);
+    }
+    if (!nullToAbsent || listingDate != null) {
+      map['listing_date'] = Variable<String>(listingDate);
     }
     return map;
   }
@@ -3115,6 +3139,9 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       updatedAt: updatedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(updatedAt),
+      listingDate: listingDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listingDate),
     );
   }
 
@@ -3135,6 +3162,7 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       enabled: serializer.fromJson<bool>(json['enabled']),
       createdAt: serializer.fromJson<String?>(json['createdAt']),
       updatedAt: serializer.fromJson<String?>(json['updatedAt']),
+      listingDate: serializer.fromJson<String?>(json['listingDate']),
     );
   }
   @override
@@ -3154,6 +3182,7 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       'enabled': serializer.toJson<bool>(enabled),
       'createdAt': serializer.toJson<String?>(createdAt),
       'updatedAt': serializer.toJson<String?>(updatedAt),
+      'listingDate': serializer.toJson<String?>(listingDate),
     };
   }
 
@@ -3170,7 +3199,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
           Value<double?> minTick = const Value.absent(),
           bool? enabled,
           Value<String?> createdAt = const Value.absent(),
-          Value<String?> updatedAt = const Value.absent()}) =>
+          Value<String?> updatedAt = const Value.absent(),
+          Value<String?> listingDate = const Value.absent()}) =>
       Symbol(
         id: id ?? this.id,
         symbol: symbol ?? this.symbol,
@@ -3185,6 +3215,7 @@ class Symbol extends DataClass implements Insertable<Symbol> {
         enabled: enabled ?? this.enabled,
         createdAt: createdAt.present ? createdAt.value : this.createdAt,
         updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+        listingDate: listingDate.present ? listingDate.value : this.listingDate,
       );
   Symbol copyWithCompanion(SymbolsCompanion data) {
     return Symbol(
@@ -3202,6 +3233,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      listingDate:
+          data.listingDate.present ? data.listingDate.value : this.listingDate,
     );
   }
 
@@ -3220,7 +3253,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
           ..write('minTick: $minTick, ')
           ..write('enabled: $enabled, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('listingDate: $listingDate')
           ..write(')'))
         .toString();
   }
@@ -3239,7 +3273,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
       minTick,
       enabled,
       createdAt,
-      updatedAt);
+      updatedAt,
+      listingDate);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3256,7 +3291,8 @@ class Symbol extends DataClass implements Insertable<Symbol> {
           other.minTick == this.minTick &&
           other.enabled == this.enabled &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.listingDate == this.listingDate);
 }
 
 class SymbolsCompanion extends UpdateCompanion<Symbol> {
@@ -3273,6 +3309,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
   final Value<bool> enabled;
   final Value<String?> createdAt;
   final Value<String?> updatedAt;
+  final Value<String?> listingDate;
   const SymbolsCompanion({
     this.id = const Value.absent(),
     this.symbol = const Value.absent(),
@@ -3287,6 +3324,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
     this.enabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.listingDate = const Value.absent(),
   });
   SymbolsCompanion.insert({
     this.id = const Value.absent(),
@@ -3302,6 +3340,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
     this.enabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.listingDate = const Value.absent(),
   })  : symbol = Value(symbol),
         name = Value(name),
         marketCode = Value(marketCode);
@@ -3319,6 +3358,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
     Expression<bool>? enabled,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
+    Expression<String>? listingDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3334,6 +3374,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
       if (enabled != null) 'enabled': enabled,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (listingDate != null) 'listing_date': listingDate,
     });
   }
 
@@ -3350,7 +3391,8 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
       Value<double?>? minTick,
       Value<bool>? enabled,
       Value<String?>? createdAt,
-      Value<String?>? updatedAt}) {
+      Value<String?>? updatedAt,
+      Value<String?>? listingDate}) {
     return SymbolsCompanion(
       id: id ?? this.id,
       symbol: symbol ?? this.symbol,
@@ -3365,6 +3407,7 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
       enabled: enabled ?? this.enabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      listingDate: listingDate ?? this.listingDate,
     );
   }
 
@@ -3410,6 +3453,9 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<String>(updatedAt.value);
     }
+    if (listingDate.present) {
+      map['listing_date'] = Variable<String>(listingDate.value);
+    }
     return map;
   }
 
@@ -3428,7 +3474,8 @@ class SymbolsCompanion extends UpdateCompanion<Symbol> {
           ..write('minTick: $minTick, ')
           ..write('enabled: $enabled, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('listingDate: $listingDate')
           ..write(')'))
         .toString();
   }
@@ -14433,6 +14480,8963 @@ class IndexDataCompanion extends UpdateCompanion<IndexDataData> {
   }
 }
 
+class $PoolAllTimeHighTable extends PoolAllTimeHigh
+    with TableInfo<$PoolAllTimeHighTable, PoolAllTimeHighData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolAllTimeHighTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_all_time_high';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolAllTimeHighData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolAllTimeHighData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolAllTimeHighData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolAllTimeHighTable createAlias(String alias) {
+    return $PoolAllTimeHighTable(attachedDatabase, alias);
+  }
+}
+
+class PoolAllTimeHighData extends DataClass
+    implements Insertable<PoolAllTimeHighData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolAllTimeHighData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolAllTimeHighCompanion toCompanion(bool nullToAbsent) {
+    return PoolAllTimeHighCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolAllTimeHighData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolAllTimeHighData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolAllTimeHighData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolAllTimeHighData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolAllTimeHighData copyWithCompanion(PoolAllTimeHighCompanion data) {
+    return PoolAllTimeHighData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolAllTimeHighData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolAllTimeHighData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolAllTimeHighCompanion extends UpdateCompanion<PoolAllTimeHighData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolAllTimeHighCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolAllTimeHighCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolAllTimeHighData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolAllTimeHighCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolAllTimeHighCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolAllTimeHighCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolAllTimeLowTable extends PoolAllTimeLow
+    with TableInfo<$PoolAllTimeLowTable, PoolAllTimeLowData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolAllTimeLowTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_all_time_low';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolAllTimeLowData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolAllTimeLowData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolAllTimeLowData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolAllTimeLowTable createAlias(String alias) {
+    return $PoolAllTimeLowTable(attachedDatabase, alias);
+  }
+}
+
+class PoolAllTimeLowData extends DataClass
+    implements Insertable<PoolAllTimeLowData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolAllTimeLowData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolAllTimeLowCompanion toCompanion(bool nullToAbsent) {
+    return PoolAllTimeLowCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolAllTimeLowData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolAllTimeLowData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolAllTimeLowData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolAllTimeLowData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolAllTimeLowData copyWithCompanion(PoolAllTimeLowCompanion data) {
+    return PoolAllTimeLowData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolAllTimeLowData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolAllTimeLowData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolAllTimeLowCompanion extends UpdateCompanion<PoolAllTimeLowData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolAllTimeLowCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolAllTimeLowCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolAllTimeLowData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolAllTimeLowCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolAllTimeLowCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolAllTimeLowCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolYearHighTable extends PoolYearHigh
+    with TableInfo<$PoolYearHighTable, PoolYearHighData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolYearHighTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_year_high';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolYearHighData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolYearHighData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolYearHighData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolYearHighTable createAlias(String alias) {
+    return $PoolYearHighTable(attachedDatabase, alias);
+  }
+}
+
+class PoolYearHighData extends DataClass
+    implements Insertable<PoolYearHighData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolYearHighData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolYearHighCompanion toCompanion(bool nullToAbsent) {
+    return PoolYearHighCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolYearHighData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolYearHighData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolYearHighData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolYearHighData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolYearHighData copyWithCompanion(PoolYearHighCompanion data) {
+    return PoolYearHighData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolYearHighData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolYearHighData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolYearHighCompanion extends UpdateCompanion<PoolYearHighData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolYearHighCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolYearHighCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolYearHighData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolYearHighCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolYearHighCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolYearHighCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolYearLowTable extends PoolYearLow
+    with TableInfo<$PoolYearLowTable, PoolYearLowData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolYearLowTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_year_low';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolYearLowData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolYearLowData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolYearLowData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolYearLowTable createAlias(String alias) {
+    return $PoolYearLowTable(attachedDatabase, alias);
+  }
+}
+
+class PoolYearLowData extends DataClass implements Insertable<PoolYearLowData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolYearLowData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolYearLowCompanion toCompanion(bool nullToAbsent) {
+    return PoolYearLowCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolYearLowData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolYearLowData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolYearLowData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolYearLowData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolYearLowData copyWithCompanion(PoolYearLowCompanion data) {
+    return PoolYearLowData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolYearLowData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolYearLowData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolYearLowCompanion extends UpdateCompanion<PoolYearLowData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolYearLowCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolYearLowCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolYearLowData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolYearLowCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolYearLowCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolYearLowCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolDay200HighTable extends PoolDay200High
+    with TableInfo<$PoolDay200HighTable, PoolDay200HighData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolDay200HighTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_day200_high';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolDay200HighData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolDay200HighData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolDay200HighData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolDay200HighTable createAlias(String alias) {
+    return $PoolDay200HighTable(attachedDatabase, alias);
+  }
+}
+
+class PoolDay200HighData extends DataClass
+    implements Insertable<PoolDay200HighData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolDay200HighData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolDay200HighCompanion toCompanion(bool nullToAbsent) {
+    return PoolDay200HighCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolDay200HighData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolDay200HighData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolDay200HighData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolDay200HighData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolDay200HighData copyWithCompanion(PoolDay200HighCompanion data) {
+    return PoolDay200HighData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDay200HighData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolDay200HighData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolDay200HighCompanion extends UpdateCompanion<PoolDay200HighData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolDay200HighCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolDay200HighCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolDay200HighData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolDay200HighCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolDay200HighCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDay200HighCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolDay200LowTable extends PoolDay200Low
+    with TableInfo<$PoolDay200LowTable, PoolDay200LowData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolDay200LowTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_day200_low';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolDay200LowData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolDay200LowData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolDay200LowData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolDay200LowTable createAlias(String alias) {
+    return $PoolDay200LowTable(attachedDatabase, alias);
+  }
+}
+
+class PoolDay200LowData extends DataClass
+    implements Insertable<PoolDay200LowData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolDay200LowData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolDay200LowCompanion toCompanion(bool nullToAbsent) {
+    return PoolDay200LowCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolDay200LowData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolDay200LowData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolDay200LowData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolDay200LowData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolDay200LowData copyWithCompanion(PoolDay200LowCompanion data) {
+    return PoolDay200LowData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDay200LowData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolDay200LowData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolDay200LowCompanion extends UpdateCompanion<PoolDay200LowData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolDay200LowCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolDay200LowCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolDay200LowData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolDay200LowCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolDay200LowCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDay200LowCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolReturn30dTopTable extends PoolReturn30dTop
+    with TableInfo<$PoolReturn30dTopTable, PoolReturn30dTopData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolReturn30dTopTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_return_30d_top';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolReturn30dTopData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolReturn30dTopData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolReturn30dTopData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolReturn30dTopTable createAlias(String alias) {
+    return $PoolReturn30dTopTable(attachedDatabase, alias);
+  }
+}
+
+class PoolReturn30dTopData extends DataClass
+    implements Insertable<PoolReturn30dTopData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolReturn30dTopData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolReturn30dTopCompanion toCompanion(bool nullToAbsent) {
+    return PoolReturn30dTopCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolReturn30dTopData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolReturn30dTopData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolReturn30dTopData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolReturn30dTopData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolReturn30dTopData copyWithCompanion(PoolReturn30dTopCompanion data) {
+    return PoolReturn30dTopData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolReturn30dTopData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolReturn30dTopData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolReturn30dTopCompanion extends UpdateCompanion<PoolReturn30dTopData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolReturn30dTopCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolReturn30dTopCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolReturn30dTopData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolReturn30dTopCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolReturn30dTopCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolReturn30dTopCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolReturn15dTopTable extends PoolReturn15dTop
+    with TableInfo<$PoolReturn15dTopTable, PoolReturn15dTopData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolReturn15dTopTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_return_15d_top';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolReturn15dTopData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolReturn15dTopData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolReturn15dTopData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolReturn15dTopTable createAlias(String alias) {
+    return $PoolReturn15dTopTable(attachedDatabase, alias);
+  }
+}
+
+class PoolReturn15dTopData extends DataClass
+    implements Insertable<PoolReturn15dTopData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolReturn15dTopData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolReturn15dTopCompanion toCompanion(bool nullToAbsent) {
+    return PoolReturn15dTopCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolReturn15dTopData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolReturn15dTopData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolReturn15dTopData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolReturn15dTopData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolReturn15dTopData copyWithCompanion(PoolReturn15dTopCompanion data) {
+    return PoolReturn15dTopData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolReturn15dTopData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolReturn15dTopData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolReturn15dTopCompanion extends UpdateCompanion<PoolReturn15dTopData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolReturn15dTopCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolReturn15dTopCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolReturn15dTopData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolReturn15dTopCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolReturn15dTopCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolReturn15dTopCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolLoss30dTopTable extends PoolLoss30dTop
+    with TableInfo<$PoolLoss30dTopTable, PoolLoss30dTopData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolLoss30dTopTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_loss_30d_top';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolLoss30dTopData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolLoss30dTopData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolLoss30dTopData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolLoss30dTopTable createAlias(String alias) {
+    return $PoolLoss30dTopTable(attachedDatabase, alias);
+  }
+}
+
+class PoolLoss30dTopData extends DataClass
+    implements Insertable<PoolLoss30dTopData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolLoss30dTopData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolLoss30dTopCompanion toCompanion(bool nullToAbsent) {
+    return PoolLoss30dTopCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolLoss30dTopData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolLoss30dTopData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolLoss30dTopData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolLoss30dTopData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolLoss30dTopData copyWithCompanion(PoolLoss30dTopCompanion data) {
+    return PoolLoss30dTopData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLoss30dTopData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolLoss30dTopData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolLoss30dTopCompanion extends UpdateCompanion<PoolLoss30dTopData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolLoss30dTopCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolLoss30dTopCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolLoss30dTopData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolLoss30dTopCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolLoss30dTopCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLoss30dTopCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolLoss15dTopTable extends PoolLoss15dTop
+    with TableInfo<$PoolLoss15dTopTable, PoolLoss15dTopData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolLoss15dTopTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_loss_15d_top';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolLoss15dTopData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolLoss15dTopData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolLoss15dTopData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolLoss15dTopTable createAlias(String alias) {
+    return $PoolLoss15dTopTable(attachedDatabase, alias);
+  }
+}
+
+class PoolLoss15dTopData extends DataClass
+    implements Insertable<PoolLoss15dTopData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolLoss15dTopData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolLoss15dTopCompanion toCompanion(bool nullToAbsent) {
+    return PoolLoss15dTopCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolLoss15dTopData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolLoss15dTopData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolLoss15dTopData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolLoss15dTopData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolLoss15dTopData copyWithCompanion(PoolLoss15dTopCompanion data) {
+    return PoolLoss15dTopData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLoss15dTopData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolLoss15dTopData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolLoss15dTopCompanion extends UpdateCompanion<PoolLoss15dTopData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolLoss15dTopCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolLoss15dTopCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolLoss15dTopData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolLoss15dTopCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolLoss15dTopCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLoss15dTopCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolLimitUpTable extends PoolLimitUp
+    with TableInfo<$PoolLimitUpTable, PoolLimitUpData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolLimitUpTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_limit_up';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolLimitUpData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolLimitUpData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolLimitUpData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolLimitUpTable createAlias(String alias) {
+    return $PoolLimitUpTable(attachedDatabase, alias);
+  }
+}
+
+class PoolLimitUpData extends DataClass implements Insertable<PoolLimitUpData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolLimitUpData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolLimitUpCompanion toCompanion(bool nullToAbsent) {
+    return PoolLimitUpCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolLimitUpData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolLimitUpData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolLimitUpData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolLimitUpData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolLimitUpData copyWithCompanion(PoolLimitUpCompanion data) {
+    return PoolLimitUpData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLimitUpData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolLimitUpData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolLimitUpCompanion extends UpdateCompanion<PoolLimitUpData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolLimitUpCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolLimitUpCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolLimitUpData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolLimitUpCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolLimitUpCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLimitUpCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolLimitDownTable extends PoolLimitDown
+    with TableInfo<$PoolLimitDownTable, PoolLimitDownData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolLimitDownTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_limit_down';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolLimitDownData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolLimitDownData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolLimitDownData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolLimitDownTable createAlias(String alias) {
+    return $PoolLimitDownTable(attachedDatabase, alias);
+  }
+}
+
+class PoolLimitDownData extends DataClass
+    implements Insertable<PoolLimitDownData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolLimitDownData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolLimitDownCompanion toCompanion(bool nullToAbsent) {
+    return PoolLimitDownCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolLimitDownData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolLimitDownData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolLimitDownData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolLimitDownData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolLimitDownData copyWithCompanion(PoolLimitDownCompanion data) {
+    return PoolLimitDownData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLimitDownData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolLimitDownData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolLimitDownCompanion extends UpdateCompanion<PoolLimitDownData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolLimitDownCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolLimitDownCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolLimitDownData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolLimitDownCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolLimitDownCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolLimitDownCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolConsecutiveLimitUpTable extends PoolConsecutiveLimitUp
+    with TableInfo<$PoolConsecutiveLimitUpTable, PoolConsecutiveLimitUpData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolConsecutiveLimitUpTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_consecutive_limit_up';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolConsecutiveLimitUpData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolConsecutiveLimitUpData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolConsecutiveLimitUpData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolConsecutiveLimitUpTable createAlias(String alias) {
+    return $PoolConsecutiveLimitUpTable(attachedDatabase, alias);
+  }
+}
+
+class PoolConsecutiveLimitUpData extends DataClass
+    implements Insertable<PoolConsecutiveLimitUpData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolConsecutiveLimitUpData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolConsecutiveLimitUpCompanion toCompanion(bool nullToAbsent) {
+    return PoolConsecutiveLimitUpCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolConsecutiveLimitUpData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolConsecutiveLimitUpData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolConsecutiveLimitUpData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolConsecutiveLimitUpData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolConsecutiveLimitUpData copyWithCompanion(
+      PoolConsecutiveLimitUpCompanion data) {
+    return PoolConsecutiveLimitUpData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolConsecutiveLimitUpData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolConsecutiveLimitUpData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolConsecutiveLimitUpCompanion
+    extends UpdateCompanion<PoolConsecutiveLimitUpData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolConsecutiveLimitUpCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolConsecutiveLimitUpCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolConsecutiveLimitUpData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolConsecutiveLimitUpCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolConsecutiveLimitUpCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolConsecutiveLimitUpCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolConsecutiveLimitDownTable extends PoolConsecutiveLimitDown
+    with
+        TableInfo<$PoolConsecutiveLimitDownTable,
+            PoolConsecutiveLimitDownData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolConsecutiveLimitDownTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_consecutive_limit_down';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolConsecutiveLimitDownData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolConsecutiveLimitDownData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolConsecutiveLimitDownData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolConsecutiveLimitDownTable createAlias(String alias) {
+    return $PoolConsecutiveLimitDownTable(attachedDatabase, alias);
+  }
+}
+
+class PoolConsecutiveLimitDownData extends DataClass
+    implements Insertable<PoolConsecutiveLimitDownData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolConsecutiveLimitDownData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolConsecutiveLimitDownCompanion toCompanion(bool nullToAbsent) {
+    return PoolConsecutiveLimitDownCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolConsecutiveLimitDownData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolConsecutiveLimitDownData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolConsecutiveLimitDownData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolConsecutiveLimitDownData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolConsecutiveLimitDownData copyWithCompanion(
+      PoolConsecutiveLimitDownCompanion data) {
+    return PoolConsecutiveLimitDownData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolConsecutiveLimitDownData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolConsecutiveLimitDownData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolConsecutiveLimitDownCompanion
+    extends UpdateCompanion<PoolConsecutiveLimitDownData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolConsecutiveLimitDownCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolConsecutiveLimitDownCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolConsecutiveLimitDownData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolConsecutiveLimitDownCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolConsecutiveLimitDownCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolConsecutiveLimitDownCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolVolumePriceUpTable extends PoolVolumePriceUp
+    with TableInfo<$PoolVolumePriceUpTable, PoolVolumePriceUpData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolVolumePriceUpTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_volume_price_up';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PoolVolumePriceUpData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolVolumePriceUpData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolVolumePriceUpData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolVolumePriceUpTable createAlias(String alias) {
+    return $PoolVolumePriceUpTable(attachedDatabase, alias);
+  }
+}
+
+class PoolVolumePriceUpData extends DataClass
+    implements Insertable<PoolVolumePriceUpData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolVolumePriceUpData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolVolumePriceUpCompanion toCompanion(bool nullToAbsent) {
+    return PoolVolumePriceUpCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolVolumePriceUpData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolVolumePriceUpData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolVolumePriceUpData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolVolumePriceUpData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolVolumePriceUpData copyWithCompanion(PoolVolumePriceUpCompanion data) {
+    return PoolVolumePriceUpData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolVolumePriceUpData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolVolumePriceUpData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolVolumePriceUpCompanion
+    extends UpdateCompanion<PoolVolumePriceUpData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolVolumePriceUpCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolVolumePriceUpCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolVolumePriceUpData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolVolumePriceUpCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolVolumePriceUpCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolVolumePriceUpCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolUpTrendTable extends PoolUpTrend
+    with TableInfo<$PoolUpTrendTable, PoolUpTrendData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolUpTrendTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_up_trend';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolUpTrendData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolUpTrendData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolUpTrendData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolUpTrendTable createAlias(String alias) {
+    return $PoolUpTrendTable(attachedDatabase, alias);
+  }
+}
+
+class PoolUpTrendData extends DataClass implements Insertable<PoolUpTrendData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolUpTrendData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolUpTrendCompanion toCompanion(bool nullToAbsent) {
+    return PoolUpTrendCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolUpTrendData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolUpTrendData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolUpTrendData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolUpTrendData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolUpTrendData copyWithCompanion(PoolUpTrendCompanion data) {
+    return PoolUpTrendData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolUpTrendData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolUpTrendData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolUpTrendCompanion extends UpdateCompanion<PoolUpTrendData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolUpTrendCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolUpTrendCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolUpTrendData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolUpTrendCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolUpTrendCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolUpTrendCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolDownTrendTable extends PoolDownTrend
+    with TableInfo<$PoolDownTrendTable, PoolDownTrendData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolDownTrendTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_down_trend';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolDownTrendData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolDownTrendData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolDownTrendData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolDownTrendTable createAlias(String alias) {
+    return $PoolDownTrendTable(attachedDatabase, alias);
+  }
+}
+
+class PoolDownTrendData extends DataClass
+    implements Insertable<PoolDownTrendData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolDownTrendData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolDownTrendCompanion toCompanion(bool nullToAbsent) {
+    return PoolDownTrendCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolDownTrendData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolDownTrendData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolDownTrendData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolDownTrendData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolDownTrendData copyWithCompanion(PoolDownTrendCompanion data) {
+    return PoolDownTrendData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDownTrendData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolDownTrendData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolDownTrendCompanion extends UpdateCompanion<PoolDownTrendData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolDownTrendCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolDownTrendCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolDownTrendData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolDownTrendCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolDownTrendCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolDownTrendCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PoolRandomTable extends PoolRandom
+    with TableInfo<$PoolRandomTable, PoolRandomData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoolRandomTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketCodeMeta =
+      const VerificationMeta('marketCode');
+  @override
+  late final GeneratedColumn<String> marketCode = GeneratedColumn<String>(
+      'market_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validStartDateMeta =
+      const VerificationMeta('validStartDate');
+  @override
+  late final GeneratedColumn<String> validStartDate = GeneratedColumn<String>(
+      'valid_start_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _validEndDateMeta =
+      const VerificationMeta('validEndDate');
+  @override
+  late final GeneratedColumn<String> validEndDate = GeneratedColumn<String>(
+      'valid_end_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotOpenMeta =
+      const VerificationMeta('snapshotOpen');
+  @override
+  late final GeneratedColumn<double> snapshotOpen = GeneratedColumn<double>(
+      'snapshot_open', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotCloseMeta =
+      const VerificationMeta('snapshotClose');
+  @override
+  late final GeneratedColumn<double> snapshotClose = GeneratedColumn<double>(
+      'snapshot_close', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        symbol,
+        marketCode,
+        symbolName,
+        validStartDate,
+        validEndDate,
+        snapshotOpen,
+        snapshotClose,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pool_random';
+  @override
+  VerificationContext validateIntegrity(Insertable<PoolRandomData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('market_code')) {
+      context.handle(
+          _marketCodeMeta,
+          marketCode.isAcceptableOrUnknown(
+              data['market_code']!, _marketCodeMeta));
+    } else if (isInserting) {
+      context.missing(_marketCodeMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
+    } else if (isInserting) {
+      context.missing(_symbolNameMeta);
+    }
+    if (data.containsKey('valid_start_date')) {
+      context.handle(
+          _validStartDateMeta,
+          validStartDate.isAcceptableOrUnknown(
+              data['valid_start_date']!, _validStartDateMeta));
+    } else if (isInserting) {
+      context.missing(_validStartDateMeta);
+    }
+    if (data.containsKey('valid_end_date')) {
+      context.handle(
+          _validEndDateMeta,
+          validEndDate.isAcceptableOrUnknown(
+              data['valid_end_date']!, _validEndDateMeta));
+    } else if (isInserting) {
+      context.missing(_validEndDateMeta);
+    }
+    if (data.containsKey('snapshot_open')) {
+      context.handle(
+          _snapshotOpenMeta,
+          snapshotOpen.isAcceptableOrUnknown(
+              data['snapshot_open']!, _snapshotOpenMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotOpenMeta);
+    }
+    if (data.containsKey('snapshot_close')) {
+      context.handle(
+          _snapshotCloseMeta,
+          snapshotClose.isAcceptableOrUnknown(
+              data['snapshot_close']!, _snapshotCloseMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotCloseMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoolRandomData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoolRandomData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      marketCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name'])!,
+      validStartDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}valid_start_date'])!,
+      validEndDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}valid_end_date'])!,
+      snapshotOpen: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_open'])!,
+      snapshotClose: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}snapshot_close'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+    );
+  }
+
+  @override
+  $PoolRandomTable createAlias(String alias) {
+    return $PoolRandomTable(attachedDatabase, alias);
+  }
+}
+
+class PoolRandomData extends DataClass implements Insertable<PoolRandomData> {
+  /// 主键
+  final int id;
+
+  /// 股票代码
+  final String symbol;
+
+  /// 市场代码
+  final String marketCode;
+
+  /// 股票名称
+  final String symbolName;
+
+  /// 训练起始日（YYYY-MM-DD）
+  final String validStartDate;
+
+  /// 条件失效日（YYYY-MM-DD）
+  final String validEndDate;
+
+  /// 训练起始日开盘价
+  final double snapshotOpen;
+
+  /// 训练起始日收盘价
+  final double snapshotClose;
+
+  /// 创建时间
+  final String? createdAt;
+  const PoolRandomData(
+      {required this.id,
+      required this.symbol,
+      required this.marketCode,
+      required this.symbolName,
+      required this.validStartDate,
+      required this.validEndDate,
+      required this.snapshotOpen,
+      required this.snapshotClose,
+      this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['symbol'] = Variable<String>(symbol);
+    map['market_code'] = Variable<String>(marketCode);
+    map['symbol_name'] = Variable<String>(symbolName);
+    map['valid_start_date'] = Variable<String>(validStartDate);
+    map['valid_end_date'] = Variable<String>(validEndDate);
+    map['snapshot_open'] = Variable<double>(snapshotOpen);
+    map['snapshot_close'] = Variable<double>(snapshotClose);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    return map;
+  }
+
+  PoolRandomCompanion toCompanion(bool nullToAbsent) {
+    return PoolRandomCompanion(
+      id: Value(id),
+      symbol: Value(symbol),
+      marketCode: Value(marketCode),
+      symbolName: Value(symbolName),
+      validStartDate: Value(validStartDate),
+      validEndDate: Value(validEndDate),
+      snapshotOpen: Value(snapshotOpen),
+      snapshotClose: Value(snapshotClose),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory PoolRandomData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoolRandomData(
+      id: serializer.fromJson<int>(json['id']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      marketCode: serializer.fromJson<String>(json['marketCode']),
+      symbolName: serializer.fromJson<String>(json['symbolName']),
+      validStartDate: serializer.fromJson<String>(json['validStartDate']),
+      validEndDate: serializer.fromJson<String>(json['validEndDate']),
+      snapshotOpen: serializer.fromJson<double>(json['snapshotOpen']),
+      snapshotClose: serializer.fromJson<double>(json['snapshotClose']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'symbol': serializer.toJson<String>(symbol),
+      'marketCode': serializer.toJson<String>(marketCode),
+      'symbolName': serializer.toJson<String>(symbolName),
+      'validStartDate': serializer.toJson<String>(validStartDate),
+      'validEndDate': serializer.toJson<String>(validEndDate),
+      'snapshotOpen': serializer.toJson<double>(snapshotOpen),
+      'snapshotClose': serializer.toJson<double>(snapshotClose),
+      'createdAt': serializer.toJson<String?>(createdAt),
+    };
+  }
+
+  PoolRandomData copyWith(
+          {int? id,
+          String? symbol,
+          String? marketCode,
+          String? symbolName,
+          String? validStartDate,
+          String? validEndDate,
+          double? snapshotOpen,
+          double? snapshotClose,
+          Value<String?> createdAt = const Value.absent()}) =>
+      PoolRandomData(
+        id: id ?? this.id,
+        symbol: symbol ?? this.symbol,
+        marketCode: marketCode ?? this.marketCode,
+        symbolName: symbolName ?? this.symbolName,
+        validStartDate: validStartDate ?? this.validStartDate,
+        validEndDate: validEndDate ?? this.validEndDate,
+        snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+        snapshotClose: snapshotClose ?? this.snapshotClose,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+      );
+  PoolRandomData copyWithCompanion(PoolRandomCompanion data) {
+    return PoolRandomData(
+      id: data.id.present ? data.id.value : this.id,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      marketCode:
+          data.marketCode.present ? data.marketCode.value : this.marketCode,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
+      validStartDate: data.validStartDate.present
+          ? data.validStartDate.value
+          : this.validStartDate,
+      validEndDate: data.validEndDate.present
+          ? data.validEndDate.value
+          : this.validEndDate,
+      snapshotOpen: data.snapshotOpen.present
+          ? data.snapshotOpen.value
+          : this.snapshotOpen,
+      snapshotClose: data.snapshotClose.present
+          ? data.snapshotClose.value
+          : this.snapshotClose,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolRandomData(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, symbol, marketCode, symbolName,
+      validStartDate, validEndDate, snapshotOpen, snapshotClose, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoolRandomData &&
+          other.id == this.id &&
+          other.symbol == this.symbol &&
+          other.marketCode == this.marketCode &&
+          other.symbolName == this.symbolName &&
+          other.validStartDate == this.validStartDate &&
+          other.validEndDate == this.validEndDate &&
+          other.snapshotOpen == this.snapshotOpen &&
+          other.snapshotClose == this.snapshotClose &&
+          other.createdAt == this.createdAt);
+}
+
+class PoolRandomCompanion extends UpdateCompanion<PoolRandomData> {
+  final Value<int> id;
+  final Value<String> symbol;
+  final Value<String> marketCode;
+  final Value<String> symbolName;
+  final Value<String> validStartDate;
+  final Value<String> validEndDate;
+  final Value<double> snapshotOpen;
+  final Value<double> snapshotClose;
+  final Value<String?> createdAt;
+  const PoolRandomCompanion({
+    this.id = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.marketCode = const Value.absent(),
+    this.symbolName = const Value.absent(),
+    this.validStartDate = const Value.absent(),
+    this.validEndDate = const Value.absent(),
+    this.snapshotOpen = const Value.absent(),
+    this.snapshotClose = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PoolRandomCompanion.insert({
+    this.id = const Value.absent(),
+    required String symbol,
+    required String marketCode,
+    required String symbolName,
+    required String validStartDate,
+    required String validEndDate,
+    required double snapshotOpen,
+    required double snapshotClose,
+    this.createdAt = const Value.absent(),
+  })  : symbol = Value(symbol),
+        marketCode = Value(marketCode),
+        symbolName = Value(symbolName),
+        validStartDate = Value(validStartDate),
+        validEndDate = Value(validEndDate),
+        snapshotOpen = Value(snapshotOpen),
+        snapshotClose = Value(snapshotClose);
+  static Insertable<PoolRandomData> custom({
+    Expression<int>? id,
+    Expression<String>? symbol,
+    Expression<String>? marketCode,
+    Expression<String>? symbolName,
+    Expression<String>? validStartDate,
+    Expression<String>? validEndDate,
+    Expression<double>? snapshotOpen,
+    Expression<double>? snapshotClose,
+    Expression<String>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (symbol != null) 'symbol': symbol,
+      if (marketCode != null) 'market_code': marketCode,
+      if (symbolName != null) 'symbol_name': symbolName,
+      if (validStartDate != null) 'valid_start_date': validStartDate,
+      if (validEndDate != null) 'valid_end_date': validEndDate,
+      if (snapshotOpen != null) 'snapshot_open': snapshotOpen,
+      if (snapshotClose != null) 'snapshot_close': snapshotClose,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PoolRandomCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? symbol,
+      Value<String>? marketCode,
+      Value<String>? symbolName,
+      Value<String>? validStartDate,
+      Value<String>? validEndDate,
+      Value<double>? snapshotOpen,
+      Value<double>? snapshotClose,
+      Value<String?>? createdAt}) {
+    return PoolRandomCompanion(
+      id: id ?? this.id,
+      symbol: symbol ?? this.symbol,
+      marketCode: marketCode ?? this.marketCode,
+      symbolName: symbolName ?? this.symbolName,
+      validStartDate: validStartDate ?? this.validStartDate,
+      validEndDate: validEndDate ?? this.validEndDate,
+      snapshotOpen: snapshotOpen ?? this.snapshotOpen,
+      snapshotClose: snapshotClose ?? this.snapshotClose,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (marketCode.present) {
+      map['market_code'] = Variable<String>(marketCode.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
+    }
+    if (validStartDate.present) {
+      map['valid_start_date'] = Variable<String>(validStartDate.value);
+    }
+    if (validEndDate.present) {
+      map['valid_end_date'] = Variable<String>(validEndDate.value);
+    }
+    if (snapshotOpen.present) {
+      map['snapshot_open'] = Variable<double>(snapshotOpen.value);
+    }
+    if (snapshotClose.present) {
+      map['snapshot_close'] = Variable<double>(snapshotClose.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoolRandomCompanion(')
+          ..write('id: $id, ')
+          ..write('symbol: $symbol, ')
+          ..write('marketCode: $marketCode, ')
+          ..write('symbolName: $symbolName, ')
+          ..write('validStartDate: $validStartDate, ')
+          ..write('validEndDate: $validEndDate, ')
+          ..write('snapshotOpen: $snapshotOpen, ')
+          ..write('snapshotClose: $snapshotClose, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -14464,6 +23468,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VersionHistoryTable versionHistory = $VersionHistoryTable(this);
   late final $HolidaysTable holidays = $HolidaysTable(this);
   late final $IndexDataTable indexData = $IndexDataTable(this);
+  late final $PoolAllTimeHighTable poolAllTimeHigh =
+      $PoolAllTimeHighTable(this);
+  late final $PoolAllTimeLowTable poolAllTimeLow = $PoolAllTimeLowTable(this);
+  late final $PoolYearHighTable poolYearHigh = $PoolYearHighTable(this);
+  late final $PoolYearLowTable poolYearLow = $PoolYearLowTable(this);
+  late final $PoolDay200HighTable poolDay200High = $PoolDay200HighTable(this);
+  late final $PoolDay200LowTable poolDay200Low = $PoolDay200LowTable(this);
+  late final $PoolReturn30dTopTable poolReturn30dTop =
+      $PoolReturn30dTopTable(this);
+  late final $PoolReturn15dTopTable poolReturn15dTop =
+      $PoolReturn15dTopTable(this);
+  late final $PoolLoss30dTopTable poolLoss30dTop = $PoolLoss30dTopTable(this);
+  late final $PoolLoss15dTopTable poolLoss15dTop = $PoolLoss15dTopTable(this);
+  late final $PoolLimitUpTable poolLimitUp = $PoolLimitUpTable(this);
+  late final $PoolLimitDownTable poolLimitDown = $PoolLimitDownTable(this);
+  late final $PoolConsecutiveLimitUpTable poolConsecutiveLimitUp =
+      $PoolConsecutiveLimitUpTable(this);
+  late final $PoolConsecutiveLimitDownTable poolConsecutiveLimitDown =
+      $PoolConsecutiveLimitDownTable(this);
+  late final $PoolVolumePriceUpTable poolVolumePriceUp =
+      $PoolVolumePriceUpTable(this);
+  late final $PoolUpTrendTable poolUpTrend = $PoolUpTrendTable(this);
+  late final $PoolDownTrendTable poolDownTrend = $PoolDownTrendTable(this);
+  late final $PoolRandomTable poolRandom = $PoolRandomTable(this);
   late final UserDao userDao = UserDao(this as AppDatabase);
   late final KlineDao klineDao = KlineDao(this as AppDatabase);
   late final MarketDao marketDao = MarketDao(this as AppDatabase);
@@ -14499,7 +23527,25 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         systemConfigs,
         versionHistory,
         holidays,
-        indexData
+        indexData,
+        poolAllTimeHigh,
+        poolAllTimeLow,
+        poolYearHigh,
+        poolYearLow,
+        poolDay200High,
+        poolDay200Low,
+        poolReturn30dTop,
+        poolReturn15dTop,
+        poolLoss30dTop,
+        poolLoss15dTop,
+        poolLimitUp,
+        poolLimitDown,
+        poolConsecutiveLimitUp,
+        poolConsecutiveLimitDown,
+        poolVolumePriceUp,
+        poolUpTrend,
+        poolDownTrend,
+        poolRandom
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -16786,6 +25832,7 @@ typedef $$SymbolsTableCreateCompanionBuilder = SymbolsCompanion Function({
   Value<bool> enabled,
   Value<String?> createdAt,
   Value<String?> updatedAt,
+  Value<String?> listingDate,
 });
 typedef $$SymbolsTableUpdateCompanionBuilder = SymbolsCompanion Function({
   Value<int> id,
@@ -16801,6 +25848,7 @@ typedef $$SymbolsTableUpdateCompanionBuilder = SymbolsCompanion Function({
   Value<bool> enabled,
   Value<String?> createdAt,
   Value<String?> updatedAt,
+  Value<String?> listingDate,
 });
 
 final class $$SymbolsTableReferences
@@ -16868,6 +25916,9 @@ class $$SymbolsTableFilterComposer
   ColumnFilters<String> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get listingDate => $composableBuilder(
+      column: $table.listingDate, builder: (column) => ColumnFilters(column));
+
   $$MarketsTableFilterComposer get marketCode {
     final $$MarketsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -16933,6 +25984,9 @@ class $$SymbolsTableOrderingComposer
 
   ColumnOrderings<String> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get listingDate => $composableBuilder(
+      column: $table.listingDate, builder: (column) => ColumnOrderings(column));
 
   $$MarketsTableOrderingComposer get marketCode {
     final $$MarketsTableOrderingComposer composer = $composerBuilder(
@@ -17000,6 +26054,9 @@ class $$SymbolsTableAnnotationComposer
   GeneratedColumn<String> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
+  GeneratedColumn<String> get listingDate => $composableBuilder(
+      column: $table.listingDate, builder: (column) => column);
+
   $$MarketsTableAnnotationComposer get marketCode {
     final $$MarketsTableAnnotationComposer composer = $composerBuilder(
         composer: this,
@@ -17057,6 +26114,7 @@ class $$SymbolsTableTableManager extends RootTableManager<
             Value<bool> enabled = const Value.absent(),
             Value<String?> createdAt = const Value.absent(),
             Value<String?> updatedAt = const Value.absent(),
+            Value<String?> listingDate = const Value.absent(),
           }) =>
               SymbolsCompanion(
             id: id,
@@ -17072,6 +26130,7 @@ class $$SymbolsTableTableManager extends RootTableManager<
             enabled: enabled,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            listingDate: listingDate,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -17087,6 +26146,7 @@ class $$SymbolsTableTableManager extends RootTableManager<
             Value<bool> enabled = const Value.absent(),
             Value<String?> createdAt = const Value.absent(),
             Value<String?> updatedAt = const Value.absent(),
+            Value<String?> listingDate = const Value.absent(),
           }) =>
               SymbolsCompanion.insert(
             id: id,
@@ -17102,6 +26162,7 @@ class $$SymbolsTableTableManager extends RootTableManager<
             enabled: enabled,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            listingDate: listingDate,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -23722,6 +32783,4209 @@ typedef $$IndexDataTableProcessedTableManager = ProcessedTableManager<
     ),
     IndexDataData,
     PrefetchHooks Function()>;
+typedef $$PoolAllTimeHighTableCreateCompanionBuilder = PoolAllTimeHighCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolAllTimeHighTableUpdateCompanionBuilder = PoolAllTimeHighCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolAllTimeHighTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeHighTable> {
+  $$PoolAllTimeHighTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolAllTimeHighTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeHighTable> {
+  $$PoolAllTimeHighTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolAllTimeHighTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeHighTable> {
+  $$PoolAllTimeHighTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolAllTimeHighTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolAllTimeHighTable,
+    PoolAllTimeHighData,
+    $$PoolAllTimeHighTableFilterComposer,
+    $$PoolAllTimeHighTableOrderingComposer,
+    $$PoolAllTimeHighTableAnnotationComposer,
+    $$PoolAllTimeHighTableCreateCompanionBuilder,
+    $$PoolAllTimeHighTableUpdateCompanionBuilder,
+    (
+      PoolAllTimeHighData,
+      BaseReferences<_$AppDatabase, $PoolAllTimeHighTable, PoolAllTimeHighData>
+    ),
+    PoolAllTimeHighData,
+    PrefetchHooks Function()> {
+  $$PoolAllTimeHighTableTableManager(
+      _$AppDatabase db, $PoolAllTimeHighTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolAllTimeHighTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolAllTimeHighTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolAllTimeHighTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolAllTimeHighCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolAllTimeHighCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolAllTimeHighTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolAllTimeHighTable,
+    PoolAllTimeHighData,
+    $$PoolAllTimeHighTableFilterComposer,
+    $$PoolAllTimeHighTableOrderingComposer,
+    $$PoolAllTimeHighTableAnnotationComposer,
+    $$PoolAllTimeHighTableCreateCompanionBuilder,
+    $$PoolAllTimeHighTableUpdateCompanionBuilder,
+    (
+      PoolAllTimeHighData,
+      BaseReferences<_$AppDatabase, $PoolAllTimeHighTable, PoolAllTimeHighData>
+    ),
+    PoolAllTimeHighData,
+    PrefetchHooks Function()>;
+typedef $$PoolAllTimeLowTableCreateCompanionBuilder = PoolAllTimeLowCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolAllTimeLowTableUpdateCompanionBuilder = PoolAllTimeLowCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolAllTimeLowTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeLowTable> {
+  $$PoolAllTimeLowTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolAllTimeLowTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeLowTable> {
+  $$PoolAllTimeLowTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolAllTimeLowTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolAllTimeLowTable> {
+  $$PoolAllTimeLowTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolAllTimeLowTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolAllTimeLowTable,
+    PoolAllTimeLowData,
+    $$PoolAllTimeLowTableFilterComposer,
+    $$PoolAllTimeLowTableOrderingComposer,
+    $$PoolAllTimeLowTableAnnotationComposer,
+    $$PoolAllTimeLowTableCreateCompanionBuilder,
+    $$PoolAllTimeLowTableUpdateCompanionBuilder,
+    (
+      PoolAllTimeLowData,
+      BaseReferences<_$AppDatabase, $PoolAllTimeLowTable, PoolAllTimeLowData>
+    ),
+    PoolAllTimeLowData,
+    PrefetchHooks Function()> {
+  $$PoolAllTimeLowTableTableManager(
+      _$AppDatabase db, $PoolAllTimeLowTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolAllTimeLowTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolAllTimeLowTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolAllTimeLowTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolAllTimeLowCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolAllTimeLowCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolAllTimeLowTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolAllTimeLowTable,
+    PoolAllTimeLowData,
+    $$PoolAllTimeLowTableFilterComposer,
+    $$PoolAllTimeLowTableOrderingComposer,
+    $$PoolAllTimeLowTableAnnotationComposer,
+    $$PoolAllTimeLowTableCreateCompanionBuilder,
+    $$PoolAllTimeLowTableUpdateCompanionBuilder,
+    (
+      PoolAllTimeLowData,
+      BaseReferences<_$AppDatabase, $PoolAllTimeLowTable, PoolAllTimeLowData>
+    ),
+    PoolAllTimeLowData,
+    PrefetchHooks Function()>;
+typedef $$PoolYearHighTableCreateCompanionBuilder = PoolYearHighCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolYearHighTableUpdateCompanionBuilder = PoolYearHighCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolYearHighTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolYearHighTable> {
+  $$PoolYearHighTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolYearHighTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolYearHighTable> {
+  $$PoolYearHighTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolYearHighTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolYearHighTable> {
+  $$PoolYearHighTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolYearHighTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolYearHighTable,
+    PoolYearHighData,
+    $$PoolYearHighTableFilterComposer,
+    $$PoolYearHighTableOrderingComposer,
+    $$PoolYearHighTableAnnotationComposer,
+    $$PoolYearHighTableCreateCompanionBuilder,
+    $$PoolYearHighTableUpdateCompanionBuilder,
+    (
+      PoolYearHighData,
+      BaseReferences<_$AppDatabase, $PoolYearHighTable, PoolYearHighData>
+    ),
+    PoolYearHighData,
+    PrefetchHooks Function()> {
+  $$PoolYearHighTableTableManager(_$AppDatabase db, $PoolYearHighTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolYearHighTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolYearHighTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolYearHighTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolYearHighCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolYearHighCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolYearHighTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolYearHighTable,
+    PoolYearHighData,
+    $$PoolYearHighTableFilterComposer,
+    $$PoolYearHighTableOrderingComposer,
+    $$PoolYearHighTableAnnotationComposer,
+    $$PoolYearHighTableCreateCompanionBuilder,
+    $$PoolYearHighTableUpdateCompanionBuilder,
+    (
+      PoolYearHighData,
+      BaseReferences<_$AppDatabase, $PoolYearHighTable, PoolYearHighData>
+    ),
+    PoolYearHighData,
+    PrefetchHooks Function()>;
+typedef $$PoolYearLowTableCreateCompanionBuilder = PoolYearLowCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolYearLowTableUpdateCompanionBuilder = PoolYearLowCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolYearLowTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolYearLowTable> {
+  $$PoolYearLowTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolYearLowTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolYearLowTable> {
+  $$PoolYearLowTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolYearLowTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolYearLowTable> {
+  $$PoolYearLowTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolYearLowTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolYearLowTable,
+    PoolYearLowData,
+    $$PoolYearLowTableFilterComposer,
+    $$PoolYearLowTableOrderingComposer,
+    $$PoolYearLowTableAnnotationComposer,
+    $$PoolYearLowTableCreateCompanionBuilder,
+    $$PoolYearLowTableUpdateCompanionBuilder,
+    (
+      PoolYearLowData,
+      BaseReferences<_$AppDatabase, $PoolYearLowTable, PoolYearLowData>
+    ),
+    PoolYearLowData,
+    PrefetchHooks Function()> {
+  $$PoolYearLowTableTableManager(_$AppDatabase db, $PoolYearLowTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolYearLowTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolYearLowTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolYearLowTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolYearLowCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolYearLowCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolYearLowTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolYearLowTable,
+    PoolYearLowData,
+    $$PoolYearLowTableFilterComposer,
+    $$PoolYearLowTableOrderingComposer,
+    $$PoolYearLowTableAnnotationComposer,
+    $$PoolYearLowTableCreateCompanionBuilder,
+    $$PoolYearLowTableUpdateCompanionBuilder,
+    (
+      PoolYearLowData,
+      BaseReferences<_$AppDatabase, $PoolYearLowTable, PoolYearLowData>
+    ),
+    PoolYearLowData,
+    PrefetchHooks Function()>;
+typedef $$PoolDay200HighTableCreateCompanionBuilder = PoolDay200HighCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolDay200HighTableUpdateCompanionBuilder = PoolDay200HighCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolDay200HighTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolDay200HighTable> {
+  $$PoolDay200HighTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolDay200HighTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolDay200HighTable> {
+  $$PoolDay200HighTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolDay200HighTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolDay200HighTable> {
+  $$PoolDay200HighTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolDay200HighTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolDay200HighTable,
+    PoolDay200HighData,
+    $$PoolDay200HighTableFilterComposer,
+    $$PoolDay200HighTableOrderingComposer,
+    $$PoolDay200HighTableAnnotationComposer,
+    $$PoolDay200HighTableCreateCompanionBuilder,
+    $$PoolDay200HighTableUpdateCompanionBuilder,
+    (
+      PoolDay200HighData,
+      BaseReferences<_$AppDatabase, $PoolDay200HighTable, PoolDay200HighData>
+    ),
+    PoolDay200HighData,
+    PrefetchHooks Function()> {
+  $$PoolDay200HighTableTableManager(
+      _$AppDatabase db, $PoolDay200HighTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolDay200HighTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolDay200HighTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolDay200HighTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDay200HighCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDay200HighCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolDay200HighTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolDay200HighTable,
+    PoolDay200HighData,
+    $$PoolDay200HighTableFilterComposer,
+    $$PoolDay200HighTableOrderingComposer,
+    $$PoolDay200HighTableAnnotationComposer,
+    $$PoolDay200HighTableCreateCompanionBuilder,
+    $$PoolDay200HighTableUpdateCompanionBuilder,
+    (
+      PoolDay200HighData,
+      BaseReferences<_$AppDatabase, $PoolDay200HighTable, PoolDay200HighData>
+    ),
+    PoolDay200HighData,
+    PrefetchHooks Function()>;
+typedef $$PoolDay200LowTableCreateCompanionBuilder = PoolDay200LowCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolDay200LowTableUpdateCompanionBuilder = PoolDay200LowCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolDay200LowTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolDay200LowTable> {
+  $$PoolDay200LowTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolDay200LowTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolDay200LowTable> {
+  $$PoolDay200LowTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolDay200LowTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolDay200LowTable> {
+  $$PoolDay200LowTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolDay200LowTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolDay200LowTable,
+    PoolDay200LowData,
+    $$PoolDay200LowTableFilterComposer,
+    $$PoolDay200LowTableOrderingComposer,
+    $$PoolDay200LowTableAnnotationComposer,
+    $$PoolDay200LowTableCreateCompanionBuilder,
+    $$PoolDay200LowTableUpdateCompanionBuilder,
+    (
+      PoolDay200LowData,
+      BaseReferences<_$AppDatabase, $PoolDay200LowTable, PoolDay200LowData>
+    ),
+    PoolDay200LowData,
+    PrefetchHooks Function()> {
+  $$PoolDay200LowTableTableManager(_$AppDatabase db, $PoolDay200LowTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolDay200LowTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolDay200LowTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolDay200LowTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDay200LowCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDay200LowCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolDay200LowTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolDay200LowTable,
+    PoolDay200LowData,
+    $$PoolDay200LowTableFilterComposer,
+    $$PoolDay200LowTableOrderingComposer,
+    $$PoolDay200LowTableAnnotationComposer,
+    $$PoolDay200LowTableCreateCompanionBuilder,
+    $$PoolDay200LowTableUpdateCompanionBuilder,
+    (
+      PoolDay200LowData,
+      BaseReferences<_$AppDatabase, $PoolDay200LowTable, PoolDay200LowData>
+    ),
+    PoolDay200LowData,
+    PrefetchHooks Function()>;
+typedef $$PoolReturn30dTopTableCreateCompanionBuilder
+    = PoolReturn30dTopCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolReturn30dTopTableUpdateCompanionBuilder
+    = PoolReturn30dTopCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolReturn30dTopTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolReturn30dTopTable> {
+  $$PoolReturn30dTopTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolReturn30dTopTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolReturn30dTopTable> {
+  $$PoolReturn30dTopTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolReturn30dTopTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolReturn30dTopTable> {
+  $$PoolReturn30dTopTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolReturn30dTopTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolReturn30dTopTable,
+    PoolReturn30dTopData,
+    $$PoolReturn30dTopTableFilterComposer,
+    $$PoolReturn30dTopTableOrderingComposer,
+    $$PoolReturn30dTopTableAnnotationComposer,
+    $$PoolReturn30dTopTableCreateCompanionBuilder,
+    $$PoolReturn30dTopTableUpdateCompanionBuilder,
+    (
+      PoolReturn30dTopData,
+      BaseReferences<_$AppDatabase, $PoolReturn30dTopTable,
+          PoolReturn30dTopData>
+    ),
+    PoolReturn30dTopData,
+    PrefetchHooks Function()> {
+  $$PoolReturn30dTopTableTableManager(
+      _$AppDatabase db, $PoolReturn30dTopTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolReturn30dTopTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolReturn30dTopTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolReturn30dTopTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolReturn30dTopCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolReturn30dTopCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolReturn30dTopTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolReturn30dTopTable,
+    PoolReturn30dTopData,
+    $$PoolReturn30dTopTableFilterComposer,
+    $$PoolReturn30dTopTableOrderingComposer,
+    $$PoolReturn30dTopTableAnnotationComposer,
+    $$PoolReturn30dTopTableCreateCompanionBuilder,
+    $$PoolReturn30dTopTableUpdateCompanionBuilder,
+    (
+      PoolReturn30dTopData,
+      BaseReferences<_$AppDatabase, $PoolReturn30dTopTable,
+          PoolReturn30dTopData>
+    ),
+    PoolReturn30dTopData,
+    PrefetchHooks Function()>;
+typedef $$PoolReturn15dTopTableCreateCompanionBuilder
+    = PoolReturn15dTopCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolReturn15dTopTableUpdateCompanionBuilder
+    = PoolReturn15dTopCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolReturn15dTopTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolReturn15dTopTable> {
+  $$PoolReturn15dTopTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolReturn15dTopTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolReturn15dTopTable> {
+  $$PoolReturn15dTopTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolReturn15dTopTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolReturn15dTopTable> {
+  $$PoolReturn15dTopTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolReturn15dTopTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolReturn15dTopTable,
+    PoolReturn15dTopData,
+    $$PoolReturn15dTopTableFilterComposer,
+    $$PoolReturn15dTopTableOrderingComposer,
+    $$PoolReturn15dTopTableAnnotationComposer,
+    $$PoolReturn15dTopTableCreateCompanionBuilder,
+    $$PoolReturn15dTopTableUpdateCompanionBuilder,
+    (
+      PoolReturn15dTopData,
+      BaseReferences<_$AppDatabase, $PoolReturn15dTopTable,
+          PoolReturn15dTopData>
+    ),
+    PoolReturn15dTopData,
+    PrefetchHooks Function()> {
+  $$PoolReturn15dTopTableTableManager(
+      _$AppDatabase db, $PoolReturn15dTopTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolReturn15dTopTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolReturn15dTopTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolReturn15dTopTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolReturn15dTopCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolReturn15dTopCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolReturn15dTopTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolReturn15dTopTable,
+    PoolReturn15dTopData,
+    $$PoolReturn15dTopTableFilterComposer,
+    $$PoolReturn15dTopTableOrderingComposer,
+    $$PoolReturn15dTopTableAnnotationComposer,
+    $$PoolReturn15dTopTableCreateCompanionBuilder,
+    $$PoolReturn15dTopTableUpdateCompanionBuilder,
+    (
+      PoolReturn15dTopData,
+      BaseReferences<_$AppDatabase, $PoolReturn15dTopTable,
+          PoolReturn15dTopData>
+    ),
+    PoolReturn15dTopData,
+    PrefetchHooks Function()>;
+typedef $$PoolLoss30dTopTableCreateCompanionBuilder = PoolLoss30dTopCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolLoss30dTopTableUpdateCompanionBuilder = PoolLoss30dTopCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolLoss30dTopTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolLoss30dTopTable> {
+  $$PoolLoss30dTopTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolLoss30dTopTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolLoss30dTopTable> {
+  $$PoolLoss30dTopTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolLoss30dTopTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolLoss30dTopTable> {
+  $$PoolLoss30dTopTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolLoss30dTopTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolLoss30dTopTable,
+    PoolLoss30dTopData,
+    $$PoolLoss30dTopTableFilterComposer,
+    $$PoolLoss30dTopTableOrderingComposer,
+    $$PoolLoss30dTopTableAnnotationComposer,
+    $$PoolLoss30dTopTableCreateCompanionBuilder,
+    $$PoolLoss30dTopTableUpdateCompanionBuilder,
+    (
+      PoolLoss30dTopData,
+      BaseReferences<_$AppDatabase, $PoolLoss30dTopTable, PoolLoss30dTopData>
+    ),
+    PoolLoss30dTopData,
+    PrefetchHooks Function()> {
+  $$PoolLoss30dTopTableTableManager(
+      _$AppDatabase db, $PoolLoss30dTopTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolLoss30dTopTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolLoss30dTopTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolLoss30dTopTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLoss30dTopCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLoss30dTopCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolLoss30dTopTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolLoss30dTopTable,
+    PoolLoss30dTopData,
+    $$PoolLoss30dTopTableFilterComposer,
+    $$PoolLoss30dTopTableOrderingComposer,
+    $$PoolLoss30dTopTableAnnotationComposer,
+    $$PoolLoss30dTopTableCreateCompanionBuilder,
+    $$PoolLoss30dTopTableUpdateCompanionBuilder,
+    (
+      PoolLoss30dTopData,
+      BaseReferences<_$AppDatabase, $PoolLoss30dTopTable, PoolLoss30dTopData>
+    ),
+    PoolLoss30dTopData,
+    PrefetchHooks Function()>;
+typedef $$PoolLoss15dTopTableCreateCompanionBuilder = PoolLoss15dTopCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolLoss15dTopTableUpdateCompanionBuilder = PoolLoss15dTopCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolLoss15dTopTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolLoss15dTopTable> {
+  $$PoolLoss15dTopTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolLoss15dTopTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolLoss15dTopTable> {
+  $$PoolLoss15dTopTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolLoss15dTopTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolLoss15dTopTable> {
+  $$PoolLoss15dTopTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolLoss15dTopTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolLoss15dTopTable,
+    PoolLoss15dTopData,
+    $$PoolLoss15dTopTableFilterComposer,
+    $$PoolLoss15dTopTableOrderingComposer,
+    $$PoolLoss15dTopTableAnnotationComposer,
+    $$PoolLoss15dTopTableCreateCompanionBuilder,
+    $$PoolLoss15dTopTableUpdateCompanionBuilder,
+    (
+      PoolLoss15dTopData,
+      BaseReferences<_$AppDatabase, $PoolLoss15dTopTable, PoolLoss15dTopData>
+    ),
+    PoolLoss15dTopData,
+    PrefetchHooks Function()> {
+  $$PoolLoss15dTopTableTableManager(
+      _$AppDatabase db, $PoolLoss15dTopTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolLoss15dTopTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolLoss15dTopTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolLoss15dTopTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLoss15dTopCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLoss15dTopCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolLoss15dTopTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolLoss15dTopTable,
+    PoolLoss15dTopData,
+    $$PoolLoss15dTopTableFilterComposer,
+    $$PoolLoss15dTopTableOrderingComposer,
+    $$PoolLoss15dTopTableAnnotationComposer,
+    $$PoolLoss15dTopTableCreateCompanionBuilder,
+    $$PoolLoss15dTopTableUpdateCompanionBuilder,
+    (
+      PoolLoss15dTopData,
+      BaseReferences<_$AppDatabase, $PoolLoss15dTopTable, PoolLoss15dTopData>
+    ),
+    PoolLoss15dTopData,
+    PrefetchHooks Function()>;
+typedef $$PoolLimitUpTableCreateCompanionBuilder = PoolLimitUpCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolLimitUpTableUpdateCompanionBuilder = PoolLimitUpCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolLimitUpTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolLimitUpTable> {
+  $$PoolLimitUpTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolLimitUpTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolLimitUpTable> {
+  $$PoolLimitUpTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolLimitUpTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolLimitUpTable> {
+  $$PoolLimitUpTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolLimitUpTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolLimitUpTable,
+    PoolLimitUpData,
+    $$PoolLimitUpTableFilterComposer,
+    $$PoolLimitUpTableOrderingComposer,
+    $$PoolLimitUpTableAnnotationComposer,
+    $$PoolLimitUpTableCreateCompanionBuilder,
+    $$PoolLimitUpTableUpdateCompanionBuilder,
+    (
+      PoolLimitUpData,
+      BaseReferences<_$AppDatabase, $PoolLimitUpTable, PoolLimitUpData>
+    ),
+    PoolLimitUpData,
+    PrefetchHooks Function()> {
+  $$PoolLimitUpTableTableManager(_$AppDatabase db, $PoolLimitUpTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolLimitUpTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolLimitUpTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolLimitUpTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLimitUpCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLimitUpCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolLimitUpTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolLimitUpTable,
+    PoolLimitUpData,
+    $$PoolLimitUpTableFilterComposer,
+    $$PoolLimitUpTableOrderingComposer,
+    $$PoolLimitUpTableAnnotationComposer,
+    $$PoolLimitUpTableCreateCompanionBuilder,
+    $$PoolLimitUpTableUpdateCompanionBuilder,
+    (
+      PoolLimitUpData,
+      BaseReferences<_$AppDatabase, $PoolLimitUpTable, PoolLimitUpData>
+    ),
+    PoolLimitUpData,
+    PrefetchHooks Function()>;
+typedef $$PoolLimitDownTableCreateCompanionBuilder = PoolLimitDownCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolLimitDownTableUpdateCompanionBuilder = PoolLimitDownCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolLimitDownTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolLimitDownTable> {
+  $$PoolLimitDownTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolLimitDownTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolLimitDownTable> {
+  $$PoolLimitDownTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolLimitDownTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolLimitDownTable> {
+  $$PoolLimitDownTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolLimitDownTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolLimitDownTable,
+    PoolLimitDownData,
+    $$PoolLimitDownTableFilterComposer,
+    $$PoolLimitDownTableOrderingComposer,
+    $$PoolLimitDownTableAnnotationComposer,
+    $$PoolLimitDownTableCreateCompanionBuilder,
+    $$PoolLimitDownTableUpdateCompanionBuilder,
+    (
+      PoolLimitDownData,
+      BaseReferences<_$AppDatabase, $PoolLimitDownTable, PoolLimitDownData>
+    ),
+    PoolLimitDownData,
+    PrefetchHooks Function()> {
+  $$PoolLimitDownTableTableManager(_$AppDatabase db, $PoolLimitDownTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolLimitDownTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolLimitDownTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolLimitDownTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLimitDownCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolLimitDownCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolLimitDownTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolLimitDownTable,
+    PoolLimitDownData,
+    $$PoolLimitDownTableFilterComposer,
+    $$PoolLimitDownTableOrderingComposer,
+    $$PoolLimitDownTableAnnotationComposer,
+    $$PoolLimitDownTableCreateCompanionBuilder,
+    $$PoolLimitDownTableUpdateCompanionBuilder,
+    (
+      PoolLimitDownData,
+      BaseReferences<_$AppDatabase, $PoolLimitDownTable, PoolLimitDownData>
+    ),
+    PoolLimitDownData,
+    PrefetchHooks Function()>;
+typedef $$PoolConsecutiveLimitUpTableCreateCompanionBuilder
+    = PoolConsecutiveLimitUpCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolConsecutiveLimitUpTableUpdateCompanionBuilder
+    = PoolConsecutiveLimitUpCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolConsecutiveLimitUpTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitUpTable> {
+  $$PoolConsecutiveLimitUpTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolConsecutiveLimitUpTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitUpTable> {
+  $$PoolConsecutiveLimitUpTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolConsecutiveLimitUpTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitUpTable> {
+  $$PoolConsecutiveLimitUpTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolConsecutiveLimitUpTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolConsecutiveLimitUpTable,
+    PoolConsecutiveLimitUpData,
+    $$PoolConsecutiveLimitUpTableFilterComposer,
+    $$PoolConsecutiveLimitUpTableOrderingComposer,
+    $$PoolConsecutiveLimitUpTableAnnotationComposer,
+    $$PoolConsecutiveLimitUpTableCreateCompanionBuilder,
+    $$PoolConsecutiveLimitUpTableUpdateCompanionBuilder,
+    (
+      PoolConsecutiveLimitUpData,
+      BaseReferences<_$AppDatabase, $PoolConsecutiveLimitUpTable,
+          PoolConsecutiveLimitUpData>
+    ),
+    PoolConsecutiveLimitUpData,
+    PrefetchHooks Function()> {
+  $$PoolConsecutiveLimitUpTableTableManager(
+      _$AppDatabase db, $PoolConsecutiveLimitUpTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolConsecutiveLimitUpTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolConsecutiveLimitUpTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolConsecutiveLimitUpTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolConsecutiveLimitUpCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolConsecutiveLimitUpCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolConsecutiveLimitUpTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $PoolConsecutiveLimitUpTable,
+        PoolConsecutiveLimitUpData,
+        $$PoolConsecutiveLimitUpTableFilterComposer,
+        $$PoolConsecutiveLimitUpTableOrderingComposer,
+        $$PoolConsecutiveLimitUpTableAnnotationComposer,
+        $$PoolConsecutiveLimitUpTableCreateCompanionBuilder,
+        $$PoolConsecutiveLimitUpTableUpdateCompanionBuilder,
+        (
+          PoolConsecutiveLimitUpData,
+          BaseReferences<_$AppDatabase, $PoolConsecutiveLimitUpTable,
+              PoolConsecutiveLimitUpData>
+        ),
+        PoolConsecutiveLimitUpData,
+        PrefetchHooks Function()>;
+typedef $$PoolConsecutiveLimitDownTableCreateCompanionBuilder
+    = PoolConsecutiveLimitDownCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolConsecutiveLimitDownTableUpdateCompanionBuilder
+    = PoolConsecutiveLimitDownCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolConsecutiveLimitDownTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitDownTable> {
+  $$PoolConsecutiveLimitDownTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolConsecutiveLimitDownTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitDownTable> {
+  $$PoolConsecutiveLimitDownTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolConsecutiveLimitDownTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolConsecutiveLimitDownTable> {
+  $$PoolConsecutiveLimitDownTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolConsecutiveLimitDownTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolConsecutiveLimitDownTable,
+    PoolConsecutiveLimitDownData,
+    $$PoolConsecutiveLimitDownTableFilterComposer,
+    $$PoolConsecutiveLimitDownTableOrderingComposer,
+    $$PoolConsecutiveLimitDownTableAnnotationComposer,
+    $$PoolConsecutiveLimitDownTableCreateCompanionBuilder,
+    $$PoolConsecutiveLimitDownTableUpdateCompanionBuilder,
+    (
+      PoolConsecutiveLimitDownData,
+      BaseReferences<_$AppDatabase, $PoolConsecutiveLimitDownTable,
+          PoolConsecutiveLimitDownData>
+    ),
+    PoolConsecutiveLimitDownData,
+    PrefetchHooks Function()> {
+  $$PoolConsecutiveLimitDownTableTableManager(
+      _$AppDatabase db, $PoolConsecutiveLimitDownTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolConsecutiveLimitDownTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolConsecutiveLimitDownTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolConsecutiveLimitDownTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolConsecutiveLimitDownCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolConsecutiveLimitDownCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolConsecutiveLimitDownTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $PoolConsecutiveLimitDownTable,
+        PoolConsecutiveLimitDownData,
+        $$PoolConsecutiveLimitDownTableFilterComposer,
+        $$PoolConsecutiveLimitDownTableOrderingComposer,
+        $$PoolConsecutiveLimitDownTableAnnotationComposer,
+        $$PoolConsecutiveLimitDownTableCreateCompanionBuilder,
+        $$PoolConsecutiveLimitDownTableUpdateCompanionBuilder,
+        (
+          PoolConsecutiveLimitDownData,
+          BaseReferences<_$AppDatabase, $PoolConsecutiveLimitDownTable,
+              PoolConsecutiveLimitDownData>
+        ),
+        PoolConsecutiveLimitDownData,
+        PrefetchHooks Function()>;
+typedef $$PoolVolumePriceUpTableCreateCompanionBuilder
+    = PoolVolumePriceUpCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolVolumePriceUpTableUpdateCompanionBuilder
+    = PoolVolumePriceUpCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolVolumePriceUpTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolVolumePriceUpTable> {
+  $$PoolVolumePriceUpTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolVolumePriceUpTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolVolumePriceUpTable> {
+  $$PoolVolumePriceUpTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolVolumePriceUpTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolVolumePriceUpTable> {
+  $$PoolVolumePriceUpTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolVolumePriceUpTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolVolumePriceUpTable,
+    PoolVolumePriceUpData,
+    $$PoolVolumePriceUpTableFilterComposer,
+    $$PoolVolumePriceUpTableOrderingComposer,
+    $$PoolVolumePriceUpTableAnnotationComposer,
+    $$PoolVolumePriceUpTableCreateCompanionBuilder,
+    $$PoolVolumePriceUpTableUpdateCompanionBuilder,
+    (
+      PoolVolumePriceUpData,
+      BaseReferences<_$AppDatabase, $PoolVolumePriceUpTable,
+          PoolVolumePriceUpData>
+    ),
+    PoolVolumePriceUpData,
+    PrefetchHooks Function()> {
+  $$PoolVolumePriceUpTableTableManager(
+      _$AppDatabase db, $PoolVolumePriceUpTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolVolumePriceUpTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolVolumePriceUpTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolVolumePriceUpTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolVolumePriceUpCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolVolumePriceUpCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolVolumePriceUpTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolVolumePriceUpTable,
+    PoolVolumePriceUpData,
+    $$PoolVolumePriceUpTableFilterComposer,
+    $$PoolVolumePriceUpTableOrderingComposer,
+    $$PoolVolumePriceUpTableAnnotationComposer,
+    $$PoolVolumePriceUpTableCreateCompanionBuilder,
+    $$PoolVolumePriceUpTableUpdateCompanionBuilder,
+    (
+      PoolVolumePriceUpData,
+      BaseReferences<_$AppDatabase, $PoolVolumePriceUpTable,
+          PoolVolumePriceUpData>
+    ),
+    PoolVolumePriceUpData,
+    PrefetchHooks Function()>;
+typedef $$PoolUpTrendTableCreateCompanionBuilder = PoolUpTrendCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolUpTrendTableUpdateCompanionBuilder = PoolUpTrendCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolUpTrendTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolUpTrendTable> {
+  $$PoolUpTrendTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolUpTrendTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolUpTrendTable> {
+  $$PoolUpTrendTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolUpTrendTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolUpTrendTable> {
+  $$PoolUpTrendTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolUpTrendTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolUpTrendTable,
+    PoolUpTrendData,
+    $$PoolUpTrendTableFilterComposer,
+    $$PoolUpTrendTableOrderingComposer,
+    $$PoolUpTrendTableAnnotationComposer,
+    $$PoolUpTrendTableCreateCompanionBuilder,
+    $$PoolUpTrendTableUpdateCompanionBuilder,
+    (
+      PoolUpTrendData,
+      BaseReferences<_$AppDatabase, $PoolUpTrendTable, PoolUpTrendData>
+    ),
+    PoolUpTrendData,
+    PrefetchHooks Function()> {
+  $$PoolUpTrendTableTableManager(_$AppDatabase db, $PoolUpTrendTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolUpTrendTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolUpTrendTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolUpTrendTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolUpTrendCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolUpTrendCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolUpTrendTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolUpTrendTable,
+    PoolUpTrendData,
+    $$PoolUpTrendTableFilterComposer,
+    $$PoolUpTrendTableOrderingComposer,
+    $$PoolUpTrendTableAnnotationComposer,
+    $$PoolUpTrendTableCreateCompanionBuilder,
+    $$PoolUpTrendTableUpdateCompanionBuilder,
+    (
+      PoolUpTrendData,
+      BaseReferences<_$AppDatabase, $PoolUpTrendTable, PoolUpTrendData>
+    ),
+    PoolUpTrendData,
+    PrefetchHooks Function()>;
+typedef $$PoolDownTrendTableCreateCompanionBuilder = PoolDownTrendCompanion
+    Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolDownTrendTableUpdateCompanionBuilder = PoolDownTrendCompanion
+    Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolDownTrendTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolDownTrendTable> {
+  $$PoolDownTrendTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolDownTrendTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolDownTrendTable> {
+  $$PoolDownTrendTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolDownTrendTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolDownTrendTable> {
+  $$PoolDownTrendTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolDownTrendTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolDownTrendTable,
+    PoolDownTrendData,
+    $$PoolDownTrendTableFilterComposer,
+    $$PoolDownTrendTableOrderingComposer,
+    $$PoolDownTrendTableAnnotationComposer,
+    $$PoolDownTrendTableCreateCompanionBuilder,
+    $$PoolDownTrendTableUpdateCompanionBuilder,
+    (
+      PoolDownTrendData,
+      BaseReferences<_$AppDatabase, $PoolDownTrendTable, PoolDownTrendData>
+    ),
+    PoolDownTrendData,
+    PrefetchHooks Function()> {
+  $$PoolDownTrendTableTableManager(_$AppDatabase db, $PoolDownTrendTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolDownTrendTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolDownTrendTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolDownTrendTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDownTrendCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolDownTrendCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolDownTrendTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolDownTrendTable,
+    PoolDownTrendData,
+    $$PoolDownTrendTableFilterComposer,
+    $$PoolDownTrendTableOrderingComposer,
+    $$PoolDownTrendTableAnnotationComposer,
+    $$PoolDownTrendTableCreateCompanionBuilder,
+    $$PoolDownTrendTableUpdateCompanionBuilder,
+    (
+      PoolDownTrendData,
+      BaseReferences<_$AppDatabase, $PoolDownTrendTable, PoolDownTrendData>
+    ),
+    PoolDownTrendData,
+    PrefetchHooks Function()>;
+typedef $$PoolRandomTableCreateCompanionBuilder = PoolRandomCompanion Function({
+  Value<int> id,
+  required String symbol,
+  required String marketCode,
+  required String symbolName,
+  required String validStartDate,
+  required String validEndDate,
+  required double snapshotOpen,
+  required double snapshotClose,
+  Value<String?> createdAt,
+});
+typedef $$PoolRandomTableUpdateCompanionBuilder = PoolRandomCompanion Function({
+  Value<int> id,
+  Value<String> symbol,
+  Value<String> marketCode,
+  Value<String> symbolName,
+  Value<String> validStartDate,
+  Value<String> validEndDate,
+  Value<double> snapshotOpen,
+  Value<double> snapshotClose,
+  Value<String?> createdAt,
+});
+
+class $$PoolRandomTableFilterComposer
+    extends Composer<_$AppDatabase, $PoolRandomTable> {
+  $$PoolRandomTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PoolRandomTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoolRandomTable> {
+  $$PoolRandomTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+      column: $table.symbol, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PoolRandomTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoolRandomTable> {
+  $$PoolRandomTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get marketCode => $composableBuilder(
+      column: $table.marketCode, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
+
+  GeneratedColumn<String> get validStartDate => $composableBuilder(
+      column: $table.validStartDate, builder: (column) => column);
+
+  GeneratedColumn<String> get validEndDate => $composableBuilder(
+      column: $table.validEndDate, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotOpen => $composableBuilder(
+      column: $table.snapshotOpen, builder: (column) => column);
+
+  GeneratedColumn<double> get snapshotClose => $composableBuilder(
+      column: $table.snapshotClose, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoolRandomTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PoolRandomTable,
+    PoolRandomData,
+    $$PoolRandomTableFilterComposer,
+    $$PoolRandomTableOrderingComposer,
+    $$PoolRandomTableAnnotationComposer,
+    $$PoolRandomTableCreateCompanionBuilder,
+    $$PoolRandomTableUpdateCompanionBuilder,
+    (
+      PoolRandomData,
+      BaseReferences<_$AppDatabase, $PoolRandomTable, PoolRandomData>
+    ),
+    PoolRandomData,
+    PrefetchHooks Function()> {
+  $$PoolRandomTableTableManager(_$AppDatabase db, $PoolRandomTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoolRandomTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoolRandomTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoolRandomTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> marketCode = const Value.absent(),
+            Value<String> symbolName = const Value.absent(),
+            Value<String> validStartDate = const Value.absent(),
+            Value<String> validEndDate = const Value.absent(),
+            Value<double> snapshotOpen = const Value.absent(),
+            Value<double> snapshotClose = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolRandomCompanion(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String symbol,
+            required String marketCode,
+            required String symbolName,
+            required String validStartDate,
+            required String validEndDate,
+            required double snapshotOpen,
+            required double snapshotClose,
+            Value<String?> createdAt = const Value.absent(),
+          }) =>
+              PoolRandomCompanion.insert(
+            id: id,
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: symbolName,
+            validStartDate: validStartDate,
+            validEndDate: validEndDate,
+            snapshotOpen: snapshotOpen,
+            snapshotClose: snapshotClose,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PoolRandomTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PoolRandomTable,
+    PoolRandomData,
+    $$PoolRandomTableFilterComposer,
+    $$PoolRandomTableOrderingComposer,
+    $$PoolRandomTableAnnotationComposer,
+    $$PoolRandomTableCreateCompanionBuilder,
+    $$PoolRandomTableUpdateCompanionBuilder,
+    (
+      PoolRandomData,
+      BaseReferences<_$AppDatabase, $PoolRandomTable, PoolRandomData>
+    ),
+    PoolRandomData,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -23768,4 +37032,42 @@ class $AppDatabaseManager {
       $$HolidaysTableTableManager(_db, _db.holidays);
   $$IndexDataTableTableManager get indexData =>
       $$IndexDataTableTableManager(_db, _db.indexData);
+  $$PoolAllTimeHighTableTableManager get poolAllTimeHigh =>
+      $$PoolAllTimeHighTableTableManager(_db, _db.poolAllTimeHigh);
+  $$PoolAllTimeLowTableTableManager get poolAllTimeLow =>
+      $$PoolAllTimeLowTableTableManager(_db, _db.poolAllTimeLow);
+  $$PoolYearHighTableTableManager get poolYearHigh =>
+      $$PoolYearHighTableTableManager(_db, _db.poolYearHigh);
+  $$PoolYearLowTableTableManager get poolYearLow =>
+      $$PoolYearLowTableTableManager(_db, _db.poolYearLow);
+  $$PoolDay200HighTableTableManager get poolDay200High =>
+      $$PoolDay200HighTableTableManager(_db, _db.poolDay200High);
+  $$PoolDay200LowTableTableManager get poolDay200Low =>
+      $$PoolDay200LowTableTableManager(_db, _db.poolDay200Low);
+  $$PoolReturn30dTopTableTableManager get poolReturn30dTop =>
+      $$PoolReturn30dTopTableTableManager(_db, _db.poolReturn30dTop);
+  $$PoolReturn15dTopTableTableManager get poolReturn15dTop =>
+      $$PoolReturn15dTopTableTableManager(_db, _db.poolReturn15dTop);
+  $$PoolLoss30dTopTableTableManager get poolLoss30dTop =>
+      $$PoolLoss30dTopTableTableManager(_db, _db.poolLoss30dTop);
+  $$PoolLoss15dTopTableTableManager get poolLoss15dTop =>
+      $$PoolLoss15dTopTableTableManager(_db, _db.poolLoss15dTop);
+  $$PoolLimitUpTableTableManager get poolLimitUp =>
+      $$PoolLimitUpTableTableManager(_db, _db.poolLimitUp);
+  $$PoolLimitDownTableTableManager get poolLimitDown =>
+      $$PoolLimitDownTableTableManager(_db, _db.poolLimitDown);
+  $$PoolConsecutiveLimitUpTableTableManager get poolConsecutiveLimitUp =>
+      $$PoolConsecutiveLimitUpTableTableManager(
+          _db, _db.poolConsecutiveLimitUp);
+  $$PoolConsecutiveLimitDownTableTableManager get poolConsecutiveLimitDown =>
+      $$PoolConsecutiveLimitDownTableTableManager(
+          _db, _db.poolConsecutiveLimitDown);
+  $$PoolVolumePriceUpTableTableManager get poolVolumePriceUp =>
+      $$PoolVolumePriceUpTableTableManager(_db, _db.poolVolumePriceUp);
+  $$PoolUpTrendTableTableManager get poolUpTrend =>
+      $$PoolUpTrendTableTableManager(_db, _db.poolUpTrend);
+  $$PoolDownTrendTableTableManager get poolDownTrend =>
+      $$PoolDownTrendTableTableManager(_db, _db.poolDownTrend);
+  $$PoolRandomTableTableManager get poolRandom =>
+      $$PoolRandomTableTableManager(_db, _db.poolRandom);
 }

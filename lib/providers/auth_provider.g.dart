@@ -6,7 +6,7 @@ part of 'auth_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authNotifierHash() => r'c4cb08b6778df99e1f274881e5acd743b01c79e3';
+String _$authNotifierHash() => r'919a59184da09bdbee06ecb421347cd76d33253e';
 
 /// See also [AuthNotifier].
 @ProviderFor(AuthNotifier)
@@ -22,7 +22,7 @@ final authNotifierProvider =
 
 typedef _$AuthNotifier = AutoDisposeNotifier<bool>;
 String _$currentUserNotifierHash() =>
-    r'022b1540088f7593957c40341854b51815a13774';
+    r'c0658e4ab9f42993ee0e127478b3e216e5a6e28e';
 
 /// See also [CurrentUserNotifier].
 @ProviderFor(CurrentUserNotifier)

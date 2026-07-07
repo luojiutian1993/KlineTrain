@@ -41,4 +41,9 @@ class Symbols extends Table {
 
   /// 更新时间
   TextColumn get updatedAt => text().nullable()();
+
+  /// 上市日期（YYYY-MM-DD）
+  /// 首次启动时从 K 线数据的最早交易日推断
+  /// 用于算法边界条件校验（上市不足 30/55 天过滤）
+  TextColumn get listingDate => text().nullable()();
 }
