@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/models/stock_trade_summary_model.dart';
+import 'package:kline_trainer/providers/auth_provider.dart';
 
 final stockTradeSummaryProvider = AsyncNotifierProvider<
     StockTradeSummaryNotifier, List<StockTradeSummaryModel>>(
@@ -9,19 +10,28 @@ final stockTradeSummaryProvider = AsyncNotifierProvider<
 
 class StockTradeSummaryNotifier
     extends AsyncNotifier<List<StockTradeSummaryModel>> {
-  static const int defaultUserId = 1;
   static const int defaultLimit = 10;
 
   @override
   Future<List<StockTradeSummaryModel>> build() async {
+    // 监听当前用户变化，用户切换时自动重新加载
+    ref.watch(currentUserNotifierProvider);
     return _loadStockTradeSummary();
   }
 
   Future<List<StockTradeSummaryModel>> _loadStockTradeSummary() async {
     try {
       final dbService = DatabaseService.instance;
+
+      // 获取当前用户
+      final currentUser = ref.read(currentUserNotifierProvider);
+      if (currentUser == null || currentUser.dbId == null) {
+        return [];
+      }
+
+      final userId = currentUser.dbId!;
       final tradesData = await dbService.trainingDao.getRecentTradesWithSymbol(
-        defaultUserId,
+        userId,
         limit: 100,
       );
 

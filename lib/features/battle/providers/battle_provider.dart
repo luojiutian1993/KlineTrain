@@ -35,6 +35,7 @@ import 'package:kline_trainer/features/battle/services/random_start_date_calcula
 import 'package:kline_trainer/shared/constants/app_strings.dart';
 import 'package:kline_trainer/shared/constants/app_constants.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
+import 'package:kline_trainer/providers/auth_provider.dart';
 import 'battle_data_processor.dart';
 import 'battle_view_controller.dart';
 import 'battle_trading_service.dart';
@@ -1120,7 +1121,13 @@ class Battle extends _$Battle {
   Future<int> saveTrainingRecordAndEnterReplay() async {
     final dbService = DatabaseService.instance;
     final now = DateTime.now();
-    const defaultUserId = 1;
+
+    // 从 AuthProvider 获取当前用户
+    final currentUser = ref.read(currentUserNotifierProvider);
+    if (currentUser == null || currentUser.dbId == null) {
+      throw StateError('用户未登录，无法保存训练记录');
+    }
+    final userId = currentUser.dbId!;
 
     // CR-004-Fix-Round2: 防御性补清算
     // 场景：_handleTrainingEnd 中止于 race condition (e.g. isReplayMode 误判)
@@ -1162,7 +1169,7 @@ class Battle extends _$Battle {
 
     final sessionId = await dbService.trainingDao.createSession(
       TrainingSessionsCompanion.insert(
-        userId: defaultUserId,
+        userId: userId,
         symbol: state.currentSymbol,
         marketCode: state.currentMarketCode,
         period: 'day',
@@ -1200,7 +1207,7 @@ class Battle extends _$Battle {
       final tradeId = await dbService.trainingDao.addTrade(
         TradesCompanion.insert(
           sessionId: sessionId,
-          userId: defaultUserId,
+          userId: userId,
           symbol: state.currentSymbol,
           marketCode: state.currentMarketCode,
           type: point.isBuy ? AppStrings.tradeBuy : AppStrings.tradeSell,
@@ -1217,7 +1224,7 @@ class Battle extends _$Battle {
       tradeList.add(Trade(
         id: tradeId,
         sessionId: sessionId,
-        userId: defaultUserId,
+        userId: userId,
         symbol: state.currentSymbol,
         marketCode: state.currentMarketCode,
         type: point.isBuy ? AppStrings.tradeBuy : AppStrings.tradeSell,
@@ -1240,7 +1247,7 @@ class Battle extends _$Battle {
 
     final trainingSession = TrainingSession(
       id: sessionId,
-      userId: defaultUserId,
+      userId: userId,
       symbol: state.currentSymbol,
       marketCode: state.currentMarketCode,
       period: 'day',

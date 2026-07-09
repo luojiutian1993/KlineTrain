@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/models/asset_summary_model.dart';
+import 'package:kline_trainer/providers/auth_provider.dart';
 
 final assetSummaryProvider =
     AsyncNotifierProvider<AssetSummaryNotifier, AssetSummaryModel>(
@@ -8,17 +9,27 @@ final assetSummaryProvider =
 );
 
 class AssetSummaryNotifier extends AsyncNotifier<AssetSummaryModel> {
-  static const int defaultUserId = 1;
-
   @override
   Future<AssetSummaryModel> build() async {
+    // 监听当前用户变化，用户切换时自动重新加载
+    ref.watch(currentUserNotifierProvider);
     return _loadAssetSummary();
   }
 
   Future<AssetSummaryModel> _loadAssetSummary() async {
     try {
       final dbService = DatabaseService.instance;
-      final data = await dbService.trainingDao.getUserAssetSummary(defaultUserId);
+
+      // 从 AuthProvider 获取当前用户
+      final currentUser = ref.read(currentUserNotifierProvider);
+
+      // 未登录或用户无效时返回默认值
+      if (currentUser == null || currentUser.dbId == null) {
+        return AssetSummaryModel.defaultValue;
+      }
+
+      final userId = currentUser.dbId!;
+      final data = await dbService.trainingDao.getUserAssetSummary(userId);
 
       return AssetSummaryModel(
         initialCapital: (data['initialCapital'] as double?) ?? 100000.0,

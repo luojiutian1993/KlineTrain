@@ -96,11 +96,16 @@ void _reportCacheStatus() {
 }
 
 /// 初始化复盘缓存
-Future<void> _initializeReplayCache() async {
+/// [userId] - 数据库用户ID，如果为 null 则跳过初始化（延迟到登录后）
+Future<void> _initializeReplayCache({int? userId}) async {
+  if (userId == null) {
+    logService.debug('📦 [Main] 复盘缓存跳过初始化（未登录）');
+    return;
+  }
+
   try {
-    logService.debug('📦 [Main] 开始初始化复盘缓存...');
-    const defaultUserId = 1;
-    await ReplayCache().initialize(defaultUserId);
+    logService.debug('📦 [Main] 开始初始化复盘缓存... userId=$userId');
+    await ReplayCache().initialize(userId);
     logService.debug('📦 [Main] 复盘缓存初始化完成');
   } catch (e) {
     logService.debug('❌ [Main] 复盘缓存初始化失败: $e');

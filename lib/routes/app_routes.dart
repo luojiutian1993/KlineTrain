@@ -99,6 +99,12 @@ class AppRoutes {
   static final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/',
+    redirect: (context, state) {
+      // 使用全局 Provider 来检查登录状态
+      // 注意：这里需要访问 ProviderScope 的 context
+      // 在 GoRouter 的 redirect 中，我们通过 BuildContext 获取 Provider
+      return null; // 暂不实现，让页面组件处理
+    },
     routes: [
       GoRoute(
         path: home,

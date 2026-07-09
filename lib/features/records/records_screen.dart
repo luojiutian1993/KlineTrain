@@ -10,6 +10,7 @@ import 'package:kline_trainer/data/database/database_service.dart';
 import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
+import 'package:kline_trainer/providers/auth_provider.dart';
 
 class RecordsScreen extends ConsumerStatefulWidget {
   const RecordsScreen({super.key});
@@ -55,8 +56,12 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
   Future<void> _loadTrainingSessions() async {
     setState(() => _isLoading = true);
     try {
+      // 获取当前登录用户的 ID
+      final currentUser = ref.read(currentUserNotifierProvider);
+      final userId = currentUser?.dbId ?? 1;
+
       final dbService = DatabaseService.instance;
-      _sessions = await dbService.trainingDao.getUserSessions(1);
+      _sessions = await dbService.trainingDao.getUserSessions(userId);
     } catch (e) {
       debugPrint('Failed to load training sessions: $e');
     }

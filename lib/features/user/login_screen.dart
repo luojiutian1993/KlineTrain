@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kline_trainer/providers/auth_provider.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
+import 'package:kline_trainer/shared/utils/log_service.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -39,17 +40,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
+      logService.debug('[LoginScreen] _handleLogin: 开始登录');
       await ref.read(authNotifierProvider.notifier).login(
             _usernameController.text,
             _passwordController.text,
           );
-      if (mounted) {
-        context.go(AppRoutes.home);
+      logService.debug('[LoginScreen] _handleLogin: 登录成功，准备跳转');
+
+      // 等待状态传播
+      await Future.delayed(const Duration(milliseconds: 200));
+
+      // 检查状态
+      final authState = ref.read(authNotifierProvider);
+      logService.debug(
+          '[LoginScreen] _handleLogin: authState=$authState, mounted=$mounted');
+
+      if (mounted && authState) {
+        logService.debug(
+            '[LoginScreen] _handleLogin: 执行跳转 context.go(AppRoutes.main)');
+        context.go(AppRoutes.main);
+      } else {
+        logService
+            .debug('[LoginScreen] _handleLogin: 未跳转 authState=$authState');
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('登录失败: $e')),
-      );
+      logService.debug('[LoginScreen] _handleLogin: 登录失败 $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('登录失败: $e')),
+        );
+      }
     } finally {
       setState(() {
         _isLoading = false;

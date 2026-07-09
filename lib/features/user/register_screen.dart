@@ -68,8 +68,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('注册成功！'), backgroundColor: Colors.green));
-          Future.delayed(
-              const Duration(seconds: 1), () => context.go(AppRoutes.home));
+          Future.delayed(const Duration(seconds: 1),
+              () => context.pushReplacement(AppRoutes.main));
         }
       }
     } catch (e) {

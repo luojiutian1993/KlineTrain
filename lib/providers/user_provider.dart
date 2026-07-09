@@ -5,8 +5,9 @@ import '../data/repositories/user_repository.dart';
 import '../shared/utils/log_service.dart';
 import 'auth_provider.dart';
 
+/// UserRepository Provider - 自动注入 Ref 以支持账户隔离
 final userRepositoryProvider =
-    Provider<UserRepository>((ref) => UserRepository());
+    Provider<UserRepository>((ref) => UserRepository(ref));
 
 class UserState {
   final UserModel? user;

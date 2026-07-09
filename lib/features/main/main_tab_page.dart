@@ -32,7 +32,6 @@ class MainTabPage extends ConsumerStatefulWidget {
 
 class _MainTabPageState extends ConsumerState<MainTabPage> {
   late int _currentIndex;
-  bool _initialized = false;
 
   @override
   void initState() {
@@ -62,16 +61,20 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   }
 
   Future<void> _initAuth() async {
-    if (_initialized) return;
-    _initialized = true;
+    logService.debug('[MainTabPage] _initAuth: 开始检查登录状态');
 
+    // 等待一小段时间确保 provider 状态已传播
+    await Future.delayed(const Duration(milliseconds: 50));
+
+    // 读取当前状态
     final authState = ref.read(authNotifierProvider);
-    if (!authState) {
-      final success =
-          await ref.read(authNotifierProvider.notifier).silentLogin();
-      if (!success && mounted) {
-        context.go(AppRoutes.login);
-      }
+    logService.debug('[MainTabPage] _initAuth: authState=$authState');
+
+    if (!authState && mounted) {
+      logService.debug('[MainTabPage] _initAuth: 未登录，跳转登录页');
+      context.go(AppRoutes.login);
+    } else {
+      logService.debug('[MainTabPage] _initAuth: 已登录，留在首页');
     }
   }
 

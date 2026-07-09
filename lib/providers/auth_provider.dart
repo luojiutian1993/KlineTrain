@@ -1,37 +1,17 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/models/user_model.dart';
+import '../data/cache/replay_cache.dart';
 import '../shared/utils/log_service.dart';
 
 part 'auth_provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 class AuthNotifier extends _$AuthNotifier {
   @override
   bool build() {
     logService.debug('[AuthNotifier] build: initial state = false');
     return false;
-  }
-
-  Future<bool> silentLogin() async {
-    logService.debug('[AuthNotifier] silentLogin: 开始静默登录...');
-    try {
-      final userRepo = UserRepository();
-      final user = await userRepo.getUserByPhone('13071103531');
-
-      if (user != null) {
-        logService.debug('[AuthNotifier] silentLogin: 找到默认账号 ${user.phone}');
-        state = true;
-        ref.read(currentUserNotifierProvider.notifier).setUser(user);
-        logService.debug('[AuthNotifier] silentLogin: 登录成功');
-        return true;
-      }
-      logService.debug('[AuthNotifier] silentLogin: 未找到默认账号');
-      return false;
-    } catch (e) {
-      logService.error('[AuthNotifier] silentLogin: 异常 $e');
-      return false;
-    }
   }
 
   Future<void> login(String phone, String password) async {
@@ -54,6 +34,12 @@ class AuthNotifier extends _$AuthNotifier {
     state = true;
     ref.read(currentUserNotifierProvider.notifier).setUser(user);
     logService.debug('[AuthNotifier] login: currentUserNotifier 已设置');
+
+    // 登录成功后初始化复盘缓存
+    if (user.dbId != null) {
+      logService.debug('[AuthNotifier] login: 初始化复盘缓存 userId=${user.dbId}');
+      await ReplayCache().initialize(user.dbId!);
+    }
   }
 
   Future<void> logout() async {
@@ -72,8 +58,10 @@ class AuthNotifier extends _$AuthNotifier {
       throw Exception('该手机号已注册，请直接登录或找回密码');
     }
 
+    // 创建新用户（不带 dbId，保存后从数据库获取）
     final newUser = UserModel(
       userId: DateTime.now().millisecondsSinceEpoch.toString(),
+      dbId: null, // 保存后由 userRepository 设置
       phone: phone,
       nickname: 'K线新手',
       avatarUrl: '',
@@ -86,10 +74,24 @@ class AuthNotifier extends _$AuthNotifier {
       createdAt: DateTime.now(),
     );
 
+    // 保存后重新获取带 dbId 的用户
     await userRepository.saveUserToDatabase(newUser, password: password);
+    final savedUser = await userRepository.getUserByPhone(phone);
+    if (savedUser == null) {
+      throw Exception('注册失败，无法获取用户信息');
+    }
+
     state = true;
-    ref.read(currentUserNotifierProvider.notifier).setUser(newUser);
+    ref.read(currentUserNotifierProvider.notifier).setUser(savedUser);
     logService.debug('[AuthNotifier] register: 注册成功');
+
+    // 注册成功后初始化复盘缓存
+    if (savedUser.dbId != null) {
+      logService
+          .debug('[AuthNotifier] register: 初始化复盘缓存 userId=${savedUser.dbId}');
+      await ReplayCache().initialize(savedUser.dbId!);
+    }
+
     return true;
   }
 }

@@ -11,6 +11,7 @@ import 'package:kline_trainer/data/database/app_database.dart';
 import 'package:kline_trainer/routes/app_routes.dart';
 import 'package:kline_trainer/shared/notifiers/training_notifier.dart';
 import 'package:kline_trainer/shared/utils/log_service.dart';
+import 'package:kline_trainer/providers/auth_provider.dart';
 
 class TrainingHistoryScreen extends ConsumerStatefulWidget {
   final String? refreshKey;
@@ -52,10 +53,14 @@ class _TrainingHistoryScreenState extends ConsumerState<TrainingHistoryScreen>
     logService.debug('🐛 [TrainingHistoryScreen] 开始加载训练数据...');
     setState(() => _isLoading = true);
     try {
+      // 获取当前登录用户的 ID
+      final currentUser = ref.read(currentUserNotifierProvider);
+      final userId = currentUser?.dbId ?? 1; // 未登录时使用默认值 1
+
       final dbService = DatabaseService.instance;
-      _sessions = await dbService.trainingDao.getUserSessions(1);
-      logService
-          .debug('🐛 [TrainingHistoryScreen] 加载到 ${_sessions.length} 条训练记录');
+      _sessions = await dbService.trainingDao.getUserSessions(userId);
+      logService.debug(
+          '🐛 [TrainingHistoryScreen] 加载到 ${_sessions.length} 条训练记录 (userId=$userId)');
       TrainingNotifier.instance.clearPendingUpdate();
     } catch (e) {
       logService.debug('🐛 [TrainingHistoryScreen] 加载失败: $e');

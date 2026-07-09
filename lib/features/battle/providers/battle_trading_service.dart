@@ -294,15 +294,16 @@ class BattleTradingService {
   }
 
   /// 保存训练记录
+  /// [userId] - 数据库用户ID（必须传入，由调用方从 AuthProvider 获取）
   Future<int> saveTrainingRecord(
     BattleState state,
     List<TradePoint> tradePoints,
     List<KlineModel> allKlineData,
-    int trainingEndIndex,
-  ) async {
+    int trainingEndIndex, {
+    required int userId,
+  }) async {
     final dbService = DatabaseService.instance;
     final now = DateTime.now();
-    const defaultUserId = 1;
 
     final finalCapital = state.accountBalance + state.positionValue;
     final profitRate = state.initialBalance > 0
@@ -317,7 +318,7 @@ class BattleTradingService {
 
     final sessionId = await dbService.trainingDao.createSession(
       TrainingSessionsCompanion.insert(
-        userId: defaultUserId,
+        userId: userId,
         symbol: state.currentSymbol,
         marketCode: state.currentMarketCode,
         period: 'day',
@@ -341,7 +342,7 @@ class BattleTradingService {
       await dbService.trainingDao.addTrade(
         TradesCompanion.insert(
           sessionId: sessionId,
-          userId: defaultUserId,
+          userId: userId,
           symbol: state.currentSymbol,
           marketCode: state.currentMarketCode,
           type: point.isBuy ? AppStrings.tradeBuy : AppStrings.tradeSell,

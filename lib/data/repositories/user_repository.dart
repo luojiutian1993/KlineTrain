@@ -1,25 +1,48 @@
 import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database_service.dart';
 import '../database/app_database.dart';
 import '../models/user_model.dart';
 import '../models/notice_model.dart';
 import '../../shared/utils/log_service.dart';
 import '../../shared/utils/security_utils.dart';
+import '../../providers/auth_provider.dart';
 
+/// UserRepository - 用户数据访问层
+/// 支持注入 Ref 以访问 Riverpod providers，实现账户隔离
 class UserRepository {
   final DatabaseService _dbService = DatabaseService.instance;
+  final Ref? _ref; // 可选：用于访问 Riverpod providers
 
-  /// 获取当前用户（从数据库）
+  UserRepository([this._ref]);
+
+  /// 获取当前用户 ID（从 Riverpod providers）
+  int? get _currentUserId {
+    try {
+      if (_ref == null) return null;
+      final currentUser = _ref.read(currentUserNotifierProvider);
+      return currentUser != null ? int.tryParse(currentUser.userId) : null;
+    } catch (e) {
+      logService.error('获取当前用户ID失败', error: e);
+      return null;
+    }
+  }
+
+  /// 获取当前用户（从数据库，按账户隔离）
   Future<UserModel?> getCurrentUser() async {
     try {
-      // 获取第一个活跃用户
-      final activeUsers = await _dbService.userDao.getActiveUsers(limit: 1);
-      if (activeUsers.isEmpty) {
-        logService.info('数据库中没有用户数据');
+      final userId = _currentUserId;
+      if (userId == null) {
+        logService.debug('UserRepository.getCurrentUser: 未登录，返回null');
         return null;
       }
 
-      final user = activeUsers.first;
+      final user = await _dbService.userDao.getUserById(userId);
+      if (user == null) {
+        logService.info('数据库中未找到当前用户: userId=$userId');
+        return null;
+      }
+
       return _convertToUserModel(user);
     } catch (e, stackTrace) {
       logService.error('获取当前用户失败', error: e, stackTrace: stackTrace);
@@ -124,15 +147,19 @@ class UserRepository {
     }
   }
 
-  /// 更新用户资料
+  /// 更新当前用户资料（按账户隔离）
   Future<void> updateProfile({String? nickname, String? avatarUrl}) async {
     try {
-      final activeUsers = await _dbService.userDao.getActiveUsers(limit: 1);
-      if (activeUsers.isEmpty) {
-        throw Exception('没有可更新的用户');
+      final userId = _currentUserId;
+      if (userId == null) {
+        throw Exception('未登录，无法更新用户资料');
       }
 
-      final userId = activeUsers.first.id;
+      // 验证用户存在
+      final existingUser = await _dbService.userDao.getUserById(userId);
+      if (existingUser == null) {
+        throw Exception('用户不存在: userId=$userId');
+      }
 
       await _dbService.userDao.updateUser(
         userId,
@@ -205,6 +232,7 @@ class UserRepository {
   UserModel _convertToUserModel(User user) {
     return UserModel(
       userId: user.id.toString(),
+      dbId: user.id, // 数据库主键作为 dbId
       phone: user.phone,
       nickname: user.nickname ?? 'K线用户',
       avatarUrl: user.avatar ?? '',
@@ -276,15 +304,13 @@ class UserRepository {
     }
   }
 
-  /// 删除当前用户账户（完整删除所有相关数据）
+  /// 删除当前用户账户（按账户隔离）
   Future<void> deleteAccount() async {
     try {
-      final activeUsers = await _dbService.userDao.getActiveUsers(limit: 1);
-      if (activeUsers.isEmpty) {
-        throw Exception('没有可删除的用户');
+      final userId = _currentUserId;
+      if (userId == null) {
+        throw Exception('未登录，无法删除账户');
       }
-
-      final userId = activeUsers.first.id;
 
       await _dbService.userDao.deleteUser(userId);
 
