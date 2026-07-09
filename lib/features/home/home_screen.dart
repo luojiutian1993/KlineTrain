@@ -231,14 +231,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: _StatItem(
                     label: '盈利次数',
                     value: '${summary.winCount}',
-                    color: winColor,
+                    // 黑色，与其他字段一致
                   ),
                 ),
                 Expanded(
                   child: _StatItem(
                     label: '成功率',
                     value: '${summary.winRate.toStringAsFixed(1)}%',
-                    color: winColor,
+                    // 黑色，与其他字段一致
                   ),
                 ),
               ],
@@ -250,14 +250,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: _StatItem(
                     label: '最大盈利',
                     value: '+${_formatCurrency(summary.maxProfit)}',
-                    color: Colors.green,
+                    color: summary.maxProfit > 0 ? Colors.red : Colors.black,
                   ),
                 ),
                 Expanded(
                   child: _StatItem(
                     label: '最大亏损',
                     value: '-${_formatCurrency(summary.maxLoss)}',
-                    color: Colors.red,
+                    color: summary.maxLoss > 0 ? Colors.green : Colors.black,
                   ),
                 ),
                 Expanded(

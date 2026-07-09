@@ -28,6 +28,7 @@ import 'package:kline_trainer/data/repositories/index_data_cache_manager.dart';
 import 'package:kline_trainer/data/repositories/stock_filter_repository.dart';
 import 'package:kline_trainer/data/models/stock_filter_result_model.dart';
 import 'package:kline_trainer/core/enums/stock_filter_condition.dart';
+import 'package:kline_trainer/providers/asset_summary_provider.dart';
 import 'package:kline_trainer/features/battle/models/battle_entry_scenario.dart';
 import 'package:kline_trainer/features/battle/services/stock_candidate_pool_service.dart';
 import 'package:kline_trainer/features/battle/services/performance_monitor_service.dart';
@@ -775,6 +776,7 @@ class Battle extends _$Battle {
     }
 
     // 数据可用，先切换 UI 状态
+    // [修复] 换股时保留账户余额和累计盈亏，只清空交易相关状态
     state = state.copyWith(
       currentSymbol: next.symbol,
       currentSymbolName: next.symbolName ?? next.symbol,
@@ -782,8 +784,9 @@ class Battle extends _$Battle {
       tradePoints: const [],
       positionQuantity: 0.0,
       positionCost: 0.0,
-      totalProfitLoss: 0.0,
-      accountBalance: state.initialBalance,
+      // 移除这两行显式赋值，保留原值
+      // totalProfitLoss: 0.0,  // [修复] 不重置，保留累计盈亏
+      // accountBalance: state.initialBalance,  // [修复] 不重置，保留账户余额
       isFinalized: false,
       isReplayMode: false,
     );
@@ -838,6 +841,9 @@ class Battle extends _$Battle {
 
       // 设置场景标识
       state = state.copyWith(entryScenario: BattleEntryScenario.directEntry);
+
+      // [修复] 加载上一笔训练的资产数据作为初始余额
+      await _loadLastSessionBalance();
 
       // 先构建候选池(容量下限 5)
       final pool = StockCandidatePoolService.instance;
@@ -1280,6 +1286,9 @@ class Battle extends _$Battle {
     logService.debug('📦 [BattleProvider] 训练记录已同步到缓存');
 
     TrainingNotifier.instance.notifyTrainingSaved();
+
+    // [修复] 通知资产摘要刷新，确保首页数据同步
+    ref.read(assetSummaryProvider.notifier).refresh();
 
     await loadReplayMode(sessionId);
     return sessionId;
@@ -1972,6 +1981,33 @@ class Battle extends _$Battle {
 
   void reset() {
     state = const BattleState();
+  }
+
+  /// [修复] 加载上一笔训练的资产数据作为初始余额
+  Future<void> _loadLastSessionBalance() async {
+    try {
+      final currentUser = ref.read(currentUserNotifierProvider);
+      if (currentUser == null || currentUser.dbId == null) {
+        return;
+      }
+
+      final dbService = DatabaseService.instance;
+      final latestSession =
+          await dbService.trainingDao.getLatestSession(currentUser.dbId!);
+
+      if (latestSession != null) {
+        logService.debug(
+            '🔵 [_loadLastSessionBalance] 加载上一笔训练余额: ${latestSession.currentCapital}');
+        state = state.copyWith(
+          accountBalance: latestSession.currentCapital,
+          initialBalance: latestSession.currentCapital,
+        );
+      } else {
+        logService.debug('🔵 [_loadLastSessionBalance] 无历史训练，使用默认余额');
+      }
+    } catch (e) {
+      logService.debug('⚠️ [_loadLastSessionBalance] 加载失败: $e');
+    }
   }
 
   // 通用显示数据获取方法（日线专用）

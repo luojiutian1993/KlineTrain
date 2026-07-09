@@ -200,6 +200,10 @@ class TrainingDao extends DatabaseAccessor<AppDatabase>
     int totalWinCount = 0;
     Set<String> tradeDaysSet = {};
 
+    // [修复] 最大盈利/亏损：从单笔训练中取最大/最小值
+    double maxProfit = 0.0;
+    double maxLoss = 0.0;
+
     for (final session in sessions) {
       totalInitialCapital += session.initialCapital;
       totalCurrentCapital += session.currentCapital;
@@ -209,6 +213,15 @@ class TrainingDao extends DatabaseAccessor<AppDatabase>
       totalMaxDrawdown = totalMaxDrawdown < session.maxDrawdown
           ? session.maxDrawdown
           : totalMaxDrawdown;
+
+      // [修复] 计算单笔最大盈利/亏损
+      final profit = session.totalProfit ?? 0;
+      if (profit > maxProfit) {
+        maxProfit = profit;
+      }
+      if (profit < maxLoss) {
+        maxLoss = profit;
+      }
 
       final start = DateTime(
         session.startDate.year,
@@ -250,8 +263,9 @@ class TrainingDao extends DatabaseAccessor<AppDatabase>
       'totalTradeDays': tradeDaysSet.length,
       'winCount': totalWinCount,
       'winRate': winRate,
-      'maxProfit': totalProfit > 0 ? totalProfit : 0.0,
-      'maxLoss': totalProfit < 0 ? totalProfit.abs() : 0.0,
+      // [修复] 使用单笔计算的最大盈利/亏损
+      'maxProfit': maxProfit,
+      'maxLoss': maxLoss,
       'maxDrawdown': totalMaxDrawdown,
       'avgDrawdown':
           totalMaxDrawdown / (sessions.length > 0 ? sessions.length : 1),

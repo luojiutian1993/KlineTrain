@@ -22,7 +22,7 @@ enum MemberLevel {
 @JsonSerializable()
 class UserModel {
   final String userId;
-  final int? dbId;  // 数据库主键，用于关联查询
+  final int? dbId; // 数据库主键，用于关联查询
   final String phone;
   final String nickname;
   final String avatarUrl;
@@ -37,7 +37,7 @@ class UserModel {
 
   UserModel({
     required this.userId,
-    this.dbId,  // 可空，新增字段
+    this.dbId, // 可空，新增字段
     required this.phone,
     this.nickname = '',
     this.avatarUrl = '',
