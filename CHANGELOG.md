@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.2.0] - 2026-06-14
+
+### Added
+- feat(user): 重构用户模块，新增用户模型和Repository
+- feat(auth): 重构AuthProvider认证提供者
+- feat(mine): 新增我的页面功能说明和技术方案文档
+- feat(mine): 新增我的页面需求文档和测试计划
+- feat(mine): 新增我的页面完整功能说明
+
+### Changed
+- refactor(models): 更新UserModel
+- refactor(providers): 更新AuthProvider, AssetSummaryProvider等
+- refactor(screens): 更新LoginScreen, RegisterScreen等
+- refactor(battle): 更新BattleTradingService
+
 ## [14.1.0] - 2026-06-14
 
 ### Added
