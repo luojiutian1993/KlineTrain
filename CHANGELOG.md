@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.1.0] - 2026-06-14
+
+### Added
+- feat(sector): 新增板块服务(SectorService)
+- feat(sector): 新增板块页面(SectorPage, SectorDetailPage)
+- feat(sector): 新增板块相关组件(HotSectorCard, HotStockWidgets等)
+- feat(providers): 新增SectorProviders
+- feat(docs): 新增板块页面功能说明和技术方案文档
+
+### Changed
+- refactor(database): 新增SectorCacheTable
+- refactor(main): 更新MainTabPage集成板块页面
+
 ## [14.0.0] - 2026-06-14
 
 ### Added
