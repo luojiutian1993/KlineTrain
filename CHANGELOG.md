@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.3.0] - 2026-06-14
+
+### Added
+- feat(home): 新增首页数据一体化功能说明文档
+- feat(home): 新增首页数据一体化技术方案文档
+- feat(home): 新增首页数据一体化需求文档
+- feat(docs): 更新交易页面文档
+
+### Changed
+- refactor(dao): 更新TrainingDao
+- refactor(models): 更新UserModel
+- refactor(providers): 更新AssetSummaryProvider, RecentTradesProvider
+- refactor(screens): 更新HomeScreen
+
 ## [14.2.0] - 2026-06-14
 
 ### Added
