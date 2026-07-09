@@ -14,6 +14,7 @@ import 'package:kline_trainer/features/home/home_screen.dart';
 import 'package:kline_trainer/features/battle/battle_screen.dart';
 import 'package:kline_trainer/features/records/records_screen.dart';
 import 'package:kline_trainer/features/mine/mine_screen.dart';
+import 'package:kline_trainer/features/sector/sector_page.dart';
 
 class MainTabPage extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -36,17 +37,28 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    // REQ-059: 板块导航新增，旧索引迁移映射
+    // 旧: 首页=0, 实战=1, 记录=2, 我的=3
+    // 新: 首页=0, 板块=1, 实战=2, 记录=3, 我的=4
+    _currentIndex = _mapOldIndexToNew(widget.initialIndex);
     logService.debug(
-        '🟡 [MainTabPage] initState, initialIndex=$_currentIndex, battleParams=${widget.battleParams}');
-    if (widget.battleParams != null && _currentIndex != 1) {
-      logService.debug('🟡 [MainTabPage] battleParams存在但index不是1，强制切换到1');
-      _currentIndex = 1;
+        '🟡 [MainTabPage] initState, initialIndex=$_currentIndex (mapped from ${widget.initialIndex}), battleParams=${widget.battleParams}');
+    // REQ-059: 实战页索引从 1 → 2
+    if (widget.battleParams != null && _currentIndex != 2) {
+      logService.debug('🟡 [MainTabPage] battleParams存在但index不是2，强制切换到2');
+      _currentIndex = 2;
     }
     logService.debug('🟡 [MainTabPage] 最终_currentIndex=$_currentIndex');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initAuth();
     });
+  }
+
+  /// REQ-059: 旧索引映射到新索引
+  int _mapOldIndexToNew(int oldIndex) {
+    if (oldIndex == 0) return 0; // 首页不变
+    if (oldIndex >= 1) return oldIndex + 1; // 其他 +1（实战1→2, 记录2→3, 我的3→4）
+    return 0; // 兜底
   }
 
   Future<void> _initAuth() async {
@@ -86,9 +98,10 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
           widget.battleParams?.isReplayMode !=
               oldWidget.battleParams?.isReplayMode;
       if (shouldSwitchToBattle) {
-        logService.debug('🟡 [MainTabPage] battleParams变化，强制切换到1');
+        logService.debug(
+            '🟡 [MainTabPage] battleParams变化，强制切换到2'); // REQ-059: 实战页索引 1→2
         setState(() {
-          _currentIndex = 1;
+          _currentIndex = 2; // REQ-059: 实战页索引 1→2
         });
       }
     }
@@ -124,6 +137,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
         index: _currentIndex,
         children: [
           const HomeScreen(),
+          const SectorPage(), // REQ-059: 新增板块页面
           _buildBattlePage(),
           const RecordsScreen(),
           const MineScreen(),
@@ -135,6 +149,11 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
           BottomNavigationBarItem(
             icon: Icon(Icons.home),
             label: '首页',
+          ),
+          // REQ-059: 新增板块 Tab（索引=1，在首页和实战之间）
+          BottomNavigationBarItem(
+            icon: Icon(Icons.pie_chart_outline),
+            label: '板块',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.bar_chart),

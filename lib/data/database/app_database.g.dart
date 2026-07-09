@@ -23437,6 +23437,627 @@ class PoolRandomCompanion extends UpdateCompanion<PoolRandomData> {
   }
 }
 
+class $SectorCacheTable extends SectorCache
+    with TableInfo<$SectorCacheTable, SectorCacheData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SectorCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _cacheKeyMeta =
+      const VerificationMeta('cacheKey');
+  @override
+  late final GeneratedColumn<String> cacheKey = GeneratedColumn<String>(
+      'cache_key', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _sectorCodeMeta =
+      const VerificationMeta('sectorCode');
+  @override
+  late final GeneratedColumn<String> sectorCode = GeneratedColumn<String>(
+      'sector_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sectorNameMeta =
+      const VerificationMeta('sectorName');
+  @override
+  late final GeneratedColumn<String> sectorName = GeneratedColumn<String>(
+      'sector_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _stockCountMeta =
+      const VerificationMeta('stockCount');
+  @override
+  late final GeneratedColumn<int> stockCount = GeneratedColumn<int>(
+      'stock_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _return1mMeta =
+      const VerificationMeta('return1m');
+  @override
+  late final GeneratedColumn<double> return1m = GeneratedColumn<double>(
+      'return1m', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _return3mMeta =
+      const VerificationMeta('return3m');
+  @override
+  late final GeneratedColumn<double> return3m = GeneratedColumn<double>(
+      'return3m', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _return6mMeta =
+      const VerificationMeta('return6m');
+  @override
+  late final GeneratedColumn<double> return6m = GeneratedColumn<double>(
+      'return6m', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _return1yMeta =
+      const VerificationMeta('return1y');
+  @override
+  late final GeneratedColumn<double> return1y = GeneratedColumn<double>(
+      'return1y', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _topStocksMeta =
+      const VerificationMeta('topStocks');
+  @override
+  late final GeneratedColumn<String> topStocks = GeneratedColumn<String>(
+      'top_stocks', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue:
+          Constant((DateTime.now().millisecondsSinceEpoch / 1000).round()));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        cacheKey,
+        sectorCode,
+        sectorName,
+        stockCount,
+        return1m,
+        return3m,
+        return6m,
+        return1y,
+        topStocks,
+        updatedAt,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sector_cache';
+  @override
+  VerificationContext validateIntegrity(Insertable<SectorCacheData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('cache_key')) {
+      context.handle(_cacheKeyMeta,
+          cacheKey.isAcceptableOrUnknown(data['cache_key']!, _cacheKeyMeta));
+    } else if (isInserting) {
+      context.missing(_cacheKeyMeta);
+    }
+    if (data.containsKey('sector_code')) {
+      context.handle(
+          _sectorCodeMeta,
+          sectorCode.isAcceptableOrUnknown(
+              data['sector_code']!, _sectorCodeMeta));
+    } else if (isInserting) {
+      context.missing(_sectorCodeMeta);
+    }
+    if (data.containsKey('sector_name')) {
+      context.handle(
+          _sectorNameMeta,
+          sectorName.isAcceptableOrUnknown(
+              data['sector_name']!, _sectorNameMeta));
+    } else if (isInserting) {
+      context.missing(_sectorNameMeta);
+    }
+    if (data.containsKey('stock_count')) {
+      context.handle(
+          _stockCountMeta,
+          stockCount.isAcceptableOrUnknown(
+              data['stock_count']!, _stockCountMeta));
+    }
+    if (data.containsKey('return1m')) {
+      context.handle(_return1mMeta,
+          return1m.isAcceptableOrUnknown(data['return1m']!, _return1mMeta));
+    }
+    if (data.containsKey('return3m')) {
+      context.handle(_return3mMeta,
+          return3m.isAcceptableOrUnknown(data['return3m']!, _return3mMeta));
+    }
+    if (data.containsKey('return6m')) {
+      context.handle(_return6mMeta,
+          return6m.isAcceptableOrUnknown(data['return6m']!, _return6mMeta));
+    }
+    if (data.containsKey('return1y')) {
+      context.handle(_return1yMeta,
+          return1y.isAcceptableOrUnknown(data['return1y']!, _return1yMeta));
+    }
+    if (data.containsKey('top_stocks')) {
+      context.handle(_topStocksMeta,
+          topStocks.isAcceptableOrUnknown(data['top_stocks']!, _topStocksMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SectorCacheData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SectorCacheData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      cacheKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cache_key'])!,
+      sectorCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sector_code'])!,
+      sectorName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sector_name'])!,
+      stockCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}stock_count'])!,
+      return1m: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}return1m']),
+      return3m: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}return3m']),
+      return6m: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}return6m']),
+      return1y: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}return1y']),
+      topStocks: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}top_stocks']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $SectorCacheTable createAlias(String alias) {
+    return $SectorCacheTable(attachedDatabase, alias);
+  }
+}
+
+class SectorCacheData extends DataClass implements Insertable<SectorCacheData> {
+  /// 主键 ID
+  final int id;
+
+  /// 缓存 Key（唯一索引）
+  /// 格式：sw1_{行业代码} 或 sw2_{行业代码}
+  final String cacheKey;
+
+  /// 板块代码（申万行业代码）
+  final String sectorCode;
+
+  /// 板块名称（中文，如"白酒"、"半导体"）
+  final String sectorName;
+
+  /// 成分股数量
+  final int stockCount;
+
+  /// 近1月等权收益率（历史快照，百分比，如 5.23 表示 5.23%）
+  final double? return1m;
+
+  /// 近3月等权收益率
+  final double? return3m;
+
+  /// 近6月等权收益率
+  final double? return6m;
+
+  /// 近1年等权收益率
+  final double? return1y;
+
+  /// Top 成分股 JSON（格式：[{"symbol":"SH600519","name":"贵州茅台","return":3.5},...]）
+  final String? topStocks;
+
+  /// 更新时间（Unix timestamp 秒）
+  final int updatedAt;
+
+  /// 创建时间（Unix timestamp 秒）
+  final int createdAt;
+  const SectorCacheData(
+      {required this.id,
+      required this.cacheKey,
+      required this.sectorCode,
+      required this.sectorName,
+      required this.stockCount,
+      this.return1m,
+      this.return3m,
+      this.return6m,
+      this.return1y,
+      this.topStocks,
+      required this.updatedAt,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['cache_key'] = Variable<String>(cacheKey);
+    map['sector_code'] = Variable<String>(sectorCode);
+    map['sector_name'] = Variable<String>(sectorName);
+    map['stock_count'] = Variable<int>(stockCount);
+    if (!nullToAbsent || return1m != null) {
+      map['return1m'] = Variable<double>(return1m);
+    }
+    if (!nullToAbsent || return3m != null) {
+      map['return3m'] = Variable<double>(return3m);
+    }
+    if (!nullToAbsent || return6m != null) {
+      map['return6m'] = Variable<double>(return6m);
+    }
+    if (!nullToAbsent || return1y != null) {
+      map['return1y'] = Variable<double>(return1y);
+    }
+    if (!nullToAbsent || topStocks != null) {
+      map['top_stocks'] = Variable<String>(topStocks);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  SectorCacheCompanion toCompanion(bool nullToAbsent) {
+    return SectorCacheCompanion(
+      id: Value(id),
+      cacheKey: Value(cacheKey),
+      sectorCode: Value(sectorCode),
+      sectorName: Value(sectorName),
+      stockCount: Value(stockCount),
+      return1m: return1m == null && nullToAbsent
+          ? const Value.absent()
+          : Value(return1m),
+      return3m: return3m == null && nullToAbsent
+          ? const Value.absent()
+          : Value(return3m),
+      return6m: return6m == null && nullToAbsent
+          ? const Value.absent()
+          : Value(return6m),
+      return1y: return1y == null && nullToAbsent
+          ? const Value.absent()
+          : Value(return1y),
+      topStocks: topStocks == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topStocks),
+      updatedAt: Value(updatedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SectorCacheData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SectorCacheData(
+      id: serializer.fromJson<int>(json['id']),
+      cacheKey: serializer.fromJson<String>(json['cacheKey']),
+      sectorCode: serializer.fromJson<String>(json['sectorCode']),
+      sectorName: serializer.fromJson<String>(json['sectorName']),
+      stockCount: serializer.fromJson<int>(json['stockCount']),
+      return1m: serializer.fromJson<double?>(json['return1m']),
+      return3m: serializer.fromJson<double?>(json['return3m']),
+      return6m: serializer.fromJson<double?>(json['return6m']),
+      return1y: serializer.fromJson<double?>(json['return1y']),
+      topStocks: serializer.fromJson<String?>(json['topStocks']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'cacheKey': serializer.toJson<String>(cacheKey),
+      'sectorCode': serializer.toJson<String>(sectorCode),
+      'sectorName': serializer.toJson<String>(sectorName),
+      'stockCount': serializer.toJson<int>(stockCount),
+      'return1m': serializer.toJson<double?>(return1m),
+      'return3m': serializer.toJson<double?>(return3m),
+      'return6m': serializer.toJson<double?>(return6m),
+      'return1y': serializer.toJson<double?>(return1y),
+      'topStocks': serializer.toJson<String?>(topStocks),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  SectorCacheData copyWith(
+          {int? id,
+          String? cacheKey,
+          String? sectorCode,
+          String? sectorName,
+          int? stockCount,
+          Value<double?> return1m = const Value.absent(),
+          Value<double?> return3m = const Value.absent(),
+          Value<double?> return6m = const Value.absent(),
+          Value<double?> return1y = const Value.absent(),
+          Value<String?> topStocks = const Value.absent(),
+          int? updatedAt,
+          int? createdAt}) =>
+      SectorCacheData(
+        id: id ?? this.id,
+        cacheKey: cacheKey ?? this.cacheKey,
+        sectorCode: sectorCode ?? this.sectorCode,
+        sectorName: sectorName ?? this.sectorName,
+        stockCount: stockCount ?? this.stockCount,
+        return1m: return1m.present ? return1m.value : this.return1m,
+        return3m: return3m.present ? return3m.value : this.return3m,
+        return6m: return6m.present ? return6m.value : this.return6m,
+        return1y: return1y.present ? return1y.value : this.return1y,
+        topStocks: topStocks.present ? topStocks.value : this.topStocks,
+        updatedAt: updatedAt ?? this.updatedAt,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  SectorCacheData copyWithCompanion(SectorCacheCompanion data) {
+    return SectorCacheData(
+      id: data.id.present ? data.id.value : this.id,
+      cacheKey: data.cacheKey.present ? data.cacheKey.value : this.cacheKey,
+      sectorCode:
+          data.sectorCode.present ? data.sectorCode.value : this.sectorCode,
+      sectorName:
+          data.sectorName.present ? data.sectorName.value : this.sectorName,
+      stockCount:
+          data.stockCount.present ? data.stockCount.value : this.stockCount,
+      return1m: data.return1m.present ? data.return1m.value : this.return1m,
+      return3m: data.return3m.present ? data.return3m.value : this.return3m,
+      return6m: data.return6m.present ? data.return6m.value : this.return6m,
+      return1y: data.return1y.present ? data.return1y.value : this.return1y,
+      topStocks: data.topStocks.present ? data.topStocks.value : this.topStocks,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SectorCacheData(')
+          ..write('id: $id, ')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('sectorCode: $sectorCode, ')
+          ..write('sectorName: $sectorName, ')
+          ..write('stockCount: $stockCount, ')
+          ..write('return1m: $return1m, ')
+          ..write('return3m: $return3m, ')
+          ..write('return6m: $return6m, ')
+          ..write('return1y: $return1y, ')
+          ..write('topStocks: $topStocks, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      cacheKey,
+      sectorCode,
+      sectorName,
+      stockCount,
+      return1m,
+      return3m,
+      return6m,
+      return1y,
+      topStocks,
+      updatedAt,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SectorCacheData &&
+          other.id == this.id &&
+          other.cacheKey == this.cacheKey &&
+          other.sectorCode == this.sectorCode &&
+          other.sectorName == this.sectorName &&
+          other.stockCount == this.stockCount &&
+          other.return1m == this.return1m &&
+          other.return3m == this.return3m &&
+          other.return6m == this.return6m &&
+          other.return1y == this.return1y &&
+          other.topStocks == this.topStocks &&
+          other.updatedAt == this.updatedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class SectorCacheCompanion extends UpdateCompanion<SectorCacheData> {
+  final Value<int> id;
+  final Value<String> cacheKey;
+  final Value<String> sectorCode;
+  final Value<String> sectorName;
+  final Value<int> stockCount;
+  final Value<double?> return1m;
+  final Value<double?> return3m;
+  final Value<double?> return6m;
+  final Value<double?> return1y;
+  final Value<String?> topStocks;
+  final Value<int> updatedAt;
+  final Value<int> createdAt;
+  const SectorCacheCompanion({
+    this.id = const Value.absent(),
+    this.cacheKey = const Value.absent(),
+    this.sectorCode = const Value.absent(),
+    this.sectorName = const Value.absent(),
+    this.stockCount = const Value.absent(),
+    this.return1m = const Value.absent(),
+    this.return3m = const Value.absent(),
+    this.return6m = const Value.absent(),
+    this.return1y = const Value.absent(),
+    this.topStocks = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  SectorCacheCompanion.insert({
+    this.id = const Value.absent(),
+    required String cacheKey,
+    required String sectorCode,
+    required String sectorName,
+    this.stockCount = const Value.absent(),
+    this.return1m = const Value.absent(),
+    this.return3m = const Value.absent(),
+    this.return6m = const Value.absent(),
+    this.return1y = const Value.absent(),
+    this.topStocks = const Value.absent(),
+    required int updatedAt,
+    this.createdAt = const Value.absent(),
+  })  : cacheKey = Value(cacheKey),
+        sectorCode = Value(sectorCode),
+        sectorName = Value(sectorName),
+        updatedAt = Value(updatedAt);
+  static Insertable<SectorCacheData> custom({
+    Expression<int>? id,
+    Expression<String>? cacheKey,
+    Expression<String>? sectorCode,
+    Expression<String>? sectorName,
+    Expression<int>? stockCount,
+    Expression<double>? return1m,
+    Expression<double>? return3m,
+    Expression<double>? return6m,
+    Expression<double>? return1y,
+    Expression<String>? topStocks,
+    Expression<int>? updatedAt,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (cacheKey != null) 'cache_key': cacheKey,
+      if (sectorCode != null) 'sector_code': sectorCode,
+      if (sectorName != null) 'sector_name': sectorName,
+      if (stockCount != null) 'stock_count': stockCount,
+      if (return1m != null) 'return1m': return1m,
+      if (return3m != null) 'return3m': return3m,
+      if (return6m != null) 'return6m': return6m,
+      if (return1y != null) 'return1y': return1y,
+      if (topStocks != null) 'top_stocks': topStocks,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  SectorCacheCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? cacheKey,
+      Value<String>? sectorCode,
+      Value<String>? sectorName,
+      Value<int>? stockCount,
+      Value<double?>? return1m,
+      Value<double?>? return3m,
+      Value<double?>? return6m,
+      Value<double?>? return1y,
+      Value<String?>? topStocks,
+      Value<int>? updatedAt,
+      Value<int>? createdAt}) {
+    return SectorCacheCompanion(
+      id: id ?? this.id,
+      cacheKey: cacheKey ?? this.cacheKey,
+      sectorCode: sectorCode ?? this.sectorCode,
+      sectorName: sectorName ?? this.sectorName,
+      stockCount: stockCount ?? this.stockCount,
+      return1m: return1m ?? this.return1m,
+      return3m: return3m ?? this.return3m,
+      return6m: return6m ?? this.return6m,
+      return1y: return1y ?? this.return1y,
+      topStocks: topStocks ?? this.topStocks,
+      updatedAt: updatedAt ?? this.updatedAt,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (cacheKey.present) {
+      map['cache_key'] = Variable<String>(cacheKey.value);
+    }
+    if (sectorCode.present) {
+      map['sector_code'] = Variable<String>(sectorCode.value);
+    }
+    if (sectorName.present) {
+      map['sector_name'] = Variable<String>(sectorName.value);
+    }
+    if (stockCount.present) {
+      map['stock_count'] = Variable<int>(stockCount.value);
+    }
+    if (return1m.present) {
+      map['return1m'] = Variable<double>(return1m.value);
+    }
+    if (return3m.present) {
+      map['return3m'] = Variable<double>(return3m.value);
+    }
+    if (return6m.present) {
+      map['return6m'] = Variable<double>(return6m.value);
+    }
+    if (return1y.present) {
+      map['return1y'] = Variable<double>(return1y.value);
+    }
+    if (topStocks.present) {
+      map['top_stocks'] = Variable<String>(topStocks.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SectorCacheCompanion(')
+          ..write('id: $id, ')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('sectorCode: $sectorCode, ')
+          ..write('sectorName: $sectorName, ')
+          ..write('stockCount: $stockCount, ')
+          ..write('return1m: $return1m, ')
+          ..write('return3m: $return3m, ')
+          ..write('return6m: $return6m, ')
+          ..write('return1y: $return1y, ')
+          ..write('topStocks: $topStocks, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -23492,6 +24113,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PoolUpTrendTable poolUpTrend = $PoolUpTrendTable(this);
   late final $PoolDownTrendTable poolDownTrend = $PoolDownTrendTable(this);
   late final $PoolRandomTable poolRandom = $PoolRandomTable(this);
+  late final $SectorCacheTable sectorCache = $SectorCacheTable(this);
   late final UserDao userDao = UserDao(this as AppDatabase);
   late final KlineDao klineDao = KlineDao(this as AppDatabase);
   late final MarketDao marketDao = MarketDao(this as AppDatabase);
@@ -23545,7 +24167,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         poolVolumePriceUp,
         poolUpTrend,
         poolDownTrend,
-        poolRandom
+        poolRandom,
+        sectorCache
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -36986,6 +37609,278 @@ typedef $$PoolRandomTableProcessedTableManager = ProcessedTableManager<
     ),
     PoolRandomData,
     PrefetchHooks Function()>;
+typedef $$SectorCacheTableCreateCompanionBuilder = SectorCacheCompanion
+    Function({
+  Value<int> id,
+  required String cacheKey,
+  required String sectorCode,
+  required String sectorName,
+  Value<int> stockCount,
+  Value<double?> return1m,
+  Value<double?> return3m,
+  Value<double?> return6m,
+  Value<double?> return1y,
+  Value<String?> topStocks,
+  required int updatedAt,
+  Value<int> createdAt,
+});
+typedef $$SectorCacheTableUpdateCompanionBuilder = SectorCacheCompanion
+    Function({
+  Value<int> id,
+  Value<String> cacheKey,
+  Value<String> sectorCode,
+  Value<String> sectorName,
+  Value<int> stockCount,
+  Value<double?> return1m,
+  Value<double?> return3m,
+  Value<double?> return6m,
+  Value<double?> return1y,
+  Value<String?> topStocks,
+  Value<int> updatedAt,
+  Value<int> createdAt,
+});
+
+class $$SectorCacheTableFilterComposer
+    extends Composer<_$AppDatabase, $SectorCacheTable> {
+  $$SectorCacheTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cacheKey => $composableBuilder(
+      column: $table.cacheKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sectorCode => $composableBuilder(
+      column: $table.sectorCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sectorName => $composableBuilder(
+      column: $table.sectorName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get stockCount => $composableBuilder(
+      column: $table.stockCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get return1m => $composableBuilder(
+      column: $table.return1m, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get return3m => $composableBuilder(
+      column: $table.return3m, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get return6m => $composableBuilder(
+      column: $table.return6m, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get return1y => $composableBuilder(
+      column: $table.return1y, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get topStocks => $composableBuilder(
+      column: $table.topStocks, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SectorCacheTableOrderingComposer
+    extends Composer<_$AppDatabase, $SectorCacheTable> {
+  $$SectorCacheTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cacheKey => $composableBuilder(
+      column: $table.cacheKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sectorCode => $composableBuilder(
+      column: $table.sectorCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sectorName => $composableBuilder(
+      column: $table.sectorName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get stockCount => $composableBuilder(
+      column: $table.stockCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get return1m => $composableBuilder(
+      column: $table.return1m, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get return3m => $composableBuilder(
+      column: $table.return3m, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get return6m => $composableBuilder(
+      column: $table.return6m, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get return1y => $composableBuilder(
+      column: $table.return1y, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get topStocks => $composableBuilder(
+      column: $table.topStocks, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SectorCacheTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SectorCacheTable> {
+  $$SectorCacheTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get cacheKey =>
+      $composableBuilder(column: $table.cacheKey, builder: (column) => column);
+
+  GeneratedColumn<String> get sectorCode => $composableBuilder(
+      column: $table.sectorCode, builder: (column) => column);
+
+  GeneratedColumn<String> get sectorName => $composableBuilder(
+      column: $table.sectorName, builder: (column) => column);
+
+  GeneratedColumn<int> get stockCount => $composableBuilder(
+      column: $table.stockCount, builder: (column) => column);
+
+  GeneratedColumn<double> get return1m =>
+      $composableBuilder(column: $table.return1m, builder: (column) => column);
+
+  GeneratedColumn<double> get return3m =>
+      $composableBuilder(column: $table.return3m, builder: (column) => column);
+
+  GeneratedColumn<double> get return6m =>
+      $composableBuilder(column: $table.return6m, builder: (column) => column);
+
+  GeneratedColumn<double> get return1y =>
+      $composableBuilder(column: $table.return1y, builder: (column) => column);
+
+  GeneratedColumn<String> get topStocks =>
+      $composableBuilder(column: $table.topStocks, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SectorCacheTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SectorCacheTable,
+    SectorCacheData,
+    $$SectorCacheTableFilterComposer,
+    $$SectorCacheTableOrderingComposer,
+    $$SectorCacheTableAnnotationComposer,
+    $$SectorCacheTableCreateCompanionBuilder,
+    $$SectorCacheTableUpdateCompanionBuilder,
+    (
+      SectorCacheData,
+      BaseReferences<_$AppDatabase, $SectorCacheTable, SectorCacheData>
+    ),
+    SectorCacheData,
+    PrefetchHooks Function()> {
+  $$SectorCacheTableTableManager(_$AppDatabase db, $SectorCacheTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SectorCacheTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SectorCacheTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SectorCacheTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> cacheKey = const Value.absent(),
+            Value<String> sectorCode = const Value.absent(),
+            Value<String> sectorName = const Value.absent(),
+            Value<int> stockCount = const Value.absent(),
+            Value<double?> return1m = const Value.absent(),
+            Value<double?> return3m = const Value.absent(),
+            Value<double?> return6m = const Value.absent(),
+            Value<double?> return1y = const Value.absent(),
+            Value<String?> topStocks = const Value.absent(),
+            Value<int> updatedAt = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+          }) =>
+              SectorCacheCompanion(
+            id: id,
+            cacheKey: cacheKey,
+            sectorCode: sectorCode,
+            sectorName: sectorName,
+            stockCount: stockCount,
+            return1m: return1m,
+            return3m: return3m,
+            return6m: return6m,
+            return1y: return1y,
+            topStocks: topStocks,
+            updatedAt: updatedAt,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String cacheKey,
+            required String sectorCode,
+            required String sectorName,
+            Value<int> stockCount = const Value.absent(),
+            Value<double?> return1m = const Value.absent(),
+            Value<double?> return3m = const Value.absent(),
+            Value<double?> return6m = const Value.absent(),
+            Value<double?> return1y = const Value.absent(),
+            Value<String?> topStocks = const Value.absent(),
+            required int updatedAt,
+            Value<int> createdAt = const Value.absent(),
+          }) =>
+              SectorCacheCompanion.insert(
+            id: id,
+            cacheKey: cacheKey,
+            sectorCode: sectorCode,
+            sectorName: sectorName,
+            stockCount: stockCount,
+            return1m: return1m,
+            return3m: return3m,
+            return6m: return6m,
+            return1y: return1y,
+            topStocks: topStocks,
+            updatedAt: updatedAt,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SectorCacheTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SectorCacheTable,
+    SectorCacheData,
+    $$SectorCacheTableFilterComposer,
+    $$SectorCacheTableOrderingComposer,
+    $$SectorCacheTableAnnotationComposer,
+    $$SectorCacheTableCreateCompanionBuilder,
+    $$SectorCacheTableUpdateCompanionBuilder,
+    (
+      SectorCacheData,
+      BaseReferences<_$AppDatabase, $SectorCacheTable, SectorCacheData>
+    ),
+    SectorCacheData,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -37070,4 +37965,6 @@ class $AppDatabaseManager {
       $$PoolDownTrendTableTableManager(_db, _db.poolDownTrend);
   $$PoolRandomTableTableManager get poolRandom =>
       $$PoolRandomTableTableManager(_db, _db.poolRandom);
+  $$SectorCacheTableTableManager get sectorCache =>
+      $$SectorCacheTableTableManager(_db, _db.sectorCache);
 }

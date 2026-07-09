@@ -20,3 +20,4 @@ export 'daily_stock_stats_table.dart';
 export 'holidays_table.dart';
 export 'index_data_table.dart';
 export 'pool_tables.dart';
+export 'sector_cache_table.dart';

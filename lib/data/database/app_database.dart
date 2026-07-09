@@ -53,6 +53,8 @@ part 'app_database.g.dart';
     PoolUpTrend,
     PoolDownTrend,
     PoolRandom,
+    // REQ-059: 板块缓存表
+    SectorCache,
   ],
   daos: [
     UserDao,
@@ -70,7 +72,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,6 +158,12 @@ class AppDatabase extends _$AppDatabase {
             // 推断 listing_date（首次启动时从 K 线数据的最早交易日填充）
             await _initializeListingDates();
             logService.debug('🔧 [Migration] listing_date 字段初始化完成');
+          }
+          // REQ-059: v8 → v9 新增 sector_cache 表
+          if (from < 9) {
+            logService.debug('🔧 [Migration] v8→v9: 新增 sector_cache 表');
+            await m.createTable(sectorCache);
+            logService.debug('🔧 [Migration] sector_cache 表创建完成');
           }
           logService.debug('✅ [Migration] onUpgrade: 完成');
         },
