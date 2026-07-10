@@ -9,6 +9,15 @@ import 'package:kline_trainer/theme/app_theme.dart';
 class StockInfoBar extends ConsumerWidget {
   const StockInfoBar({super.key});
 
+  /// 格式化股票代码：去除市场后缀(.XSHG/.XSHE)，保留6位数字
+  /// 例如：000001.XSHG -> 000001, 000021.XSHE -> 000021
+  String _formatSymbol(String symbol) {
+    if (symbol.contains('.')) {
+      return symbol.split('.')[0];
+    }
+    return symbol;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(battleProvider);
@@ -59,7 +68,7 @@ class StockInfoBar extends ConsumerWidget {
               ),
               SizedBox(width: isCompact ? 6 : (isNarrow ? 8 : 10)),
               Text(
-                state.currentSymbol,
+                _formatSymbol(state.currentSymbol),
                 style: BattleTypography.stockCode,
               ),
             ],
@@ -68,7 +77,8 @@ class StockInfoBar extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildPriceSection(basePrice, priceLabel, change, changePercent, isUp, isCompact),
+              _buildPriceSection(basePrice, priceLabel, change, changePercent,
+                  isUp, isCompact),
               SizedBox(width: fieldGap),
               _buildHighLowSection(currentData, state.phase, isCompact),
               SizedBox(width: fieldGap),
@@ -99,55 +109,56 @@ class StockInfoBar extends ConsumerWidget {
       children: [
         Row(
           children: [
-          Text(
-            price > 0 ? price.toStringAsFixed(2) : '--',
-            style: BattleTypography.displayPrice.copyWith(color: color),
-          ),
-          SizedBox(width: labelGap),
-          Text(label, style: BattleTypography.label),
-        ],
+            Text(
+              price > 0 ? price.toStringAsFixed(2) : '--',
+              style: BattleTypography.displayPrice.copyWith(color: color),
+            ),
+            SizedBox(width: labelGap),
+            Text(label, style: BattleTypography.label),
+          ],
         ),
         SizedBox(height: lineGap),
         Row(
           children: [
-          Text(
-            change != double.infinity
-                ? '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}'
-                : '--',
-            style: BattleTypography.change.copyWith(color: color),
-          ),
-          SizedBox(width: labelGap),
-          Text(
-            changePercent != double.infinity
-                ? '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(2)}%'
-                : '--',
-            style: BattleTypography.changePct.copyWith(color: color),
-          ),
-        ],
+            Text(
+              change != double.infinity
+                  ? '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}'
+                  : '--',
+              style: BattleTypography.change.copyWith(color: color),
+            ),
+            SizedBox(width: labelGap),
+            Text(
+              changePercent != double.infinity
+                  ? '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(2)}%'
+                  : '--',
+              style: BattleTypography.changePct.copyWith(color: color),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildHighLowSection(KlineModel? currentData, TrainingPhase phase, bool isCompact) {
+  Widget _buildHighLowSection(
+      KlineModel? currentData, TrainingPhase phase, bool isCompact) {
     final lineGap = isCompact ? 3.0 : 4.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem('高',
-          phase == TrainingPhase.opening
-              ? '--'
-              : (currentData?.high.toStringAsFixed(2) ?? '--'),
-          isCompact
-        ),
+        _buildInfoItem(
+            '高',
+            phase == TrainingPhase.opening
+                ? '--'
+                : (currentData?.high.toStringAsFixed(2) ?? '--'),
+            isCompact),
         SizedBox(height: lineGap),
-        _buildInfoItem('低',
-          phase == TrainingPhase.opening
-              ? '--'
-              : (currentData?.low.toStringAsFixed(2) ?? '--'),
-          isCompact
-        ),
+        _buildInfoItem(
+            '低',
+            phase == TrainingPhase.opening
+                ? '--'
+                : (currentData?.low.toStringAsFixed(2) ?? '--'),
+            isCompact),
       ],
     );
   }
@@ -159,14 +170,15 @@ class StockInfoBar extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem('开', currentData?.open.toStringAsFixed(2) ?? '--', isCompact),
+        _buildInfoItem(
+            '开', currentData?.open.toStringAsFixed(2) ?? '--', isCompact),
         SizedBox(height: lineGap),
-        _buildInfoItem('换',
-          phase == TrainingPhase.opening
-              ? '--'
-              : '${currentData?.turnoverRate?.toStringAsFixed(2) ?? '--'}%',
-          isCompact
-        ),
+        _buildInfoItem(
+            '换',
+            phase == TrainingPhase.opening
+                ? '--'
+                : '${currentData?.turnoverRate?.toStringAsFixed(2) ?? '--'}%',
+            isCompact),
       ],
     );
   }
@@ -231,23 +243,23 @@ class StockInfoBar extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoItem('量',
-          phase == TrainingPhase.opening
-              ? '--'
-              : (currentData != null
-                  ? _formatVolume(currentData.volume)
-                  : '--'),
-          isCompact
-        ),
+        _buildInfoItem(
+            '量',
+            phase == TrainingPhase.opening
+                ? '--'
+                : (currentData != null
+                    ? _formatVolume(currentData.volume)
+                    : '--'),
+            isCompact),
         SizedBox(height: lineGap),
-        _buildInfoItem('额',
-          phase == TrainingPhase.opening
-              ? '--'
-              : (currentData != null
-                  ? _formatAmount(currentData.amount ?? 0)
-                  : '--'),
-          isCompact
-        ),
+        _buildInfoItem(
+            '额',
+            phase == TrainingPhase.opening
+                ? '--'
+                : (currentData != null
+                    ? _formatAmount(currentData.amount ?? 0)
+                    : '--'),
+            isCompact),
       ],
     );
   }

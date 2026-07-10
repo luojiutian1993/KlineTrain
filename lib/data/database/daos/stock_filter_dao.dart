@@ -769,25 +769,98 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
   }
 
   // ============================================================================
-  // 批量检查方法
+  // 批量计算收益率方法（优化版本）
+  // ============================================================================
+
+  /// 批量计算所有股票的 N 日收益率
+  /// 使用单条 SQL 查询，大幅提升性能
+  Future<Map<String, double>> batchCalculateReturns(
+    DateTime date,
+    int n, {
+    DateTime? startDate,
+    DateTime? endDate,
+    List<String>? marketCodes,
+  }) async {
+    final dateStr = _dateToString(date);
+    final effectiveStartDate =
+        startDate != null ? _dateToString(startDate) : '1990-01-01';
+    final effectiveEndDate = endDate != null ? _dateToString(endDate) : dateStr;
+
+    // 构建 marketCodes 过滤条件
+    String marketFilter = '';
+    if (marketCodes != null && marketCodes.isNotEmpty) {
+      final codes = marketCodes.map((c) => "'$c'").join(',');
+      marketFilter = "AND s.market_code IN ($codes)";
+    }
+
+    // 使用单条 SQL 批量计算所有股票的收益率
+    // 为每只股票获取最新价格和 N 天前价格，计算收益率
+    final results = await customSelect('''
+      WITH latest_prices AS (
+        SELECT 
+          symbol,
+          close,
+          trade_date,
+          ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY trade_date DESC) as rn
+        FROM kline_data k
+        WHERE period = 'day'
+          AND trade_date <= '$dateStr'
+          AND trade_date >= '$effectiveStartDate'
+          AND trade_date <= '$effectiveEndDate'
+      ),
+      current_prices AS (
+        SELECT symbol, close, trade_date
+        FROM latest_prices
+        WHERE rn = 1
+      ),
+      past_prices AS (
+        SELECT symbol, close as past_close, trade_date as past_date
+        FROM latest_prices
+        WHERE rn = $n
+      )
+      SELECT 
+        c.symbol,
+        CASE 
+          WHEN p.past_close > 0 THEN ((c.close / p.past_close) - 1) * 100
+          ELSE NULL
+        END as return_pct
+      FROM current_prices c
+      JOIN past_prices p ON c.symbol = p.symbol
+      JOIN symbols s ON c.symbol = s.symbol
+      WHERE s.enabled = 1 $marketFilter
+        AND p.past_close IS NOT NULL
+    ''').get();
+
+    final returns = <String, double>{};
+    for (final row in results) {
+      final symbol = row.data['symbol'] as String;
+      final returnVal = row.data['return_pct'];
+      if (returnVal != null) {
+        returns[symbol] = (returnVal as num).toDouble();
+      }
+    }
+
+    return returns;
+  }
+
+  // ============================================================================
+  // 批量检查方法（优化版本）
   // ============================================================================
 
   Future<List<String>> getReturn30dTop50(DateTime date,
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    logService.info('getReturn30dTop50 - 开始计算30日涨幅前50%');
+    logService.info('getReturn30dTop50 - 开始计算30日涨幅前50%（批量优化）');
 
-    final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
-    final returns = <String, double>{};
-
-    for (final symbol in allSymbols) {
-      final ret = await calculateReturnNDays(symbol.symbol, date, 30,
-          startDate: startDate, endDate: endDate);
-      if (ret != null) {
-        returns[symbol.symbol] = ret;
-      }
-    }
+    // 使用批量查询替代逐个查询
+    final returns = await batchCalculateReturns(
+      date,
+      30,
+      startDate: startDate,
+      endDate: endDate,
+      marketCodes: marketCodes,
+    );
 
     if (returns.isEmpty) {
       logService.warn('getReturn30dTop50 - 未找到符合条件的股票');
@@ -807,18 +880,16 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    logService.info('getReturn15dTop50 - 开始计算15日涨幅前50%');
+    logService.info('getReturn15dTop50 - 开始计算15日涨幅前50%（批量优化）');
 
-    final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
-    final returns = <String, double>{};
-
-    for (final symbol in allSymbols) {
-      final ret = await calculateReturnNDays(symbol.symbol, date, 15,
-          startDate: startDate, endDate: endDate);
-      if (ret != null) {
-        returns[symbol.symbol] = ret;
-      }
-    }
+    // 使用批量查询替代逐个查询
+    final returns = await batchCalculateReturns(
+      date,
+      15,
+      startDate: startDate,
+      endDate: endDate,
+      marketCodes: marketCodes,
+    );
 
     if (returns.isEmpty) {
       logService.warn('getReturn15dTop50 - 未找到符合条件的股票');
@@ -838,26 +909,25 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    logService.info('getLoss30dTop50 - 开始计算30日跌幅前50%');
+    logService.info('getLoss30dTop50 - 开始计算30日跌幅前50%（批量优化）');
 
-    final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
-    final losses = <String, double>{};
+    // 使用批量查询替代逐个查询，跌幅 = -涨幅
+    final returns = await batchCalculateReturns(
+      date,
+      30,
+      startDate: startDate,
+      endDate: endDate,
+      marketCodes: marketCodes,
+    );
 
-    for (final symbol in allSymbols) {
-      final ret = await calculateReturnNDays(symbol.symbol, date, 30,
-          startDate: startDate, endDate: endDate);
-      if (ret != null) {
-        losses[symbol.symbol] = -ret;
-      }
-    }
-
-    if (losses.isEmpty) {
+    if (returns.isEmpty) {
       logService.warn('getLoss30dTop50 - 未找到符合条件的股票');
       return [];
     }
 
-    final sorted = losses.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    // 跌幅前50% = 涨幅最小的50%（取负值排序）
+    final sorted = returns.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
     logService
@@ -869,26 +939,25 @@ class StockFilterDao extends DatabaseAccessor<AppDatabase>
       {DateTime? startDate,
       DateTime? endDate,
       List<String>? marketCodes}) async {
-    logService.info('getLoss15dTop50 - 开始计算15日跌幅前50%');
+    logService.info('getLoss15dTop50 - 开始计算15日跌幅前50%（批量优化）');
 
-    final allSymbols = await getActiveSymbols(marketCodes: marketCodes);
-    final losses = <String, double>{};
+    // 使用批量查询替代逐个查询，跌幅 = -涨幅
+    final returns = await batchCalculateReturns(
+      date,
+      15,
+      startDate: startDate,
+      endDate: endDate,
+      marketCodes: marketCodes,
+    );
 
-    for (final symbol in allSymbols) {
-      final ret = await calculateReturnNDays(symbol.symbol, date, 15,
-          startDate: startDate, endDate: endDate);
-      if (ret != null) {
-        losses[symbol.symbol] = -ret;
-      }
-    }
-
-    if (losses.isEmpty) {
+    if (returns.isEmpty) {
       logService.warn('getLoss15dTop50 - 未找到符合条件的股票');
       return [];
     }
 
-    final sorted = losses.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    // 跌幅前50% = 涨幅最小的50%（取负值排序）
+    final sorted = returns.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
 
     final cutoffIndex = (sorted.length * 0.5).ceil();
     logService

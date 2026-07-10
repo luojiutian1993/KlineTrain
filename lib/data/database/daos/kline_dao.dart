@@ -409,6 +409,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
   /// [count]: 返回数量（默认10）
   ///
   /// 使用 ORDER BY RANDOM() LIMIT N 在数据库层随机抽样
+  /// 通过 LEFT JOIN symbols 表获取股票名称
   Future<List<Map<String, String>>> getRandomSymbolsWithMinKlineData({
     int minDays = 210,
     int count = 10,
@@ -418,16 +419,17 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
 
     final query = customSelect(
       '''
-      SELECT DISTINCT symbol, market_code
-      FROM kline_data
-      WHERE period = 'day'
-      GROUP BY symbol, market_code
+      SELECT DISTINCT k.symbol, k.market_code, s.name
+      FROM kline_data k
+      LEFT JOIN symbols s ON k.symbol = s.symbol
+      WHERE k.period = 'day'
+      GROUP BY k.symbol, k.market_code
       HAVING COUNT(*) >= ?
       ORDER BY RANDOM()
       LIMIT ?
       ''',
       variables: [Variable.withInt(minDays), Variable.withInt(count)],
-      readsFrom: {klineData},
+      readsFrom: {klineData, symbols},
     );
 
     final results = await query.get();
@@ -439,6 +441,7 @@ class KlineDao extends DatabaseAccessor<AppDatabase> with _$KlineDaoMixin {
       return {
         'symbol': data['symbol']?.toString() ?? '',
         'marketCode': data['market_code']?.toString() ?? '',
+        'name': data['name']?.toString() ?? '',
       };
     }).toList();
 

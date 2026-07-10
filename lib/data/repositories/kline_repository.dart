@@ -431,4 +431,15 @@ class KlineRepository {
       return null;
     }
   }
+
+  /// 获取数据库中 K 线数据的最新日期
+  /// 用于避免 DateTime.now() 与数据日期不匹配的问题
+  Future<DateTime?> getLatestDate() async {
+    try {
+      final dbService = await _getDbService();
+      return await dbService.stockFilterDao.getLatestKlineDate();
+    } catch (e) {
+      return null;
+    }
+  }
 }

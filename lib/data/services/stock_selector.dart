@@ -101,10 +101,15 @@ class StockSelector {
     final indicatorPreloadDays =
         33; // 见 AppConstants (可考虑加 BattleConfig.indicatorPreloadDays)
 
+    // 使用数据库最新日期，而不是 DateTime.now()
+    // 避免数据日期范围与系统日期不匹配导致的问题
+    final dbLatestDate = await _repository.getLatestDate();
+    final now = dbLatestDate ?? DateTime.now();
+
     final estimatedCalendarDays =
         await _tradingDayCalculator.tradingDaysToCalendarDays(
       totalRequiredDays,
-      DateTime.now(),
+      now,
     );
 
     DateTime dataStartTime;
@@ -116,15 +121,14 @@ class StockSelector {
       );
       dataStartTime = startDate.subtract(Duration(days: totalCalendarDays));
     } else {
-      dataStartTime =
-          DateTime.now().subtract(Duration(days: estimatedCalendarDays));
+      dataStartTime = now.subtract(Duration(days: estimatedCalendarDays));
     }
 
     return await _repository.fetchKlineDataFromDbWithDateRange(
       symbol: symbol,
       period: 'day',
       startTime: dataStartTime,
-      endTime: DateTime.now(),
+      endTime: now,
     );
   }
 }

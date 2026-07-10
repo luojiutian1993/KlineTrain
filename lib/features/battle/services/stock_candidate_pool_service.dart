@@ -160,8 +160,12 @@ class StockCandidatePoolService {
       for (final row in stockMaps) {
         final symbol = row['symbol'] ?? '';
         final marketCode = row['marketCode'] ?? '';
+        final name = row['name'] ?? '';
         if (symbol.isEmpty) continue;
-        _pool.add(CandidateStock(symbol: symbol, marketCode: marketCode));
+        _pool.add(CandidateStock(
+            symbol: symbol,
+            marketCode: marketCode,
+            symbolName: name.isNotEmpty ? name : null));
       }
       logService.info('StockCandidatePool: 构建随机池 size=${_pool.length}');
     } catch (e) {
@@ -251,12 +255,15 @@ class StockCandidatePoolService {
         for (final row in stockMaps) {
           final symbol = row['symbol'] ?? '';
           final marketCode = row['marketCode'] ?? '';
+          final name = row['name'] ?? '';
           if (symbol.isEmpty) continue;
           // 避免重复添加
           if (!_pool.any((c) => c.symbol == symbol) &&
               !_preloadPool.any((c) => c.symbol == symbol)) {
-            _preloadPool
-                .add(CandidateStock(symbol: symbol, marketCode: marketCode));
+            _preloadPool.add(CandidateStock(
+                symbol: symbol,
+                marketCode: marketCode,
+                symbolName: name.isNotEmpty ? name : null));
           }
         }
         logService
@@ -356,6 +363,7 @@ class StockCandidatePoolService {
           .map((row) => CandidateStock(
                 symbol: row['symbol'] ?? '',
                 marketCode: row['marketCode'] ?? '',
+                symbolName: (row['name'] ?? '').isNotEmpty ? row['name'] : null,
               ))
           .where(
               (c) => c.symbol.isNotEmpty && !excludeSymbols.contains(c.symbol))
