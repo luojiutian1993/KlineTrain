@@ -72,7 +72,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10; // [BUG-FIX] 训练记录保存失败：增加 symbol_name 列
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -164,6 +164,14 @@ class AppDatabase extends _$AppDatabase {
             logService.debug('🔧 [Migration] v8→v9: 新增 sector_cache 表');
             await m.createTable(sectorCache);
             logService.debug('🔧 [Migration] sector_cache 表创建完成');
+          }
+          // [BUG-FIX] v9 → v10 新增 symbol_name 字段
+          // 解决训练完成弹窗换股/复盘时记录丢失的问题
+          if (from < 10) {
+            logService.debug(
+                '🔧 [Migration] v9→v10: 新增 training_sessions.symbol_name 字段');
+            await m.addColumn(trainingSessions, trainingSessions.symbolName);
+            logService.debug('🔧 [Migration] symbol_name 字段添加完成');
           }
           logService.debug('✅ [Migration] onUpgrade: 完成');
         },

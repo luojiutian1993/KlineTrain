@@ -30,21 +30,12 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
 
   final List<String> _indicators = ['成交量', 'MACD', 'KDJ', 'RSI', 'BOLL'];
 
-  String _getStockName(String symbol) {
-    final names = {
-      'SH600000': '浦发银行',
-      'SH600036': '招商银行',
-      'SH600519': '贵州茅台',
-      'SH601318': '中国平安',
-      'SZ300750': '宁德时代',
-      'SZ002594': '比亚迪',
-      'SH600016': '民生银行',
-      'SZ000858': '五粮液',
-      'SH601398': '工商银行',
-      'SH600585': '海螺水泥',
-      'SZ000021': '深科技',
-    };
-    return names[symbol] ?? symbol;
+  // [BUG-FIX] 移除硬编码股票名称映射，改为使用数据库中保存的 symbolName
+  String _getStockName(TrainingSession session) {
+    if (session.symbolName != null && session.symbolName!.isNotEmpty) {
+      return session.symbolName!;
+    }
+    return session.symbol.split('.').first;
   }
 
   void _updateVisibleRange() {
@@ -271,7 +262,7 @@ class _TrainingDetailScreenState extends ConsumerState<TrainingDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                _getStockName(session.symbol),
+                _getStockName(session),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,

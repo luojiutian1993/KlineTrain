@@ -297,17 +297,26 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
           actions: [
             TextButton(
               onPressed: () async {
+                logService.debug('🔵 [_showTrainingCompleteDialog] 点击了"换股"按钮');
                 Navigator.pop(context);
-                // [BUG-FIX] 换股前先保存训练记录，避免记录丢失
-                await ref
-                    .read(battleProvider.notifier)
-                    .saveTrainingRecordOnly();
-                ref.read(battleProvider.notifier).switchStock();
+                // 换股前先保存训练记录，避免记录丢失
+                try {
+                  await ref
+                      .read(battleProvider.notifier)
+                      .saveTrainingRecordOnly();
+                } catch (e) {
+                  logService.debug('🔴 [_showTrainingCompleteDialog] 保存失败: $e');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('保存训练记录失败: $e')),
+                  );
+                }
+                await ref.read(battleProvider.notifier).switchStock();
               },
               child: const Text('换股'),
             ),
             ElevatedButton(
               onPressed: () async {
+                logService.debug('🔵 [_showTrainingCompleteDialog] 点击了"复盘"按钮');
                 Navigator.pop(context);
                 await ref
                     .read(battleProvider.notifier)

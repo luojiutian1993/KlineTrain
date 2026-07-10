@@ -342,24 +342,23 @@ class IndexDataCacheManager {
         ? '$symbol|$period|$dateStr|$phase|$dataVersion'
         : '$symbol|$period|$dateStr|$phase';
 
-    logService.debug(
-        '🔍 [calculateAmplitude] symbol=$symbol, date=$dateStr, phase=$phase, dataVersion=$dataVersion, cacheKey=$cacheKey');
+    // [临时禁用] 点击"下一步"时产生大量日志，干扰调试
+    // logService.debug('🔍 [calculateAmplitude] symbol=$symbol, date=$dateStr, phase=$phase, dataVersion=$dataVersion, cacheKey=$cacheKey');
 
     if (_amplitudeCache.containsKey(cacheKey)) {
       final cached = _amplitudeCache.get(cacheKey);
-      logService.debug('🔍 [calculateAmplitude] ★★★ 缓存命中: $cached%');
+      // logService.debug('🔍 [calculateAmplitude] ★★★ 缓存命中: $cached%');
       return cached != null && !cached.isNaN ? cached : null;
     }
 
-    logService.debug('🔍 [calculateAmplitude] 缓存未命中，开始计算');
-    logService
-        .debug('🔍 [calculateAmplitude] _dataCache 大小: ${_dataCache.length}');
+    // logService.debug('🔍 [calculateAmplitude] 缓存未命中，开始计算');
+    // logService.debug('🔍 [calculateAmplitude] _dataCache 大小: ${_dataCache.length}');
 
     final todayData = await getIndexData(symbol, date, period);
-    logService.debug('🔍 [calculateAmplitude] todayData=$todayData');
+    // logService.debug('🔍 [calculateAmplitude] todayData=$todayData');
     if (todayData == null) {
       _amplitudeCache.put(cacheKey, double.nan);
-      logService.debug('🔍 [calculateAmplitude] todayData为null，返回null');
+      // logService.debug('🔍 [calculateAmplitude] todayData为null，返回null');
       return null;
     }
 
@@ -371,40 +370,36 @@ class IndexDataCacheManager {
       if (prevDateStr != null) {
         final prevDate = DateTime.parse(prevDateStr);
         final prevCacheKey = _generateCacheKey(symbol, period, prevDate);
-        logService.debug(
-            '🔍 [calculateAmplitude] 查找前一天缓存: $prevCacheKey, 缓存包含=${_dataCache.containsKey(prevCacheKey)}');
+        // logService.debug('🔍 [calculateAmplitude] 查找前一天缓存: $prevCacheKey, 缓存包含=${_dataCache.containsKey(prevCacheKey)}');
         if (_dataCache.containsKey(prevCacheKey)) {
           prevData = _dataCache[prevCacheKey];
         }
       }
       if (prevData == null) {
-        logService.debug('🔍 [calculateAmplitude] 前一天缓存未找到，查询数据库');
+        // logService.debug('🔍 [calculateAmplitude] 前一天缓存未找到，查询数据库');
         prevData = await _getPreviousIndexData(symbol, period, date);
       }
 
-      logService.debug('🔍 [calculateAmplitude] prevData=$prevData');
+      // logService.debug('🔍 [calculateAmplitude] prevData=$prevData');
       if (prevData == null || prevData.close == 0) {
         amplitude = 0.0;
-        logService.debug('🔍 [calculateAmplitude] prevData无效，返回0.0');
+        // logService.debug('🔍 [calculateAmplitude] prevData无效，返回0.0');
       } else {
         amplitude = (todayData.open - prevData.close) / prevData.close * 100;
-        logService.debug(
-            '🔍 [calculateAmplitude] 计算opening振幅: ($todayData.open - $prevData.close) / $prevData.close * 100 = $amplitude%');
+        // logService.debug('🔍 [calculateAmplitude] 计算opening振幅: ($todayData.open - $prevData.close) / $prevData.close * 100 = $amplitude%');
       }
     } else {
-      logService.debug(
-          '🔍 [calculateAmplitude] closing模式: open=${todayData.open}, close=${todayData.close}');
+      // logService.debug('🔍 [calculateAmplitude] closing模式: open=${todayData.open}, close=${todayData.close}');
       if (todayData.open == 0) {
         amplitude = 0.0;
       } else {
         amplitude = (todayData.close - todayData.open) / todayData.open * 100;
-        logService.debug(
-            '🔍 [calculateAmplitude] 计算closing振幅: ($todayData.close - $todayData.open) / $todayData.open * 100 = $amplitude%');
+        // logService.debug('🔍 [calculateAmplitude] 计算closing振幅: ($todayData.close - $todayData.open) / $todayData.open * 100 = $amplitude%');
       }
     }
 
     _amplitudeCache.put(cacheKey, amplitude);
-    logService.debug('🔍 [calculateAmplitude] 最终结果: $amplitude%');
+    // logService.debug('🔍 [calculateAmplitude] 最终结果: $amplitude%');
 
     return amplitude;
   }

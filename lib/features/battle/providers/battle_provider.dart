@@ -1080,6 +1080,11 @@ class Battle extends _$Battle {
 
       state = state.copyWith(
         isLoading: false,
+        // [BUG-FIX] 添加 currentSymbol 和 currentSymbolName，确保复盘页面显示正确的股票信息
+        currentSymbol: session.symbol,
+        currentSymbolName:
+            session.symbolName ?? session.symbol.split('.').first,
+        currentMarketCode: session.marketCode,
         // CR-004-Fix-Round4: 严格指向训练周期最后一天
         currentDayIndex: clampedTrainingEndIndex,
         // CR-004-Fix: 用 computeReplayIndices 的 initialStartIndex，与 defaultHistoryDays 对齐
@@ -1127,15 +1132,21 @@ class Battle extends _$Battle {
   /// 仅保存训练记录，不进入复盘页面
   /// 用于训练完成弹窗中点击"换股"按钮前保存记录
   Future<int> saveTrainingRecordOnly() async {
+    logService.debug('🔵 [saveTrainingRecordOnly] 开始执行');
+
     final dbService = DatabaseService.instance;
     final now = DateTime.now();
 
     // 从 AuthProvider 获取当前用户
     final currentUser = ref.read(currentUserNotifierProvider);
+    logService
+        .debug('🔵 [saveTrainingRecordOnly] currentUser: ${currentUser?.dbId}');
     if (currentUser == null || currentUser.dbId == null) {
+      logService.debug('🔴 [saveTrainingRecordOnly] 用户未登录，抛出异常');
       throw StateError('用户未登录，无法保存训练记录');
     }
     final userId = currentUser.dbId!;
+    logService.debug('🔵 [saveTrainingRecordOnly] userId: $userId');
 
     // CR-004-Fix-Round2: 防御性补清算
     // 场景：_handleTrainingEnd 中止于 race condition (e.g. isReplayMode 误判)
@@ -1175,10 +1186,14 @@ class Battle extends _$Battle {
     final conditionOrderTriggered =
         conditionOrders.where((o) => o.status == 'triggered').length;
 
+    logService.debug(
+        '🔵 [saveTrainingRecordOnly] 准备创建session: symbol=${state.currentSymbol}, symbolName=${state.currentSymbolName}');
     final sessionId = await dbService.trainingDao.createSession(
       TrainingSessionsCompanion.insert(
         userId: userId,
         symbol: state.currentSymbol,
+        // [BUG-FIX] 保存股票名称到数据库，避免记录页面硬编码问题
+        symbolName: Value(state.currentSymbolName),
         marketCode: state.currentMarketCode,
         period: 'day',
         // CR-004-Fix: 始终使用配置的训练周期天数 (150) 计算 startDate
@@ -1202,8 +1217,12 @@ class Battle extends _$Battle {
         createdAt: Value(now),
       ),
     );
+    logService
+        .debug('✅ [saveTrainingRecordOnly] session创建成功: sessionId=$sessionId');
 
     final tradeList = <Trade>[];
+    logService.debug(
+        '🔵 [saveTrainingRecordOnly] 开始保存交易记录: tradePoints.length=${state.tradePoints.length}');
     for (final point in state.tradePoints) {
       final tradeDateStr = DateFormat('yyyy-MM-dd').format(point.date);
       // CR-004-Fix-Round4: 清算 tradePoint 标记 triggerSource='system'
@@ -1287,11 +1306,14 @@ class Battle extends _$Battle {
     logService.debug('✅ [BattleProvider] 训练记录已保存: sessionId=$sessionId');
     logService.debug('📦 [BattleProvider] 训练记录已同步到缓存');
 
+    logService.debug('🔵 [saveTrainingRecordOnly] 通知 TrainingNotifier 刷新...');
     TrainingNotifier.instance.notifyTrainingSaved();
+    logService.debug('🔵 [saveTrainingRecordOnly] TrainingNotifier 通知完成');
 
     // [修复] 通知资产摘要刷新，确保首页数据同步
     ref.read(assetSummaryProvider.notifier).refresh();
 
+    logService.debug('✅ [saveTrainingRecordOnly] 返回 sessionId=$sessionId');
     return sessionId;
   }
 
@@ -2295,37 +2317,33 @@ class Battle extends _$Battle {
       return null;
     }
 
-    final currentDate = klineData[dayIndex].dateTime;
-    final phase = state.phase;
-    final version = dataVersion ?? state.currentSymbol;
-
-    logService.debug(
-        '🔍 [_fetchShanghaiAmplitude] currentDate=$currentDate, phase=$phase, dataVersion=$version');
+    // [临时禁用日志] 上证振幅计算日志过多，干扰调试
+    // final currentDate = klineData[dayIndex].dateTime;
+    // final phase = state.phase;
+    // final version = dataVersion ?? state.currentSymbol;
+    // logService.debug('🔍 [_fetchShanghaiAmplitude] currentDate=$currentDate, phase=$phase, dataVersion=$version');
 
     try {
       // B5-v3 修复：使用 getShanghaiIndexAmplitude 并传入 dataVersion
       // 确保股票切换时缓存正确失效
       final amplitude = await _indexCacheManager.getShanghaiIndexAmplitude(
-        currentDate,
-        phase: phase == TrainingPhase.opening ? 'opening' : 'closing',
-        dataVersion: version,
+        klineData[dayIndex].dateTime,
+        phase: state.phase == TrainingPhase.opening ? 'opening' : 'closing',
+        dataVersion: dataVersion ?? state.currentSymbol,
       );
-      logService
-          .debug('🔍 [_fetchShanghaiAmplitude] 计算结果 amplitude=$amplitude%');
+      // logService.debug('🔍 [_fetchShanghaiAmplitude] 计算结果 amplitude=$amplitude%');
       return amplitude;
     } catch (e) {
-      logService.debug('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
+      // logService.debug('⚠️ [BattleProvider] 获取上证综指振幅失败: $e');
       return null;
     }
   }
 
   Future<void> _updateShanghaiAmplitude() async {
-    logService.debug(
-        '🔍 [BattleProvider] _updateShanghaiAmplitude 开始, currentDayIndex=${state.currentDayIndex}');
+    // logService.debug('🔍 [BattleProvider] _updateShanghaiAmplitude 开始, currentDayIndex=${state.currentDayIndex}');
     final amplitude = await _fetchShanghaiAmplitude(
         state.allKlineData, state.currentDayIndex);
-    logService.debug(
-        '🔍 [BattleProvider] _updateShanghaiAmplitude 完成, amplitude=$amplitude%');
+    // logService.debug('🔍 [BattleProvider] _updateShanghaiAmplitude 完成, amplitude=$amplitude%');
     state = state.copyWith(shanghaiAmplitude: amplitude);
   }
 

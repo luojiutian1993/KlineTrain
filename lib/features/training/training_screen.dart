@@ -68,21 +68,12 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
     setState(() => _isLoading = false);
   }
 
-  String _getStockName(String symbol) {
-    final names = {
-      'SH600000': '浦发银行',
-      'SH600036': '招商银行',
-      'SH600519': '贵州茅台',
-      'SH601318': '中国平安',
-      'SZ300750': '宁德时代',
-      'SZ002594': '比亚迪',
-      'SZ000021': '深科技',
-      'SH600016': '民生银行',
-      'SZ000858': '五粮液',
-      'SH601398': '工商银行',
-      'SH600585': '海螺水泥',
-    };
-    return names[symbol] ?? symbol;
+  // [BUG-FIX] 移除硬编码股票名称映射，改为使用数据库中保存的 symbolName
+  String _getStockName(TrainingSession session) {
+    if (session.symbolName != null && session.symbolName!.isNotEmpty) {
+      return session.symbolName!;
+    }
+    return session.symbol.split('.').first;
   }
 
   String _formatDateRange(DateTime? start, DateTime? end) {
@@ -179,7 +170,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
     }
     return Column(
       children: _sessions.map((session) {
-        final stockName = _getStockName(session.symbol);
+        final stockName = _getStockName(session);
         final profit = session.totalProfit ?? 0;
         final profitPercent = session.profitRate ?? 0;
         String status;

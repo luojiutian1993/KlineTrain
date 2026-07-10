@@ -12,6 +12,9 @@ class TrainingSessions extends Table {
   /// 标的代码
   TextColumn get symbol => text()();
 
+  /// [BUG-FIX] 标的名称（用于记录页面显示，避免硬编码）
+  TextColumn get symbolName => text().nullable()();
+
   /// 市场代码
   TextColumn get marketCode => text()();
 

@@ -69,16 +69,12 @@ class _TrainingHistoryScreenState extends ConsumerState<TrainingHistoryScreen>
     setState(() => _isLoading = false);
   }
 
-  String _getStockName(String symbol) {
-    final names = {
-      'SH600000': '浦发银行',
-      'SH600036': '招商银行',
-      'SH600519': '贵州茅台',
-      'SH601318': '中国平安',
-      'SZ300750': '宁德时代',
-      'SZ002594': '比亚迪',
-    };
-    return names[symbol] ?? symbol;
+  // [BUG-FIX] 移除硬编码股票名称映射，改为使用数据库中保存的 symbolName
+  String _getStockName(TrainingSession session) {
+    if (session.symbolName != null && session.symbolName!.isNotEmpty) {
+      return session.symbolName!;
+    }
+    return session.symbol.split('.').first;
   }
 
   String _formatDateRange(DateTime? start, DateTime? end) {
@@ -103,7 +99,7 @@ class _TrainingHistoryScreenState extends ConsumerState<TrainingHistoryScreen>
                     final session = _sessions[index];
                     return _TrainingCard(
                       session: session,
-                      stockName: _getStockName(session.symbol),
+                      stockName: _getStockName(session),
                       onTap: () => context
                           .push('${AppRoutes.trainingHistory}/${session.id}'),
                     );

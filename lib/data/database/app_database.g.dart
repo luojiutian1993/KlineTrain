@@ -5780,6 +5780,12 @@ class $TrainingSessionsTable extends TrainingSessions
   late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
       'symbol', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolNameMeta =
+      const VerificationMeta('symbolName');
+  @override
+  late final GeneratedColumn<String> symbolName = GeneratedColumn<String>(
+      'symbol_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _marketCodeMeta =
       const VerificationMeta('marketCode');
   @override
@@ -5957,6 +5963,7 @@ class $TrainingSessionsTable extends TrainingSessions
         id,
         userId,
         symbol,
+        symbolName,
         marketCode,
         period,
         startDate,
@@ -6006,6 +6013,12 @@ class $TrainingSessionsTable extends TrainingSessions
           symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
     } else if (isInserting) {
       context.missing(_symbolMeta);
+    }
+    if (data.containsKey('symbol_name')) {
+      context.handle(
+          _symbolNameMeta,
+          symbolName.isAcceptableOrUnknown(
+              data['symbol_name']!, _symbolNameMeta));
     }
     if (data.containsKey('market_code')) {
       context.handle(
@@ -6155,6 +6168,8 @@ class $TrainingSessionsTable extends TrainingSessions
           .read(DriftSqlType.int, data['${effectivePrefix}user_id'])!,
       symbol: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      symbolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol_name']),
       marketCode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}market_code'])!,
       period: attachedDatabase.typeMapping
@@ -6222,6 +6237,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
 
   /// 标的代码
   final String symbol;
+
+  /// [BUG-FIX] 标的名称（用于记录页面显示，避免硬编码）
+  final String? symbolName;
 
   /// 市场代码
   final String marketCode;
@@ -6299,6 +6317,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       {required this.id,
       required this.userId,
       required this.symbol,
+      this.symbolName,
       required this.marketCode,
       required this.period,
       required this.startDate,
@@ -6329,6 +6348,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
     map['id'] = Variable<int>(id);
     map['user_id'] = Variable<int>(userId);
     map['symbol'] = Variable<String>(symbol);
+    if (!nullToAbsent || symbolName != null) {
+      map['symbol_name'] = Variable<String>(symbolName);
+    }
     map['market_code'] = Variable<String>(marketCode);
     map['period'] = Variable<String>(period);
     map['start_date'] = Variable<DateTime>(startDate);
@@ -6369,6 +6391,9 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       id: Value(id),
       userId: Value(userId),
       symbol: Value(symbol),
+      symbolName: symbolName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(symbolName),
       marketCode: Value(marketCode),
       period: Value(period),
       startDate: Value(startDate),
@@ -6411,6 +6436,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       id: serializer.fromJson<int>(json['id']),
       userId: serializer.fromJson<int>(json['userId']),
       symbol: serializer.fromJson<String>(json['symbol']),
+      symbolName: serializer.fromJson<String?>(json['symbolName']),
       marketCode: serializer.fromJson<String>(json['marketCode']),
       period: serializer.fromJson<String>(json['period']),
       startDate: serializer.fromJson<DateTime>(json['startDate']),
@@ -6446,6 +6472,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       'id': serializer.toJson<int>(id),
       'userId': serializer.toJson<int>(userId),
       'symbol': serializer.toJson<String>(symbol),
+      'symbolName': serializer.toJson<String?>(symbolName),
       'marketCode': serializer.toJson<String>(marketCode),
       'period': serializer.toJson<String>(period),
       'startDate': serializer.toJson<DateTime>(startDate),
@@ -6478,6 +6505,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           {int? id,
           int? userId,
           String? symbol,
+          Value<String?> symbolName = const Value.absent(),
           String? marketCode,
           String? period,
           DateTime? startDate,
@@ -6506,6 +6534,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
         id: id ?? this.id,
         userId: userId ?? this.userId,
         symbol: symbol ?? this.symbol,
+        symbolName: symbolName.present ? symbolName.value : this.symbolName,
         marketCode: marketCode ?? this.marketCode,
         period: period ?? this.period,
         startDate: startDate ?? this.startDate,
@@ -6540,6 +6569,8 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
       id: data.id.present ? data.id.value : this.id,
       userId: data.userId.present ? data.userId.value : this.userId,
       symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      symbolName:
+          data.symbolName.present ? data.symbolName.value : this.symbolName,
       marketCode:
           data.marketCode.present ? data.marketCode.value : this.marketCode,
       period: data.period.present ? data.period.value : this.period,
@@ -6594,6 +6625,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('symbol: $symbol, ')
+          ..write('symbolName: $symbolName, ')
           ..write('marketCode: $marketCode, ')
           ..write('period: $period, ')
           ..write('startDate: $startDate, ')
@@ -6627,6 +6659,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
         id,
         userId,
         symbol,
+        symbolName,
         marketCode,
         period,
         startDate,
@@ -6659,6 +6692,7 @@ class TrainingSession extends DataClass implements Insertable<TrainingSession> {
           other.id == this.id &&
           other.userId == this.userId &&
           other.symbol == this.symbol &&
+          other.symbolName == this.symbolName &&
           other.marketCode == this.marketCode &&
           other.period == this.period &&
           other.startDate == this.startDate &&
@@ -6689,6 +6723,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
   final Value<int> id;
   final Value<int> userId;
   final Value<String> symbol;
+  final Value<String?> symbolName;
   final Value<String> marketCode;
   final Value<String> period;
   final Value<DateTime> startDate;
@@ -6717,6 +6752,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
     this.symbol = const Value.absent(),
+    this.symbolName = const Value.absent(),
     this.marketCode = const Value.absent(),
     this.period = const Value.absent(),
     this.startDate = const Value.absent(),
@@ -6746,6 +6782,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     this.id = const Value.absent(),
     required int userId,
     required String symbol,
+    this.symbolName = const Value.absent(),
     required String marketCode,
     required String period,
     required DateTime startDate,
@@ -6781,6 +6818,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     Expression<int>? id,
     Expression<int>? userId,
     Expression<String>? symbol,
+    Expression<String>? symbolName,
     Expression<String>? marketCode,
     Expression<String>? period,
     Expression<DateTime>? startDate,
@@ -6810,6 +6848,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       if (id != null) 'id': id,
       if (userId != null) 'user_id': userId,
       if (symbol != null) 'symbol': symbol,
+      if (symbolName != null) 'symbol_name': symbolName,
       if (marketCode != null) 'market_code': marketCode,
       if (period != null) 'period': period,
       if (startDate != null) 'start_date': startDate,
@@ -6843,6 +6882,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       {Value<int>? id,
       Value<int>? userId,
       Value<String>? symbol,
+      Value<String?>? symbolName,
       Value<String>? marketCode,
       Value<String>? period,
       Value<DateTime>? startDate,
@@ -6871,6 +6911,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       symbol: symbol ?? this.symbol,
+      symbolName: symbolName ?? this.symbolName,
       marketCode: marketCode ?? this.marketCode,
       period: period ?? this.period,
       startDate: startDate ?? this.startDate,
@@ -6910,6 +6951,9 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
     }
     if (symbol.present) {
       map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (symbolName.present) {
+      map['symbol_name'] = Variable<String>(symbolName.value);
     }
     if (marketCode.present) {
       map['market_code'] = Variable<String>(marketCode.value);
@@ -6993,6 +7037,7 @@ class TrainingSessionsCompanion extends UpdateCompanion<TrainingSession> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('symbol: $symbol, ')
+          ..write('symbolName: $symbolName, ')
           ..write('marketCode: $marketCode, ')
           ..write('period: $period, ')
           ..write('startDate: $startDate, ')
@@ -27855,6 +27900,7 @@ typedef $$TrainingSessionsTableCreateCompanionBuilder
   Value<int> id,
   required int userId,
   required String symbol,
+  Value<String?> symbolName,
   required String marketCode,
   required String period,
   required DateTime startDate,
@@ -27885,6 +27931,7 @@ typedef $$TrainingSessionsTableUpdateCompanionBuilder
   Value<int> id,
   Value<int> userId,
   Value<String> symbol,
+  Value<String?> symbolName,
   Value<String> marketCode,
   Value<String> period,
   Value<DateTime> startDate,
@@ -28024,6 +28071,9 @@ class $$TrainingSessionsTableFilterComposer
 
   ColumnFilters<String> get symbol => $composableBuilder(
       column: $table.symbol, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get marketCode => $composableBuilder(
       column: $table.marketCode, builder: (column) => ColumnFilters(column));
@@ -28245,6 +28295,9 @@ class $$TrainingSessionsTableOrderingComposer
   ColumnOrderings<String> get symbol => $composableBuilder(
       column: $table.symbol, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get marketCode => $composableBuilder(
       column: $table.marketCode, builder: (column) => ColumnOrderings(column));
 
@@ -28360,6 +28413,9 @@ class $$TrainingSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get symbol =>
       $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<String> get symbolName => $composableBuilder(
+      column: $table.symbolName, builder: (column) => column);
 
   GeneratedColumn<String> get marketCode => $composableBuilder(
       column: $table.marketCode, builder: (column) => column);
@@ -28593,6 +28649,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<int> userId = const Value.absent(),
             Value<String> symbol = const Value.absent(),
+            Value<String?> symbolName = const Value.absent(),
             Value<String> marketCode = const Value.absent(),
             Value<String> period = const Value.absent(),
             Value<DateTime> startDate = const Value.absent(),
@@ -28622,6 +28679,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             id: id,
             userId: userId,
             symbol: symbol,
+            symbolName: symbolName,
             marketCode: marketCode,
             period: period,
             startDate: startDate,
@@ -28651,6 +28709,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             required int userId,
             required String symbol,
+            Value<String?> symbolName = const Value.absent(),
             required String marketCode,
             required String period,
             required DateTime startDate,
@@ -28680,6 +28739,7 @@ class $$TrainingSessionsTableTableManager extends RootTableManager<
             id: id,
             userId: userId,
             symbol: symbol,
+            symbolName: symbolName,
             marketCode: marketCode,
             period: period,
             startDate: startDate,
