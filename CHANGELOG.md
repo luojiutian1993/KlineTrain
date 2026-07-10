@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.5.0] - 2026-06-14
+
+### Added
+- feat(docs): 新增语音播报合成功能功能说明文档
+- feat(docs): 新增语音播报合成功能技术方案文档
+- feat(docs): 新增语音播报合成功能需求文档
+
+### Changed
+- refactor(screen): 更新BattleScreen战斗页面
+- refactor(navigation): 更新BattleNavigation导航
+- refactor(provider): 更新BattleProvider
+
 ## [14.4.0] - 2026-06-14
 
 ### Added
