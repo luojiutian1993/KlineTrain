@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.4.0] - 2026-06-14
+
+### Added
+- feat(filter): 优化K线DAO和股票筛选DAO
+- feat(repository): 优化K线Repository
+- feat(selector): 优化StockSelector股票选择器
+- feat(pool): 优化StockCandidatePoolService候选股票池服务
+
+### Changed
+- refactor(dao): 更新KlineDao和StockFilterDao
+- refactor(services): 更新StockSelector和StockCandidatePoolService
+- refactor(widgets): 更新StockInfoBar组件
+
 ## [14.3.0] - 2026-06-14
 
 ### Added
