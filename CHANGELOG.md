@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.6.0] - 2026-06-14
+
+### Added
+- feat(database): 新增TrainingSessionsTable训练会话表
+- feat(cache): 优化IndexDataCacheManager指数数据缓存管理
+
+### Changed
+- refactor(database): 更新AppDatabase数据库结构
+- refactor(battle): 更新BattleScreen和BattleProvider
+- refactor(training): 更新TrainingScreen训练页面
+- refactor(mine): 更新TrainingHistoryScreen训练历史页面
+- refactor(records): 更新RecordsScreen记录页面
+
 ## [14.5.0] - 2026-06-14
 
 ### Added
