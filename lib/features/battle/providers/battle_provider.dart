@@ -1124,7 +1124,9 @@ class Battle extends _$Battle {
     }
   }
 
-  Future<int> saveTrainingRecordAndEnterReplay() async {
+  /// 仅保存训练记录，不进入复盘页面
+  /// 用于训练完成弹窗中点击"换股"按钮前保存记录
+  Future<int> saveTrainingRecordOnly() async {
     final dbService = DatabaseService.instance;
     final now = DateTime.now();
 
@@ -1140,10 +1142,10 @@ class Battle extends _$Battle {
     // 如果进入保存时 state.positionQuantity 仍 > 0 且非复盘模式,执行清算
     if (state.positionQuantity > 0 && !state.isReplayMode) {
       logService.debug(
-          '⚠️ [saveTrainingRecordAndEnterReplay] 检测到未清算持仓: ${state.positionQuantity} 股, 触发防御性补清算');
+          '⚠️ [saveTrainingRecordOnly] 检测到未清算持仓: ${state.positionQuantity} 股, 触发防御性补清算');
       await _executeAutoLiquidation();
       logService.debug(
-          '✅ [saveTrainingRecordAndEnterReplay] 防御性清算完成, tradePoint 总数: ${state.tradePoints.length}');
+          '✅ [saveTrainingRecordOnly] 防御性清算完成, tradePoint 总数: ${state.tradePoints.length}');
     }
 
     final finalCapital = state.accountBalance + state.positionValue;
@@ -1248,7 +1250,7 @@ class Battle extends _$Battle {
       ));
 
       logService.debug(
-          '🔵 [saveTrainingRecord] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
+          '🔵 [saveTrainingRecordOnly] 保存交易: ${point.isBuy ? "买入" : "卖出"} $tradeDateStr price=${point.price}');
     }
 
     final trainingSession = TrainingSession(
@@ -1290,6 +1292,12 @@ class Battle extends _$Battle {
     // [修复] 通知资产摘要刷新，确保首页数据同步
     ref.read(assetSummaryProvider.notifier).refresh();
 
+    return sessionId;
+  }
+
+  /// 保存训练记录并进入复盘页面
+  Future<int> saveTrainingRecordAndEnterReplay() async {
+    final sessionId = await saveTrainingRecordOnly();
     await loadReplayMode(sessionId);
     return sessionId;
   }

@@ -233,8 +233,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     final state = ref.read(battleProvider);
     _showTrainingCompleteToast(state);
 
-    // CR-004-Fix-Round5: 使用 microtask 延迟读取最新 state
-    // 确保清算 tradePoint 已添加到 state.tradePoints
     Future.microtask(() {
       final latestState = ref.read(battleProvider);
       final finalCapital =
@@ -242,7 +240,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
       final profitRate = (finalCapital - latestState.initialBalance) /
           latestState.initialBalance *
           100;
-      final winCount = _calculateWinCount(latestState);
+      final intervalChange = _calculateIntervalChange(latestState);
+
+      final symbolCode = _formatSymbol(latestState.currentSymbol);
+      final trainingTimeRange = _formatTrainingTimeRange(latestState);
+
+      final profitLoss = latestState.totalProfitLoss;
+      final profitLossColor = profitLoss > 0
+          ? AppTheme.upRed
+          : profitLoss < 0
+              ? AppTheme.downGreen
+              : AppTheme.fgMuted;
+
+      final profitRateColor = profitRate > 0
+          ? AppTheme.upRed
+          : profitRate < 0
+              ? AppTheme.downGreen
+              : AppTheme.fgMuted;
+
+      final intervalChangeColor = intervalChange > 0
+          ? AppTheme.upRed
+          : intervalChange < 0
+              ? AppTheme.downGreen
+              : AppTheme.fgMuted;
 
       showDialog(
         context: context,
@@ -252,32 +272,39 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
             children: [
               Icon(Icons.celebration, color: Colors.amber),
               SizedBox(width: 8),
-              Text('训练结束'),
+              Text('训练结果'),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('恭喜完成 ${latestState.trainingDays} 天训练！'),
-              const SizedBox(height: 16),
+              _buildStatRow(
+                  '训练标的', '${latestState.currentSymbolName}($symbolCode)'),
+              _buildStatRow('训练时间', trainingTimeRange),
               _buildStatRow('最终收益',
-                  '${latestState.totalProfitLoss >= 0 ? '+' : ''}${latestState.totalProfitLoss.toStringAsFixed(2)}'),
+                  '${profitLoss >= 0 ? '+' : ''}${profitLoss.toStringAsFixed(2)}',
+                  valueColor: profitLossColor),
               _buildStatRow('收益率',
-                  '${profitRate >= 0 ? '+' : ''}${profitRate.toStringAsFixed(2)}%'),
+                  '${profitRate >= 0 ? '+' : ''}${profitRate.toStringAsFixed(2)}%',
+                  valueColor: profitRateColor),
               _buildStatRow('交易次数', '${latestState.tradePoints.length}'),
-              if (latestState.tradePoints.isNotEmpty)
-                _buildStatRow('胜率',
-                    '${(winCount / latestState.tradePoints.length * 100).toStringAsFixed(1)}%'),
+              _buildStatRow('区间涨跌幅',
+                  '${intervalChange >= 0 ? '+' : ''}${intervalChange.toStringAsFixed(2)}%',
+                  valueColor: intervalChangeColor),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(context);
-                ref.read(battleProvider.notifier).initializeRandom();
+                // [BUG-FIX] 换股前先保存训练记录，避免记录丢失
+                await ref
+                    .read(battleProvider.notifier)
+                    .saveTrainingRecordOnly();
+                ref.read(battleProvider.notifier).switchStock();
               },
-              child: const Text('重新开始'),
+              child: const Text('换股'),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -289,7 +316,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accent,
               ),
-              child: const Text('查看复盘'),
+              child: const Text('复盘'),
             ),
           ],
         ),
@@ -319,14 +346,20 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     );
   }
 
-  Widget _buildStatRow(String label, String value) {
+  Widget _buildStatRow(String label, String value, {Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: Colors.grey)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: valueColor,
+            ),
+          ),
         ],
       ),
     );
@@ -350,26 +383,59 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
     );
   }
 
-  int _calculateWinCount(BattleState state) {
-    final buyPoints = state.tradePoints.where((p) => p.isBuy).toList();
-    final sellPoints = state.tradePoints.where((p) => !p.isBuy).toList();
+  String _formatSymbol(String symbol) {
+    return symbol.split('.').first;
+  }
 
-    if (sellPoints.isEmpty) return 0;
+  double _calculateIntervalChange(BattleState state) {
+    final startIndex = state.initialStartIndex;
+    final endIndex = state.trainingEndIndex;
 
-    int winCount = 0;
-    int buyIndex = 0;
-
-    for (final sell in sellPoints) {
-      if (buyIndex < buyPoints.length) {
-        final buy = buyPoints[buyIndex];
-        if (sell.price > buy.price) {
-          winCount++;
-        }
-        buyIndex++;
-      }
+    if (startIndex < 0 ||
+        endIndex >= state.allKlineData.length ||
+        startIndex >= state.allKlineData.length) {
+      return 0.0;
     }
 
-    return winCount;
+    final startPrice = state.allKlineData[startIndex].open;
+    final endPrice = state.allKlineData[endIndex].close;
+
+    if (startPrice <= 0) {
+      return 0.0;
+    }
+
+    return (endPrice - startPrice) / startPrice * 100;
+  }
+
+  String _formatTrainingTimeRange(BattleState state) {
+    DateTime startDate;
+    DateTime endDate;
+
+    if (state.trainingStartDate != null) {
+      startDate = state.trainingStartDate!;
+    } else if (state.initialStartIndex >= 0 &&
+        state.initialStartIndex < state.allKlineData.length) {
+      startDate = state.allKlineData[state.initialStartIndex].dateTime;
+    } else {
+      startDate = DateTime.now();
+    }
+
+    final endIndex = state.trainingEndIndex;
+    if (endIndex >= 0 && endIndex < state.allKlineData.length) {
+      endDate = state.allKlineData[endIndex].dateTime;
+    } else {
+      endDate = DateTime.now();
+    }
+
+    final format = 'yyyyMMdd';
+    return '${_formatDate(startDate, format)}-${_formatDate(endDate, format)}';
+  }
+
+  String _formatDate(DateTime date, String format) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return format.replaceAll('yyyy', y).replaceAll('MM', m).replaceAll('dd', d);
   }
 
   Widget _buildPeriodSelector(BattleState state) {

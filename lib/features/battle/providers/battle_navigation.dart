@@ -59,12 +59,19 @@ class BattleNavigation {
       handleNextStep(
     BattleState state,
   ) {
+    // [BUG-FIX] 添加详细日志
+    logService.debug('🔵 [BattleNavigation] handleNextStep: phase=${state.phase}, '
+        'currentDayIndex=${state.currentDayIndex}, trainingEndIndex=${state.trainingEndIndex}, '
+        'isFinalized=${state.isFinalized}, isReplayMode=${state.isReplayMode}');
+
     if (state.isReplayMode) {
+      logService.debug('🔵 [BattleNavigation] isReplayMode=true，返回 (false, false, false)');
       return (false, false, false);
     }
 
     // 如果训练已完成 (isFinalized=true)，不再做任何操作
     if (state.isFinalized) {
+      logService.debug('🔵 [BattleNavigation] isFinalized=true，返回 (false, false, false)');
       return (false, false, false);
     }
 
