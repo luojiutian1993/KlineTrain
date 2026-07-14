@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.7.0] - 2026-06-14
+
+### Added
+- feat(backend): 新增Python后端服务(Tushare数据接口)
+- feat(sector): 新增HotSectorModel热门板块模型
+- feat(sector): 新增TushareApiService数据接口服务
+- feat(sector): 新增HotSectorScreenPage热门板块页面
+- feat(sector): 新增板块筛选组件(BreakoutTag, RpsDisplay等)
+- feat(docs): 新增Tushare数据接口完整文档
+
+### Changed
+- refactor(cache): 更新IndexDataCacheManager
+- refactor(theme): 更新AppTheme主题
+- refactor(logs): 更新DebugLogManager日志管理
+- refactor(main): 更新MainTabPage集成新功能
+
 ## [14.6.0] - 2026-06-14
 
 ### Added
