@@ -6,7 +6,7 @@ part of 'battle_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$battleHash() => r'51b4d8d75d7799bb620405f7754dce38addcf293';
+String _$battleHash() => r'e0cefd4d9a1abc3aa85a5ee0063101bc63a4b8cf';
 
 /// See also [Battle].
 @ProviderFor(Battle)

@@ -25,6 +25,7 @@ class AppTheme {
   static const Color downGreen = Color(0xFF2E9E5A);
   // 警示（边界提示、提示气泡）
   static const Color warnAmber = Color(0xFFCC8A1F);
+  static const Color bgLight = Color.fromARGB(255, 247, 245, 243);
 
   // 实战页面 MA5 专用色（金芥末黄，替代亮黄 Colors.yellow）
   static const Color ma5 = Color(0xFFC9A227);

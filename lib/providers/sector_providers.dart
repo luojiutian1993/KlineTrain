@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/services/sector_service.dart';
+import '../data/models/hot_sector_model.dart';
+import '../features/sector/tushare_api_service.dart';
 
 // ==================== 常量定义 ====================
 
-/// 周期类型
 enum PeriodType {
   near1m('near_1m', '近1月'),
   near3m('near_3m', '近3月'),
@@ -25,12 +26,10 @@ enum PeriodType {
   }
 }
 
-/// SharedPreferences Key
 const _periodKey = 'sector_period_type';
 
 // ==================== Providers ====================
 
-/// 当前选中周期 Provider
 final sectorPeriodProvider = StateNotifierProvider<SectorPeriodNotifier, PeriodType>((ref) {
   return SectorPeriodNotifier();
 });
@@ -48,7 +47,7 @@ class SectorPeriodNotifier extends StateNotifier<PeriodType> {
         state = PeriodType.fromValue(value);
       }
     } catch (e) {
-      // 忽略错误，使用默认值
+      // ignore
     }
   }
 
@@ -58,15 +57,13 @@ class SectorPeriodNotifier extends StateNotifier<PeriodType> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_periodKey, period.value);
     } catch (e) {
-      // 忽略错误
+      // ignore
     }
   }
 }
 
-/// 自定义周期范围 Provider
 final customPeriodRangeProvider = StateProvider<SectorDateRange?>((ref) => null);
 
-/// 日期范围（避免与 Flutter DateTimeRange 冲突）
 class SectorDateRange {
   final DateTime start;
   final DateTime end;
@@ -80,30 +77,61 @@ class SectorDateRange {
   }
 }
 
-/// 板块服务 Provider（Mock 实现）
+/// ==================== 新 API 相关 Providers ====================
+
+final tushareApiServiceProvider = Provider<TushareApiService>((ref) {
+  return TushareApiService();
+});
+
+final selectedDateProvider = StateProvider<String>((ref) {
+  final now = DateTime.now();
+  return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+});
+
+final enableMa200FilterProvider = StateProvider<bool>((ref) => true);
+final includeConceptProvider = StateProvider<bool>((ref) => false);
+final turnGapProvider = StateProvider<int>((ref) => 5);
+
+final hotSectorsApiProvider = FutureProvider.family<HotSectorsResponse, String>((ref, targetDate) async {
+  final service = ref.watch(tushareApiServiceProvider);
+  final ma200Filter = ref.watch(enableMa200FilterProvider);
+  final includeConcept = ref.watch(includeConceptProvider);
+  final turnGap = ref.watch(turnGapProvider);
+
+  return service.fetchHotSectors(
+    targetDate: targetDate,
+    turnGap: turnGap,
+    enableMa200Filter: ma200Filter,
+    includeConcept: includeConcept,
+  );
+});
+
+final tradingDaysProvider = FutureProvider.family<TradingDaysResponse, String>((ref, endDate) async {
+  final service = ref.watch(tushareApiServiceProvider);
+  return service.fetchTradingDays(endDate: endDate, count: 66);
+});
+
+/// ==================== 原有 Mock Providers（保留兼容） ====================
+
 final sectorServiceProvider = Provider<MockSectorService>((ref) {
   return MockSectorService();
 });
 
-/// 热门板块列表 Provider
 final hotSectorsProvider = FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getHotSectors(periodType, limit: 10);
 });
 
-/// 全部板块列表 Provider
 final allSectorsProvider = FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getAllSectors(limit: 50);
 });
 
-/// 热股榜 Provider
 final hotStocksProvider = FutureProvider.family<List<HotStock>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getHotStocks(periodType, limit: 30);
 });
 
-/// 板块详情 Provider
 final sectorDetailProvider = FutureProvider.family<SectorService?, (String, String)>((ref, params) async {
   final (sectorName, periodType) = params;
   final service = ref.watch(sectorServiceProvider);

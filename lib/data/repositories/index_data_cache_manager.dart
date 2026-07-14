@@ -236,19 +236,18 @@ class IndexDataCacheManager {
     final cacheKey = _generateCacheKey(symbol, period, date);
     final hasCache = _dataCache.containsKey(cacheKey);
 
-    logService.debug(
-        '🔍 [getIndexData] symbol=$symbol, date=$date, period=$period, cacheKey=$cacheKey, hasCache=$hasCache, cacheSize=${_dataCache.length}');
+    // [临时禁用] 高频调用方法，每次获取指数数据都会输出日志，严重干扰调试
+    // logService.debug('🔍 [getIndexData] symbol=$symbol, date=$date, period=$period, cacheKey=$cacheKey, hasCache=$hasCache, cacheSize=${_dataCache.length}');
 
     if (hasCache) {
       final data = _dataCache[cacheKey];
-      logService.debug(
-          '🔍 [getIndexData] ★★★ 缓存命中: open=${data?.open}, close=${data?.close}');
+      // logService.debug('🔍 [getIndexData] ★★★ 缓存命中: open=${data?.open}, close=${data?.close}');
       return data;
     }
 
-    logService.debug('🔍 [getIndexData] 缓存未命中，查询数据库');
+    // logService.debug('🔍 [getIndexData] 缓存未命中，查询数据库');
     final data = await _getIndexDataFromDb(symbol, period, date);
-    logService.debug('🔍 [getIndexData] 数据库返回: $data');
+    // logService.debug('🔍 [getIndexData] 数据库返回: $data');
     if (data != null) {
       _cacheData(symbol, data);
     }

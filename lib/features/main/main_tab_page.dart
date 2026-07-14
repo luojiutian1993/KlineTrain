@@ -14,7 +14,7 @@ import 'package:kline_trainer/features/home/home_screen.dart';
 import 'package:kline_trainer/features/battle/battle_screen.dart';
 import 'package:kline_trainer/features/records/records_screen.dart';
 import 'package:kline_trainer/features/mine/mine_screen.dart';
-import 'package:kline_trainer/features/sector/sector_page.dart';
+import 'package:kline_trainer/features/sector/hot_sector_screen_page.dart';
 
 class MainTabPage extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -140,7 +140,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
         index: _currentIndex,
         children: [
           const HomeScreen(),
-          const SectorPage(), // REQ-059: 新增板块页面
+          const HotSectorScreenPage(), // REQ-059: 新增热门板块筛选页面
           _buildBattlePage(),
           const RecordsScreen(),
           const MineScreen(),

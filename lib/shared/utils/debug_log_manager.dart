@@ -60,7 +60,8 @@ enum DebugLogCategory {
 class DebugLogConfig {
   /// 是否启用调试日志
   /// 生产环境应设置为 false
-  static bool enabled = true;
+  /// [临时禁用] 点击"下一步"时产生大量调试日志，干扰正常日志观察
+  static bool enabled = false;
 
   /// 是否同时输出到控制台
   /// 即使启用分类日志，也输出到控制台便于调试

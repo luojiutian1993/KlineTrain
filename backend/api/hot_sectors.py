@@ -1,0 +1,213 @@
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from typing import List, Optional
+import numpy as np
+import pandas as pd
+
+router = APIRouter(prefix="/api/sectors", tags=["sectors"])
+
+
+class HotSectorsRequest(BaseModel):
+    target_date: str
+    turn_gap: int = 5
+    enable_ma200_filter: bool = True
+    include_concept: bool = False
+
+
+class HotSectorsResponse(BaseModel):
+    success: bool
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+
+@router.post("/hot", response_model=HotSectorsResponse)
+async def calculate_hot_sectors(request: HotSectorsRequest):
+    import sys
+    sys.path.insert(0, '/Users/lin/dev/KlineTrain/backend')
+    from main import tushare_client, cache_manager, sector_calculator
+    
+    cache_key = f"hot_sectors_{request.target_date}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
+    cached_result = cache_manager.get_hot_sectors(cache_key)
+    if cached_result:
+        return HotSectorsResponse(success=True, data=cached_result)
+    
+    try:
+        trade_days = tushare_client.get_trade_days(request.target_date, count=66)
+        if len(trade_days) < 66:
+            return HotSectorsResponse(success=False, error="历史交易日不足66天")
+        
+        real_target_date = trade_days[-1]
+        start_date = trade_days[0]
+        
+        sw_df = cache_manager.get_industries("sw_l3")
+        if sw_df is None:
+            sw_df = tushare_client.get_sw_industries(level='L3')
+            cache_manager.set_industries("sw_l3", sw_df)
+        
+        concept_df = None
+        if request.include_concept:
+            concept_df = cache_manager.get_concepts("concepts")
+            if concept_df is None:
+                concept_df = tushare_client.get_concept_list()
+                cache_manager.set_concepts("concepts", concept_df)
+        
+        if sw_df.empty:
+            return HotSectorsResponse(success=True, data={"hot_sectors": [], "exited_sectors": [], "total_sectors_analyzed": 0})
+        
+        combined_df = pd.concat([sw_df[['index_code', 'industry_name']], 
+                               concept_df[['id', 'concept_name']].rename(columns={'id': 'index_code', 'concept_name': 'industry_name'})]) \
+            if concept_df is not None else sw_df[['index_code', 'industry_name']]
+        combined_df = combined_df[~combined_df.index.duplicated(keep='first')]
+        
+        ind_to_stocks = {}
+        all_stocks_set = set()
+        
+        for code in sw_df['index_code']:
+            members = cache_manager.get_members(f"sw_{code}")
+            if members is None:
+                members = tushare_client.get_index_member(code)
+                cache_manager.set_members(f"sw_{code}", members)
+            
+            if not members.empty:
+                stocks = members['con_code'].tolist()
+                ind_to_stocks[code] = stocks
+                all_stocks_set.update(stocks)
+        
+        if request.include_concept and concept_df is not None:
+            for code in concept_df['id']:
+                members = cache_manager.get_members(f"concept_{code}")
+                if members is None:
+                    members = tushare_client.get_concept_detail(code)
+                    cache_manager.set_members(f"concept_{code}", members)
+                
+                if not members.empty:
+                    stocks = members['con_code'].tolist()
+                    ind_to_stocks[code] = stocks
+                    all_stocks_set.update(stocks)
+        
+        all_stocks_list = list(all_stocks_set)
+        
+        stock_basic = cache_manager.get_stocks("all_stocks")
+        if stock_basic is None:
+            stock_basic = tushare_client.get_stock_basic()
+            cache_manager.set_stocks("all_stocks", stock_basic)
+        
+        stock_basic['list_date'] = pd.to_datetime(stock_basic['list_date'])
+        target_date_dt = pd.to_datetime(real_target_date)
+        listed_over_1y = stock_basic[
+            (target_date_dt - stock_basic['list_date']).dt.days > 365
+        ]['ts_code'].tolist()
+        listed_over_1y_set = set(listed_over_1y)
+        
+        all_stocks_list = list(set(all_stocks_list) & listed_over_1y_set)
+        
+        daily_basic = tushare_client.get_daily_basic(real_target_date)
+        stock_caps = daily_basic.set_index('ts_code')['circ_mv'].reindex(all_stocks_list).fillna(0)
+        
+        kline_key = f"kline_{start_date}_{real_target_date}"
+        df_price = cache_manager.get_kline(kline_key)
+        if df_price is None:
+            df_price = tushare_client.get_daily(all_stocks_list, start_date, real_target_date)
+            cache_manager.set_kline(kline_key, df_price)
+        
+        if df_price.empty:
+            return HotSectorsResponse(success=True, data={"hot_sectors": [], "exited_sectors": [], "total_sectors_analyzed": 0})
+        
+        close_matrix = df_price.pivot(index='trade_date', columns='ts_code', values='close').ffill().bfill()
+        money_matrix = df_price.pivot(index='trade_date', columns='ts_code', values='amount').fillna(0)
+        
+        daily_ret_matrix = close_matrix.pct_change().iloc[1:]
+        money_matrix = money_matrix.loc[daily_ret_matrix.index]
+        
+        all_sector_codes = list(ind_to_stocks.keys())
+        hist_ret_df = pd.DataFrame(index=daily_ret_matrix.index, columns=all_sector_codes)
+        hist_money_df = pd.DataFrame(index=money_matrix.index, columns=all_sector_codes)
+        
+        for code, stocks in ind_to_stocks.items():
+            valid_s = [s for s in stocks if s in daily_ret_matrix.columns]
+            if valid_s:
+                industry_caps = stock_caps.reindex(valid_s).fillna(0)
+                sum_caps = industry_caps.sum()
+                
+                if sum_caps > 0:
+                    weights = industry_caps / sum_caps
+                    hist_ret_df[code] = daily_ret_matrix[valid_s].fillna(0).dot(weights)
+                else:
+                    hist_ret_df[code] = 0.0
+                
+                hist_money_df[code] = money_matrix[valid_s].sum(axis=1)
+        
+        hist_ret_df = hist_ret_df.fillna(0)
+        hist_money_df = hist_money_df.fillna(0)
+        
+        rps_dfs = sector_calculator.calculate_rps(hist_ret_df)
+        isturn_series, gaps = sector_calculator.detect_breakout(rps_dfs, turn_gap=request.turn_gap)
+        
+        updated_sectors, exited_sectors = sector_calculator.select_hot_sectors(
+            hist_ret_df, hist_money_df, rps_dfs, isturn_series
+        )
+        
+        if request.enable_ma200_filter and updated_sectors:
+            trend_trade_days = tushare_client.get_trade_days(request.target_date, count=240)
+            if len(trend_trade_days) >= 240:
+                trend_start_date = trend_trade_days[0]
+                updated_sectors = sector_calculator.apply_ma200_filter(
+                    updated_sectors, ind_to_stocks, listed_over_1y_set,
+                    stock_caps, trend_start_date, real_target_date, tushare_client
+                )
+        
+        hot_sectors_result = []
+        for code in updated_sectors:
+            name = combined_df.loc[combined_df['index_code'] == code, 'industry_name'].values[0] if code in combined_df['index_code'].values else "未知"
+            stocks = [s for s in ind_to_stocks.get(code, []) if s in listed_over_1y_set]
+            
+            rps_values = {}
+            for w in [5, 10, 15, 20, 50]:
+                if code in rps_dfs[w].columns:
+                    rps_values[str(w)] = round(float(rps_dfs[w].iloc[-1][code]), 2)
+            
+            today_return = round(float(hist_ret_df.iloc[-1][code]) * 100, 2) if code in hist_ret_df.columns else 0
+            is_breakout = bool(isturn_series.get(code, False))
+            breakout_days = int(gaps.get(code, np.inf))
+            
+            stock_returns = []
+            for s in stocks[:5]:
+                if s in daily_ret_matrix.columns:
+                    ret = daily_ret_matrix[s].iloc[-1] * 100
+                    stock_returns.append({"ts_code": s, "return": round(float(ret), 2)})
+            
+            stock_returns.sort(key=lambda x: x["return"], reverse=True)
+            top_stocks_info = []
+            for sr in stock_returns[:3]:
+                stock_name = stock_basic.loc[stock_basic['ts_code'] == sr['ts_code'], 'name'].values
+                stock_name = stock_name[0] if len(stock_name) > 0 else sr['ts_code']
+                top_stocks_info.append({
+                    "ts_code": sr['ts_code'],
+                    "name": stock_name,
+                    "return": sr["return"]
+                })
+            
+            hot_sectors_result.append({
+                "code": code,
+                "name": name,
+                "stock_count": len(stocks),
+                "today_return": today_return,
+                "rps_values": rps_values,
+                "is_breakout": is_breakout,
+                "breakout_days_ago": breakout_days,
+                "top_stocks": top_stocks_info
+            })
+        
+        result = {
+            "target_date": real_target_date,
+            "hot_sectors": hot_sectors_result,
+            "exited_sectors": exited_sectors,
+            "total_sectors_analyzed": len(all_sector_codes)
+        }
+        
+        cache_manager.set_hot_sectors(cache_key, result)
+        
+        return HotSectorsResponse(success=True, data=result)
+    
+    except Exception as e:
+        return HotSectorsResponse(success=False, error=str(e))
