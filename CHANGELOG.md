@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.8.0] - 2026-06-14
+
+### Added
+- feat(docs): 新增Tinyshare数据接口技术方案文档
+
+### Changed
+- refactor(backend): 优化HotSectors API
+- refactor(backend): 优化TushareClient
+- refactor(backend): 优化Main入口
+- refactor(models): 更新HotSectorModel
+- refactor(sector): 更新HotSectorScreen和TushareApiService
+- refactor(widgets): 更新RpsDisplay和SectorProviders
+
 ## [14.7.0] - 2026-06-14
 
 ### Added
