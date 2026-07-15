@@ -1,11 +1,11 @@
-# 股票热门板块筛选 — Tushare 技术实现方案
+# 股票热门板块筛选 — Tinyshare 技术实现方案
 
-> **文档版本**: v2.0
+> **文档版本**: v2.2
 > **创建日期**: 2026-07-12
-> **最后更新**: 2026-07-12
+> **最后更新**: 2026-07-14
 > **作者**: Lin
 > **需求ID**: REQ-060
-> **需求版本**: 板块热门筛选_完整需求.md v2.0
+> **需求版本**: 板块热门筛选_完整需求.md v2.2
 > **状态**: ✅ 已评审
 > **关联测试文档**: `板块热门筛选_测试文档.md v1.0`
 > **关联任务规划**: `板块热门筛选_任务规划.md v1.0`
@@ -16,7 +16,7 @@
 
 ### 1.1 功能描述
 
-基于 Tushare Pro API，完整复现聚宽原版算法的热门板块筛选功能，包括：
+基于 Tinyshare API（兼容 Tushare Pro），完整复现聚宽原版算法的热门板块筛选功能，包括：
 - 申万三级行业 + 概念板块数据获取
 - 流通市值加权收益率计算
 - 多周期 RPS 计算（5/10/15/20/50日）
@@ -36,17 +36,17 @@
 │  Flutter App                                                   │
 │    ├── SectorScreen（热门板块筛选页面）                         │
 │    ├── SectorProvider（Riverpod 状态管理）                     │
-│    └── TushareApiService（HTTP API 客户端）                    │
+│    └── TinyshareApiService（HTTP API 客户端）                  │
 │            │                                                   │
 │            ▼ HTTP REST API                                     │
 │  Python 后端服务（FastAPI）                                     │
-│    ├── TushareClient（Tushare SDK 封装）                       │
+│    ├── TinyshareClient（Tinyshare SDK 封装）                   │
 │    ├── SectorCalculator（算法核心：RPS/突破/筛选）             │
 │    ├── CacheManager（多级缓存）                                │
 │    └── API Routes（REST 接口）                                 │
 │            │                                                   │
-│            ▼ tushare.pro API                                   │
-│  Tushare Pro 云端                                              │
+│            ▼ tinyshare API                                     │
+│  Tinyshare 云端（兼容 Tushare Pro）                             │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -55,9 +55,9 @@
 ```
 backend/                                    ← 新增后端服务目录
 ├── main.py                                 ← FastAPI 入口
-├── config.py                               ← 配置文件（Tushare Token）
+├── config.py                               ← 配置文件（Tinyshare 授权码）
 ├── requirements.txt                        ← Python 依赖
-├── tushare_client.py                       ← Tushare API 封装
+├── tushare_client.py                       ← Tinyshare API 封装（兼容命名）
 ├── sector_calculator.py                    ← 板块算法核心
 ├── cache_manager.py                        ← 缓存管理
 ├── api/
@@ -98,39 +98,45 @@ assets/data/
 ```txt
 fastapi>=0.115.0
 uvicorn>=0.32.0
-tushare>=1.2.89
+tinyshare>=0.1.0
 pandas>=2.0.0
 numpy>=1.24.0
 python-multipart>=0.0.12
 cachetools>=5.3.0
 python-dotenv>=1.0.0
+sqlite3
+concurrent.futures
 ```
 
 **文件**: `backend/.env`
 
 ```env
-TUSHARE_TOKEN=your_tushare_token_here
+TUSHARE_TOKEN=AQ6vr126lt1Fh9Ibn5Igj6dt8xjX7Ri8ye55fcpAn7k1oM9vu0C0tPC6f2bcb5bd
 API_HOST=0.0.0.0
 API_PORT=8000
 CACHE_TTL_HOURS=24
 ```
 
-### 2.2 Tushare API 封装
+### 2.2 Tinyshare API 封装
 
-**文件**: `backend/tushare_client.py`
+**文件**: `backend/tushare_client.py`（兼容命名，内部使用 tinyshare）
 
 ```python
 import os
-import tushare as ts
+import tinyshare as ts
 import pandas as pd
 from typing import List, Optional
 from datetime import datetime, timedelta
+import concurrent.futures
 
 class TushareClient:
     def __init__(self, token: str = None):
-        self.token = token or os.getenv('TUSHARE_TOKEN')
+        self.token = token or os.getenv('TUSHARE_TOKEN') or 'AQ6vr126lt1Fh9Ibn5Igj6dt8xjX7Ri8ye55fcpAn7k1oM9vu0C0tPC6f2bcb5bd'
         ts.set_token(self.token)
         self.pro = ts.pro_api()
+        self.last_call_time = 0
+        self.min_interval = 0.5
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=10)
 
     def get_trade_days(self, end_date: str, count: int = 66) -> List[str]:
         start_date = (datetime.strptime(end_date, '%Y-%m-%d') - 
@@ -149,7 +155,7 @@ class TushareClient:
         df = df.sort_values('cal_date')
         return df['cal_date'].tail(count).tolist()
 
-    def get_sw_industries(self, level: str = 'L3') -> pd.DataFrame:
+    def get_sw_industries(self, level: str = 'L2') -> pd.DataFrame:
         df = self.pro.index_classify(
             level=level,
             src='SW'
@@ -370,57 +376,96 @@ class SectorCalculator:
 
 ### 2.4 缓存管理
 
-**文件**: `backend/cache_manager.py`
+**文件**: `backend/cache_manager.py`（SQLite 持久化缓存）
 
 ```python
-from cachetools import TTLCache, cached
-from datetime import timedelta
+import sqlite3
+import json
+from datetime import datetime, timedelta
+import os
 
 class CacheManager:
-    def __init__(self, ttl_hours: int = 24):
-        ttl_seconds = ttl_hours * 3600
-        self.industry_cache = TTLCache(maxsize=100, ttl=ttl_seconds)
-        self.concept_cache = TTLCache(maxsize=100, ttl=ttl_seconds)
-        self.member_cache = TTLCache(maxsize=500, ttl=ttl_seconds // 2)
-        self.stock_cache = TTLCache(maxsize=10000, ttl=ttl_seconds)
-        self.kline_cache = TTLCache(maxsize=50, ttl=30 * 60)
-        self.hot_sectors_cache = TTLCache(maxsize=30, ttl=30 * 60)
-    
+    def __init__(self, db_path: str = None, ttl_hours: int = 24):
+        self.db_path = db_path or os.path.join(os.path.dirname(__file__), 'cache.db')
+        self.ttl_hours = ttl_hours
+        self._init_db()
+
+    def _init_db(self):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS cache_data (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_cache_key ON cache_data(key)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_cache_created ON cache_data(created_at)')
+            conn.commit()
+
+    def _get(self, key: str):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT value, created_at FROM cache_data WHERE key = ?', (key,))
+            result = cursor.fetchone()
+            if result:
+                value, created_at = result
+                created_dt = datetime.fromisoformat(created_at)
+                if datetime.now() - created_dt < timedelta(hours=self.ttl_hours):
+                    try:
+                        return json.loads(value)
+                    except json.JSONDecodeError:
+                        return None
+                else:
+                    cursor.execute('DELETE FROM cache_data WHERE key = ?', (key,))
+                    conn.commit()
+        return None
+
+    def _set(self, key: str, value):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                INSERT OR REPLACE INTO cache_data (key, value, created_at)
+                VALUES (?, ?, ?)
+            ''', (key, json.dumps(value), datetime.now().isoformat()))
+            conn.commit()
+
     def get_industries(self, key: str):
-        return self.industry_cache.get(key)
+        return self._get(f"industry_{key}")
     
     def set_industries(self, key: str, value):
-        self.industry_cache[key] = value
+        self._set(f"industry_{key}", value)
     
     def get_concepts(self, key: str):
-        return self.concept_cache.get(key)
+        return self._get(f"concept_{key}")
     
     def set_concepts(self, key: str, value):
-        self.concept_cache[key] = value
+        self._set(f"concept_{key}", value)
     
     def get_members(self, key: str):
-        return self.member_cache.get(key)
+        return self._get(f"member_{key}")
     
     def set_members(self, key: str, value):
-        self.member_cache[key] = value
+        self._set(f"member_{key}", value)
     
     def get_stocks(self, key: str):
-        return self.stock_cache.get(key)
+        return self._get(f"stock_{key}")
     
     def set_stocks(self, key: str, value):
-        self.stock_cache[key] = value
+        self._set(f"stock_{key}", value)
     
     def get_kline(self, key: str):
-        return self.kline_cache.get(key)
+        return self._get(f"kline_{key}")
     
     def set_kline(self, key: str, value):
-        self.kline_cache[key] = value
+        self._set(f"kline_{key}", value)
     
     def get_hot_sectors(self, key: str):
-        return self.hot_sectors_cache.get(key)
+        return self._get(f"hot_sectors_{key}")
     
     def set_hot_sectors(self, key: str, value):
-        self.hot_sectors_cache[key] = value
+        self._set(f"hot_sectors_{key}", value)
 ```
 
 ### 2.5 API 路由
@@ -465,10 +510,10 @@ async def calculate_hot_sectors(request: HotSectorsRequest):
         real_target_date = trade_days[-1]
         start_date = trade_days[0]
         
-        sw_df = cache_manager.get_industries("sw_l3")
+        sw_df = cache_manager.get_industries("sw_l2")
         if sw_df is None:
-            sw_df = tushare_client.get_sw_industries(level='L3')
-            cache_manager.set_industries("sw_l3", sw_df)
+            sw_df = tushare_client.get_sw_industries(level='L2')
+            cache_manager.set_industries("sw_l2", sw_df)
         
         concept_df = None
         if request.include_concept:
@@ -634,6 +679,290 @@ async def calculate_hot_sectors(request: HotSectorsRequest):
     
     except Exception as e:
         return HotSectorsResponse(success=False, error=str(e))
+```
+
+#### 2.5.8 批量获取热门板块（新增）
+
+```python
+class HotSectorsBatchRequest(BaseModel):
+    target_date: str
+    days: int = 1
+    turn_gap: int = 5
+    enable_ma200_filter: bool = True
+    include_concept: bool = False
+
+class HotSectorsBatchResponse(BaseModel):
+    success: bool
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+@router.post("/hot/batch", response_model=HotSectorsBatchResponse)
+async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
+    from app.dependencies import tushare_client, cache_manager, sector_calculator
+    
+    cache_key = f"hot_sectors_batch_{request.target_date}_{request.days}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
+    cached_result = cache_manager.get_hot_sectors(cache_key)
+    if cached_result:
+        return HotSectorsBatchResponse(success=True, data=cached_result)
+    
+    try:
+        trade_days = tushare_client.get_trade_days(request.target_date, count=request.days + 66)
+        
+        if len(trade_days) < request.days:
+            return HotSectorsBatchResponse(success=False, error=f"历史交易日不足{request.days}天")
+        
+        target_dates = trade_days[-request.days:]
+        
+        import asyncio
+        from concurrent.futures import ThreadPoolExecutor
+        
+        def fetch_single_date(date):
+            cache_key_single = f"hot_sectors_{date}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
+            cached = cache_manager.get_hot_sectors(cache_key_single)
+            if cached:
+                return date, cached
+            
+            trade_days_single = tushare_client.get_trade_days(date, count=66)
+            if len(trade_days_single) < 66:
+                return date, None
+            
+            real_target_date = trade_days_single[-1]
+            start_date = trade_days_single[0]
+            
+            sw_df = cache_manager.get_industries("sw_l2")
+            if sw_df is None:
+                sw_df = tushare_client.get_sw_industries(level='L2')
+                cache_manager.set_industries("sw_l2", sw_df)
+            
+            if sw_df.empty:
+                return date, None
+            
+            concept_df = None
+            if request.include_concept:
+                concept_df = cache_manager.get_concepts("concepts")
+                if concept_df is None:
+                    concept_df = tushare_client.get_concept_list()
+                    cache_manager.set_concepts("concepts", concept_df)
+            
+            combined_df = sw_df[['index_code', 'industry_name']].copy()
+            if concept_df is not None and not concept_df.empty:
+                concept_part = concept_df[['id', 'concept_name']].rename(columns={'id': 'index_code', 'concept_name': 'industry_name'})
+                combined_df = pd.concat([combined_df, concept_part], ignore_index=True)
+            
+            ind_to_stocks = {}
+            all_stocks_set = set()
+            
+            sw_codes = sw_df['index_code'].tolist()
+            cached_members = {}
+            uncached_sw = []
+            
+            for code in sw_codes:
+                members = cache_manager.get_members(f"sw_{code}")
+                if members is not None and not members.empty:
+                    cached_members[code] = members
+                else:
+                    uncached_sw.append(code)
+            
+            if uncached_sw:
+                batch_results = tushare_client.get_index_members_batch(uncached_sw)
+                for code, df in batch_results.items():
+                    if df is not None and not df.empty:
+                        cached_members[code] = df
+                        cache_manager.set_members(f"sw_{code}", df)
+            
+            for code in sw_codes:
+                if code in cached_members and not cached_members[code].empty:
+                    stocks = cached_members[code]['con_code'].tolist()
+                    ind_to_stocks[code] = stocks
+                    all_stocks_set.update(stocks)
+            
+            if request.include_concept and concept_df is not None and not concept_df.empty:
+                for code in concept_df['id']:
+                    members = cache_manager.get_members(f"concept_{code}")
+                    if members is None:
+                        members = tushare_client.get_concept_detail(code)
+                        cache_manager.set_members(f"concept_{code}", members)
+                    
+                    if members is not None and not members.empty:
+                        stocks = members['con_code'].tolist()
+                        ind_to_stocks[code] = stocks
+                        all_stocks_set.update(stocks)
+            
+            if not ind_to_stocks:
+                return date, None
+            
+            all_stocks_list = list(all_stocks_set)
+            
+            stock_basic = cache_manager.get_stocks("all_stocks")
+            if stock_basic is None:
+                stock_basic = tushare_client.get_stock_basic()
+                cache_manager.set_stocks("all_stocks", stock_basic)
+            
+            if stock_basic.empty:
+                return date, None
+            
+            stock_basic['list_date'] = pd.to_datetime(stock_basic['list_date'])
+            target_date_dt = pd.to_datetime(real_target_date)
+            listed_over_1y = stock_basic[
+                (target_date_dt - stock_basic['list_date']).dt.days > 365
+            ]['ts_code'].tolist()
+            listed_over_1y_set = set(listed_over_1y)
+            
+            all_stocks_list = list(set(all_stocks_list) & listed_over_1y_set)
+            
+            if not all_stocks_list:
+                return date, None
+            
+            daily_basic = tushare_client.get_daily_basic(real_target_date)
+            stock_caps = daily_basic.set_index('ts_code')['circ_mv'].reindex(all_stocks_list).fillna(0)
+            
+            kline_key = f"kline_{start_date}_{real_target_date}"
+            df_price = cache_manager.get_kline(kline_key)
+            if df_price is None:
+                df_price = tushare_client.get_daily(all_stocks_list, start_date, real_target_date)
+                cache_manager.set_kline(kline_key, df_price)
+            
+            if df_price.empty:
+                return date, None
+            
+            close_matrix = df_price.pivot(index='trade_date', columns='ts_code', values='close').ffill().bfill()
+            money_matrix = df_price.pivot(index='trade_date', columns='ts_code', values='amount').fillna(0)
+            
+            daily_ret_matrix = close_matrix.pct_change().iloc[1:]
+            money_matrix = money_matrix.loc[daily_ret_matrix.index]
+            
+            all_sector_codes = list(ind_to_stocks.keys())
+            hist_ret_df = pd.DataFrame(index=daily_ret_matrix.index, columns=all_sector_codes)
+            hist_money_df = pd.DataFrame(index=money_matrix.index, columns=all_sector_codes)
+            
+            for code, stocks in ind_to_stocks.items():
+                valid_s = [s for s in stocks if s in daily_ret_matrix.columns]
+                if valid_s:
+                    industry_caps = stock_caps.reindex(valid_s).fillna(0)
+                    sum_caps = industry_caps.sum()
+                    
+                    if sum_caps > 0:
+                        weights = industry_caps / sum_caps
+                        hist_ret_df[code] = daily_ret_matrix[valid_s].fillna(0).dot(weights)
+                    else:
+                        hist_ret_df[code] = 0.0
+                    
+                    hist_money_df[code] = money_matrix[valid_s].sum(axis=1)
+            
+            hist_ret_df = hist_ret_df.fillna(0)
+            hist_money_df = hist_money_df.fillna(0)
+            
+            rps_dfs = sector_calculator.calculate_rps(hist_ret_df)
+            isturn_series, gaps = sector_calculator.detect_breakout(rps_dfs, turn_gap=request.turn_gap)
+            
+            updated_sectors, exited_sectors = sector_calculator.select_hot_sectors(
+                hist_ret_df, hist_money_df, rps_dfs, isturn_series
+            )
+            
+            if request.enable_ma200_filter and updated_sectors:
+                trend_trade_days = tushare_client.get_trade_days(date, count=240)
+                if len(trend_trade_days) >= 240:
+                    trend_start_date = trend_trade_days[0]
+                    updated_sectors = sector_calculator.apply_ma200_filter(
+                        updated_sectors, ind_to_stocks, listed_over_1y_set,
+                        stock_caps, trend_start_date, real_target_date, tushare_client
+                    )
+            
+            hot_sectors_result = []
+            for code in updated_sectors:
+                name = combined_df.loc[combined_df['index_code'] == code, 'industry_name'].values[0] if code in combined_df['index_code'].values else "未知"
+                stocks = [s for s in ind_to_stocks.get(code, []) if s in listed_over_1y_set]
+                
+                rps_values = {}
+                for w in [5, 10, 15, 20, 50]:
+                    if code in rps_dfs[w].columns:
+                        rps_values[str(w)] = round(float(rps_dfs[w].iloc[-1][code]), 2)
+                
+                today_return = round(float(hist_ret_df.iloc[-1][code]) * 100, 2) if code in hist_ret_df.columns else 0
+                is_breakout = bool(isturn_series.get(code, False))
+                breakout_days = int(gaps.get(code, np.inf))
+                
+                stock_returns = []
+                for s in stocks[:5]:
+                    if s in daily_ret_matrix.columns:
+                        ret = daily_ret_matrix[s].iloc[-1] * 100
+                        stock_returns.append({"ts_code": s, "return": round(float(ret), 2)})
+                
+                stock_returns.sort(key=lambda x: x["return"], reverse=True)
+                top_stocks_info = []
+                for sr in stock_returns[:3]:
+                    stock_name = stock_basic.loc[stock_basic['ts_code'] == sr['ts_code'], 'name'].values
+                    stock_name = stock_name[0] if len(stock_name) > 0 else sr['ts_code']
+                    top_stocks_info.append({
+                        "ts_code": sr['ts_code'],
+                        "name": stock_name,
+                        "return": sr["return"]
+                    })
+                
+                hot_sectors_result.append({
+                    "code": code,
+                    "name": name,
+                    "stock_count": len(stocks),
+                    "today_return": today_return,
+                    "rps_values": rps_values,
+                    "is_breakout": is_breakout,
+                    "breakout_days_ago": breakout_days,
+                    "top_stocks": top_stocks_info
+                })
+            
+            result = {
+                "target_date": real_target_date,
+                "hot_sectors": hot_sectors_result,
+                "exited_sectors": exited_sectors,
+                "total_sectors_analyzed": len(all_sector_codes)
+            }
+            
+            cache_manager.set_hot_sectors(cache_key_single, result)
+            return date, result
+        
+        with ThreadPoolExecutor(max_workers=min(request.days, 4)) as executor:
+            results = list(executor.map(fetch_single_date, target_dates))
+        
+        sector_history = {}
+        for date, result in results:
+            if result is not None:
+                for sector in result['hot_sectors']:
+                    code = sector['code']
+                    if code not in sector_history:
+                        sector_history[code] = {
+                            'first_date': date,
+                            'last_date': date,
+                            'occurrences': 1,
+                            'latest_data': sector
+                        }
+                    else:
+                        sector_history[code]['last_date'] = date
+                        sector_history[code]['occurrences'] += 1
+                        sector_history[code]['latest_data'] = sector
+        
+        merged_sectors = []
+        for code, data in sector_history.items():
+            merged_sector = data['latest_data'].copy()
+            merged_sector['first_date'] = data['first_date']
+            merged_sector['occurrences'] = data['occurrences']
+            merged_sectors.append(merged_sector)
+        
+        merged_sectors.sort(key=lambda x: x['today_return'], reverse=True)
+        
+        final_result = {
+            "target_date": request.target_date,
+            "days": request.days,
+            "hot_sectors": merged_sectors,
+            "total_sectors_analyzed": len(sector_history),
+            "dates_analyzed": [r[0] for r in results if r[1] is not None]
+        }
+        
+        cache_manager.set_hot_sectors(cache_key, final_result)
+        
+        return HotSectorsBatchResponse(success=True, data=final_result)
+    
+    except Exception as e:
+        return HotSectorsBatchResponse(success=False, error=str(e))
 ```
 
 ### 2.6 主入口

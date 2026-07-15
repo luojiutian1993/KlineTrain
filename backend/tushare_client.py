@@ -13,7 +13,7 @@ class TushareClient:
         ts.set_token(self.token)
         self.pro = ts.pro_api()
         self.last_call_time = 0
-        self.min_interval = 0.5
+        self.min_interval = 1.0
         self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=10)
 
     def _rate_limit(self):

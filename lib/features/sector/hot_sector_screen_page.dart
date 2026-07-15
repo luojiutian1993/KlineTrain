@@ -21,14 +21,21 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
     final ma200Filter = ref.watch(enableMa200FilterProvider);
     final includeConcept = ref.watch(includeConceptProvider);
     final turnGap = ref.watch(turnGapProvider);
+    final selectedPeriod = ref.watch(selectedPeriodProvider);
 
-    final hotSectorsAsync = ref.watch(hotSectorsApiProvider(selectedDate));
+    late final AsyncValue<HotSectorsResponse> hotSectorsAsync;
+    if (selectedPeriod == 1) {
+      hotSectorsAsync = ref.watch(hotSectorsApiProvider(selectedDate));
+    } else {
+      hotSectorsAsync = ref.watch(hotSectorsBatchProvider((selectedDate, selectedPeriod)));
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
       appBar: _buildAppBar(),
       body: Column(
         children: [
+          _buildPeriodSelector(selectedPeriod),
           _buildFilterBar(ma200Filter, includeConcept, turnGap),
           _buildDateSelector(selectedDate),
           Expanded(
@@ -41,6 +48,49 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodSelector(int selectedPeriod) {
+    return Container(
+      height: 44,
+      color: Colors.white,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildPeriodButton('1天', 1, selectedPeriod),
+          _buildPeriodButton('3天', 3, selectedPeriod),
+          _buildPeriodButton('7天', 7, selectedPeriod),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodButton(String label, int days, int selectedPeriod) {
+    final isSelected = selectedPeriod == days;
+    return GestureDetector(
+      onTap: () {
+        ref.read(selectedPeriodProvider.notifier).state = days;
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppTheme.accent : Colors.grey.shade200,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : AppTheme.fgStrong,
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }
@@ -440,11 +490,13 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
                             isBreakout: sector.isBreakout,
                             daysAgo: sector.breakoutDaysAgo,
                           ),
+                          if (sector.occurrences != null && sector.occurrences! > 1)
+                            _buildOccurrenceTag(sector.occurrences!),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${sector.stockCount}只成分股',
+                        '${sector.stockCount}只成分股${sector.occurrences != null && sector.occurrences! > 1 ? ' | 连续${sector.occurrences}天' : ''}',
                         style: TextStyle(
                           fontSize: 11,
                           color: AppTheme.fgMuted,
@@ -673,6 +725,24 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
     );
   }
 
+  Widget _buildOccurrenceTag(int occurrences) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.accent.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        '${occurrences}天',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+          color: AppTheme.accent,
+        ),
+      ),
+    );
+  }
+
   Widget _buildError(String message) {
     return Center(
       child: Column(
@@ -695,6 +765,7 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
           ElevatedButton(
             onPressed: () {
               ref.invalidate(hotSectorsApiProvider);
+              ref.invalidate(hotSectorsBatchProvider);
             },
             child: const Text('重试'),
           ),

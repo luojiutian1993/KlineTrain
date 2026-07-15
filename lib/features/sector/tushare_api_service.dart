@@ -10,9 +10,9 @@ class TushareApiService {
   static Dio _createDio() {
     return Dio(
       BaseOptions(
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
-        sendTimeout: const Duration(seconds: 30),
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
+        sendTimeout: const Duration(seconds: 60),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -32,7 +32,7 @@ class TushareApiService {
           '[TushareApiService] fetchHotSectors: $targetDate, turnGap=$turnGap');
 
       final response = await _dio.post(
-        'http://localhost:8000/api/sectors/hot',
+        'http://192.168.31.107:8000/api/sectors/hot',
         data: {
           'target_date': targetDate,
           'turn_gap': turnGap,
@@ -45,24 +45,6 @@ class TushareApiService {
           '[TushareApiService] fetchHotSectors success: ${response.data}');
 
       final data = response.data as Map<String, dynamic>;
-      if (data['data'] != null) {
-        final sectorsData = data['data'] as Map<String, dynamic>;
-        if (sectorsData['hot_sectors'] != null) {
-          final hotSectors = sectorsData['hot_sectors'] as List<dynamic>;
-          for (var sector in hotSectors) {
-            final s = sector as Map<String, dynamic>;
-            if (s['rps_values'] != null) {
-              final rps = s['rps_values'] as Map<dynamic, dynamic>;
-              final newRps = <String, double>{};
-              for (var entry in rps.entries) {
-                newRps[entry.key.toString()] = (entry.value as num).toDouble();
-              }
-              s['rps_values'] = newRps;
-            }
-          }
-        }
-      }
-
       return HotSectorsResponse.fromJson(data);
     } catch (e) {
       logService.error('[TushareApiService] fetchHotSectors error: $e');
@@ -89,6 +71,36 @@ class TushareApiService {
     } catch (e) {
       logService.error('[TushareApiService] fetchTradingDays error: $e');
       return TradingDaysResponse(success: false, error: e.toString());
+    }
+  }
+
+  Future<HotSectorsResponse> fetchHotSectorsBatch({
+    required String targetDate,
+    int days = 7,
+    int turnGap = 5,
+    bool enableMa200Filter = true,
+    bool includeConcept = false,
+  }) async {
+    try {
+      logService.debug(
+          '[TushareApiService] fetchHotSectorsBatch: $targetDate, days=$days');
+
+      final response = await _dio.post(
+        'http://192.168.31.107:8000/api/sectors/hot/batch',
+        data: {
+          'target_date': targetDate,
+          'days': days,
+          'turn_gap': turnGap,
+          'enable_ma200_filter': enableMa200Filter,
+          'include_concept': includeConcept,
+        },
+      );
+
+      final data = response.data as Map<String, dynamic>;
+      return HotSectorsResponse.fromJson(data);
+    } catch (e) {
+      logService.error('[TushareApiService] fetchHotSectorsBatch error: $e');
+      return HotSectorsResponse(success: false, error: e.toString());
     }
   }
 }

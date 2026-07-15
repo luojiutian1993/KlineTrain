@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kline_trainer/theme/app_theme.dart';
 
 class RpsDisplay extends StatelessWidget {
-  final Map<String, double> rpsValues;
+  final Map<String, double?> rpsValues;
 
   const RpsDisplay({
     super.key,

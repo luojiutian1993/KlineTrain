@@ -10,10 +10,13 @@ class HotSectorModel with _$HotSectorModel {
     required String name,
     @JsonKey(name: 'stock_count') required int stockCount,
     @JsonKey(name: 'today_return') required double todayReturn,
-    @JsonKey(name: 'rps_values') required Map<String, double> rpsValues,
+    @JsonKey(name: 'rps_values') required Map<String, double?> rpsValues,
     @JsonKey(name: 'is_breakout') required bool isBreakout,
     @JsonKey(name: 'breakout_days_ago') required int breakoutDaysAgo,
     @JsonKey(name: 'top_stocks') required List<HotSectorStock> topStocks,
+    @JsonKey(name: 'first_date') String? firstDate,
+    @JsonKey(name: 'last_date') String? lastDate,
+    @JsonKey(name: 'occurrences') int? occurrences,
   }) = _HotSectorModel;
 
   factory HotSectorModel.fromJson(Map<String, dynamic> json) =>
@@ -51,6 +54,8 @@ class HotSectorsData with _$HotSectorsData {
     @JsonKey(name: 'hot_sectors') required List<HotSectorModel> hotSectors,
     @JsonKey(name: 'exited_sectors') required List<String> exitedSectors,
     @JsonKey(name: 'total_sectors_analyzed') required int totalSectorsAnalyzed,
+    @JsonKey(name: 'days') int? days,
+    @JsonKey(name: 'searched_dates') List<String>? searchedDates,
   }) = _HotSectorsData;
 
   factory HotSectorsData.fromJson(Map<String, dynamic> json) =>
@@ -80,4 +85,18 @@ class HotSectorsParams with _$HotSectorsParams {
 
   factory HotSectorsParams.fromJson(Map<String, dynamic> json) =>
       _$HotSectorsParamsFromJson(json);
+}
+
+@freezed
+class HotSectorsBatchParams with _$HotSectorsBatchParams {
+  const factory HotSectorsBatchParams({
+    required String targetDate,
+    @Default(7) int days,
+    @Default(5) int turnGap,
+    @Default(true) bool enableMa200Filter,
+    @Default(false) bool includeConcept,
+  }) = _HotSectorsBatchParams;
+
+  factory HotSectorsBatchParams.fromJson(Map<String, dynamic> json) =>
+      _$HotSectorsBatchParamsFromJson(json);
 }

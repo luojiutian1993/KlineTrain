@@ -44,10 +44,10 @@ async def calculate_hot_sectors(request: HotSectorsRequest):
         real_target_date = trade_days[-1]
         start_date = trade_days[0]
         
-        sw_df = cache_manager.get_industries("sw_l3")
+        sw_df = cache_manager.get_industries("sw_l2")
         if sw_df is None:
-            sw_df = tushare_client.get_sw_industries(level='L3')
-            cache_manager.set_industries("sw_l3", sw_df)
+            sw_df = tushare_client.get_sw_industries(level='L2')
+            cache_manager.set_industries("sw_l2", sw_df)
         
         if sw_df.empty:
             return HotSectorsResponse(success=False, error="获取申万行业数据为空")
@@ -250,3 +250,136 @@ async def calculate_hot_sectors(request: HotSectorsRequest):
         return HotSectorsResponse(success=False, error="API调用超时")
     except Exception as e:
         return HotSectorsResponse(success=False, error=str(e))
+
+
+class HotSectorsBatchRequest(BaseModel):
+    target_date: str
+    days: int = 7
+    turn_gap: int = 5
+    enable_ma200_filter: bool = True
+    include_concept: bool = False
+
+
+class HotSectorsBatchResponse(BaseModel):
+    success: bool
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+
+@router.post("/hot/batch", response_model=HotSectorsBatchResponse)
+async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
+    from app.dependencies import tushare_client, cache_manager
+    import asyncio
+    import json
+    
+    cache_key = f"hot_sectors_batch_{request.target_date}_{request.days}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
+    cached_result = cache_manager.get_hot_sectors(cache_key)
+    if cached_result:
+        return HotSectorsBatchResponse(success=True, data=cached_result)
+    
+    try:
+        trade_days = await asyncio.wait_for(
+            asyncio.to_thread(tushare_client.get_trade_days, request.target_date, count=request.days + 66),
+            timeout=15.0
+        )
+        
+        if len(trade_days) < request.days:
+            return HotSectorsBatchResponse(success=False, error=f"获取交易日不足，需要{request.days}天，实际获取{len(trade_days)}天")
+        
+        target_dates = trade_days[-request.days:]
+        
+        def format_date(date_str):
+            if len(date_str) == 8 and '-' not in date_str:
+                return f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}"
+            return date_str
+        
+        results = []
+        for i, date_str in enumerate(target_dates):
+            formatted_date = format_date(date_str)
+            single_cache_key = f"hot_sectors_{formatted_date}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
+            cached = cache_manager.get_hot_sectors(single_cache_key)
+            
+            if cached:
+                results.append((date_str, cached))
+            else:
+                result = await calculate_hot_sectors(
+                    HotSectorsRequest(
+                        target_date=formatted_date,
+                        turn_gap=request.turn_gap,
+                        enable_ma200_filter=request.enable_ma200_filter,
+                        include_concept=request.include_concept
+                    )
+                )
+                if result.success and result.data:
+                    cache_manager.set_hot_sectors(single_cache_key, result.data)
+                    results.append((date_str, result.data))
+                else:
+                    results.append((date_str, None))
+            
+            if i < len(target_dates) - 1:
+                await asyncio.sleep(2)
+        
+        sector_history = {}
+        for date, result in results:
+            if result is not None:
+                for sector in result['hot_sectors']:
+                    code = sector['code']
+                    if code not in sector_history:
+                        sector_history[code] = {
+                            'first_date': date,
+                            'last_date': date,
+                            'occurrences': 1,
+                            'latest_data': sector
+                        }
+                    else:
+                        sector_history[code]['last_date'] = date
+                        sector_history[code]['occurrences'] += 1
+                        sector_history[code]['latest_data'] = sector
+        
+        merged_sectors = []
+        for code, history in sector_history.items():
+            latest = history['latest_data']
+            merged_sectors.append({
+                'code': code,
+                'name': latest['name'],
+                'stock_count': latest['stock_count'],
+                'today_return': latest['today_return'],
+                'rps_values': latest['rps_values'],
+                'is_breakout': latest['is_breakout'],
+                'breakout_days_ago': latest['breakout_days_ago'],
+                'top_stocks': latest['top_stocks'],
+                'first_date': history['first_date'],
+                'last_date': history['last_date'],
+                'occurrences': history['occurrences']
+            })
+        
+        merged_sectors.sort(key=lambda x: x['today_return'], reverse=True)
+        
+        exited_sectors_all = []
+        for date, result in results:
+            if result is not None and 'exited_sectors' in result:
+                exited_sectors_all.extend(result['exited_sectors'])
+        exited_sectors_all = list(set(exited_sectors_all))
+        
+        total_analyzed = 0
+        for date, result in results:
+            if result is not None and 'total_sectors_analyzed' in result:
+                total_analyzed = max(total_analyzed, result['total_sectors_analyzed'])
+        
+        batch_result = {
+            'target_date': request.target_date,
+            'days': request.days,
+            'hot_sectors': merged_sectors,
+            'exited_sectors': exited_sectors_all,
+            'total_sectors_analyzed': total_analyzed,
+            'searched_dates': [r[0] for r in results if r[1] is not None]
+        }
+        
+        cache_manager.set_hot_sectors(cache_key, batch_result)
+        
+        return HotSectorsBatchResponse(success=True, data=batch_result)
+    
+    except asyncio.TimeoutError:
+        return HotSectorsBatchResponse(success=False, error="API调用超时")
+    except Exception as e:
+        return HotSectorsBatchResponse(success=False, error=str(e))

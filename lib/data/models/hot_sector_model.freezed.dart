@@ -27,13 +27,19 @@ mixin _$HotSectorModel {
   @JsonKey(name: 'today_return')
   double get todayReturn => throw _privateConstructorUsedError;
   @JsonKey(name: 'rps_values')
-  Map<String, double> get rpsValues => throw _privateConstructorUsedError;
+  Map<String, double?> get rpsValues => throw _privateConstructorUsedError;
   @JsonKey(name: 'is_breakout')
   bool get isBreakout => throw _privateConstructorUsedError;
   @JsonKey(name: 'breakout_days_ago')
   int get breakoutDaysAgo => throw _privateConstructorUsedError;
   @JsonKey(name: 'top_stocks')
   List<HotSectorStock> get topStocks => throw _privateConstructorUsedError;
+  @JsonKey(name: 'first_date')
+  String? get firstDate => throw _privateConstructorUsedError;
+  @JsonKey(name: 'last_date')
+  String? get lastDate => throw _privateConstructorUsedError;
+  @JsonKey(name: 'occurrences')
+  int? get occurrences => throw _privateConstructorUsedError;
 
   /// Serializes this HotSectorModel to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -56,10 +62,13 @@ abstract class $HotSectorModelCopyWith<$Res> {
       String name,
       @JsonKey(name: 'stock_count') int stockCount,
       @JsonKey(name: 'today_return') double todayReturn,
-      @JsonKey(name: 'rps_values') Map<String, double> rpsValues,
+      @JsonKey(name: 'rps_values') Map<String, double?> rpsValues,
       @JsonKey(name: 'is_breakout') bool isBreakout,
       @JsonKey(name: 'breakout_days_ago') int breakoutDaysAgo,
-      @JsonKey(name: 'top_stocks') List<HotSectorStock> topStocks});
+      @JsonKey(name: 'top_stocks') List<HotSectorStock> topStocks,
+      @JsonKey(name: 'first_date') String? firstDate,
+      @JsonKey(name: 'last_date') String? lastDate,
+      @JsonKey(name: 'occurrences') int? occurrences});
 }
 
 /// @nodoc
@@ -85,6 +94,9 @@ class _$HotSectorModelCopyWithImpl<$Res, $Val extends HotSectorModel>
     Object? isBreakout = null,
     Object? breakoutDaysAgo = null,
     Object? topStocks = null,
+    Object? firstDate = freezed,
+    Object? lastDate = freezed,
+    Object? occurrences = freezed,
   }) {
     return _then(_value.copyWith(
       code: null == code
@@ -106,7 +118,7 @@ class _$HotSectorModelCopyWithImpl<$Res, $Val extends HotSectorModel>
       rpsValues: null == rpsValues
           ? _value.rpsValues
           : rpsValues // ignore: cast_nullable_to_non_nullable
-              as Map<String, double>,
+              as Map<String, double?>,
       isBreakout: null == isBreakout
           ? _value.isBreakout
           : isBreakout // ignore: cast_nullable_to_non_nullable
@@ -119,6 +131,18 @@ class _$HotSectorModelCopyWithImpl<$Res, $Val extends HotSectorModel>
           ? _value.topStocks
           : topStocks // ignore: cast_nullable_to_non_nullable
               as List<HotSectorStock>,
+      firstDate: freezed == firstDate
+          ? _value.firstDate
+          : firstDate // ignore: cast_nullable_to_non_nullable
+              as String?,
+      lastDate: freezed == lastDate
+          ? _value.lastDate
+          : lastDate // ignore: cast_nullable_to_non_nullable
+              as String?,
+      occurrences: freezed == occurrences
+          ? _value.occurrences
+          : occurrences // ignore: cast_nullable_to_non_nullable
+              as int?,
     ) as $Val);
   }
 }
@@ -136,10 +160,13 @@ abstract class _$$HotSectorModelImplCopyWith<$Res>
       String name,
       @JsonKey(name: 'stock_count') int stockCount,
       @JsonKey(name: 'today_return') double todayReturn,
-      @JsonKey(name: 'rps_values') Map<String, double> rpsValues,
+      @JsonKey(name: 'rps_values') Map<String, double?> rpsValues,
       @JsonKey(name: 'is_breakout') bool isBreakout,
       @JsonKey(name: 'breakout_days_ago') int breakoutDaysAgo,
-      @JsonKey(name: 'top_stocks') List<HotSectorStock> topStocks});
+      @JsonKey(name: 'top_stocks') List<HotSectorStock> topStocks,
+      @JsonKey(name: 'first_date') String? firstDate,
+      @JsonKey(name: 'last_date') String? lastDate,
+      @JsonKey(name: 'occurrences') int? occurrences});
 }
 
 /// @nodoc
@@ -163,6 +190,9 @@ class __$$HotSectorModelImplCopyWithImpl<$Res>
     Object? isBreakout = null,
     Object? breakoutDaysAgo = null,
     Object? topStocks = null,
+    Object? firstDate = freezed,
+    Object? lastDate = freezed,
+    Object? occurrences = freezed,
   }) {
     return _then(_$HotSectorModelImpl(
       code: null == code
@@ -184,7 +214,7 @@ class __$$HotSectorModelImplCopyWithImpl<$Res>
       rpsValues: null == rpsValues
           ? _value._rpsValues
           : rpsValues // ignore: cast_nullable_to_non_nullable
-              as Map<String, double>,
+              as Map<String, double?>,
       isBreakout: null == isBreakout
           ? _value.isBreakout
           : isBreakout // ignore: cast_nullable_to_non_nullable
@@ -197,6 +227,18 @@ class __$$HotSectorModelImplCopyWithImpl<$Res>
           ? _value._topStocks
           : topStocks // ignore: cast_nullable_to_non_nullable
               as List<HotSectorStock>,
+      firstDate: freezed == firstDate
+          ? _value.firstDate
+          : firstDate // ignore: cast_nullable_to_non_nullable
+              as String?,
+      lastDate: freezed == lastDate
+          ? _value.lastDate
+          : lastDate // ignore: cast_nullable_to_non_nullable
+              as String?,
+      occurrences: freezed == occurrences
+          ? _value.occurrences
+          : occurrences // ignore: cast_nullable_to_non_nullable
+              as int?,
     ));
   }
 }
@@ -209,11 +251,15 @@ class _$HotSectorModelImpl implements _HotSectorModel {
       required this.name,
       @JsonKey(name: 'stock_count') required this.stockCount,
       @JsonKey(name: 'today_return') required this.todayReturn,
-      @JsonKey(name: 'rps_values') required final Map<String, double> rpsValues,
+      @JsonKey(name: 'rps_values')
+      required final Map<String, double?> rpsValues,
       @JsonKey(name: 'is_breakout') required this.isBreakout,
       @JsonKey(name: 'breakout_days_ago') required this.breakoutDaysAgo,
       @JsonKey(name: 'top_stocks')
-      required final List<HotSectorStock> topStocks})
+      required final List<HotSectorStock> topStocks,
+      @JsonKey(name: 'first_date') this.firstDate,
+      @JsonKey(name: 'last_date') this.lastDate,
+      @JsonKey(name: 'occurrences') this.occurrences})
       : _rpsValues = rpsValues,
         _topStocks = topStocks;
 
@@ -230,10 +276,10 @@ class _$HotSectorModelImpl implements _HotSectorModel {
   @override
   @JsonKey(name: 'today_return')
   final double todayReturn;
-  final Map<String, double> _rpsValues;
+  final Map<String, double?> _rpsValues;
   @override
   @JsonKey(name: 'rps_values')
-  Map<String, double> get rpsValues {
+  Map<String, double?> get rpsValues {
     if (_rpsValues is EqualUnmodifiableMapView) return _rpsValues;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableMapView(_rpsValues);
@@ -255,8 +301,18 @@ class _$HotSectorModelImpl implements _HotSectorModel {
   }
 
   @override
+  @JsonKey(name: 'first_date')
+  final String? firstDate;
+  @override
+  @JsonKey(name: 'last_date')
+  final String? lastDate;
+  @override
+  @JsonKey(name: 'occurrences')
+  final int? occurrences;
+
+  @override
   String toString() {
-    return 'HotSectorModel(code: $code, name: $name, stockCount: $stockCount, todayReturn: $todayReturn, rpsValues: $rpsValues, isBreakout: $isBreakout, breakoutDaysAgo: $breakoutDaysAgo, topStocks: $topStocks)';
+    return 'HotSectorModel(code: $code, name: $name, stockCount: $stockCount, todayReturn: $todayReturn, rpsValues: $rpsValues, isBreakout: $isBreakout, breakoutDaysAgo: $breakoutDaysAgo, topStocks: $topStocks, firstDate: $firstDate, lastDate: $lastDate, occurrences: $occurrences)';
   }
 
   @override
@@ -277,7 +333,13 @@ class _$HotSectorModelImpl implements _HotSectorModel {
             (identical(other.breakoutDaysAgo, breakoutDaysAgo) ||
                 other.breakoutDaysAgo == breakoutDaysAgo) &&
             const DeepCollectionEquality()
-                .equals(other._topStocks, _topStocks));
+                .equals(other._topStocks, _topStocks) &&
+            (identical(other.firstDate, firstDate) ||
+                other.firstDate == firstDate) &&
+            (identical(other.lastDate, lastDate) ||
+                other.lastDate == lastDate) &&
+            (identical(other.occurrences, occurrences) ||
+                other.occurrences == occurrences));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -291,7 +353,10 @@ class _$HotSectorModelImpl implements _HotSectorModel {
       const DeepCollectionEquality().hash(_rpsValues),
       isBreakout,
       breakoutDaysAgo,
-      const DeepCollectionEquality().hash(_topStocks));
+      const DeepCollectionEquality().hash(_topStocks),
+      firstDate,
+      lastDate,
+      occurrences);
 
   /// Create a copy of HotSectorModel
   /// with the given fields replaced by the non-null parameter values.
@@ -316,11 +381,16 @@ abstract class _HotSectorModel implements HotSectorModel {
       required final String name,
       @JsonKey(name: 'stock_count') required final int stockCount,
       @JsonKey(name: 'today_return') required final double todayReturn,
-      @JsonKey(name: 'rps_values') required final Map<String, double> rpsValues,
+      @JsonKey(name: 'rps_values')
+      required final Map<String, double?> rpsValues,
       @JsonKey(name: 'is_breakout') required final bool isBreakout,
       @JsonKey(name: 'breakout_days_ago') required final int breakoutDaysAgo,
       @JsonKey(name: 'top_stocks')
-      required final List<HotSectorStock> topStocks}) = _$HotSectorModelImpl;
+      required final List<HotSectorStock> topStocks,
+      @JsonKey(name: 'first_date') final String? firstDate,
+      @JsonKey(name: 'last_date') final String? lastDate,
+      @JsonKey(name: 'occurrences')
+      final int? occurrences}) = _$HotSectorModelImpl;
 
   factory _HotSectorModel.fromJson(Map<String, dynamic> json) =
       _$HotSectorModelImpl.fromJson;
@@ -337,7 +407,7 @@ abstract class _HotSectorModel implements HotSectorModel {
   double get todayReturn;
   @override
   @JsonKey(name: 'rps_values')
-  Map<String, double> get rpsValues;
+  Map<String, double?> get rpsValues;
   @override
   @JsonKey(name: 'is_breakout')
   bool get isBreakout;
@@ -347,6 +417,15 @@ abstract class _HotSectorModel implements HotSectorModel {
   @override
   @JsonKey(name: 'top_stocks')
   List<HotSectorStock> get topStocks;
+  @override
+  @JsonKey(name: 'first_date')
+  String? get firstDate;
+  @override
+  @JsonKey(name: 'last_date')
+  String? get lastDate;
+  @override
+  @JsonKey(name: 'occurrences')
+  int? get occurrences;
 
   /// Create a copy of HotSectorModel
   /// with the given fields replaced by the non-null parameter values.
@@ -777,6 +856,10 @@ mixin _$HotSectorsData {
   List<String> get exitedSectors => throw _privateConstructorUsedError;
   @JsonKey(name: 'total_sectors_analyzed')
   int get totalSectorsAnalyzed => throw _privateConstructorUsedError;
+  @JsonKey(name: 'days')
+  int? get days => throw _privateConstructorUsedError;
+  @JsonKey(name: 'searched_dates')
+  List<String>? get searchedDates => throw _privateConstructorUsedError;
 
   /// Serializes this HotSectorsData to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -798,7 +881,9 @@ abstract class $HotSectorsDataCopyWith<$Res> {
       {@JsonKey(name: 'target_date') String targetDate,
       @JsonKey(name: 'hot_sectors') List<HotSectorModel> hotSectors,
       @JsonKey(name: 'exited_sectors') List<String> exitedSectors,
-      @JsonKey(name: 'total_sectors_analyzed') int totalSectorsAnalyzed});
+      @JsonKey(name: 'total_sectors_analyzed') int totalSectorsAnalyzed,
+      @JsonKey(name: 'days') int? days,
+      @JsonKey(name: 'searched_dates') List<String>? searchedDates});
 }
 
 /// @nodoc
@@ -820,6 +905,8 @@ class _$HotSectorsDataCopyWithImpl<$Res, $Val extends HotSectorsData>
     Object? hotSectors = null,
     Object? exitedSectors = null,
     Object? totalSectorsAnalyzed = null,
+    Object? days = freezed,
+    Object? searchedDates = freezed,
   }) {
     return _then(_value.copyWith(
       targetDate: null == targetDate
@@ -838,6 +925,14 @@ class _$HotSectorsDataCopyWithImpl<$Res, $Val extends HotSectorsData>
           ? _value.totalSectorsAnalyzed
           : totalSectorsAnalyzed // ignore: cast_nullable_to_non_nullable
               as int,
+      days: freezed == days
+          ? _value.days
+          : days // ignore: cast_nullable_to_non_nullable
+              as int?,
+      searchedDates: freezed == searchedDates
+          ? _value.searchedDates
+          : searchedDates // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
     ) as $Val);
   }
 }
@@ -854,7 +949,9 @@ abstract class _$$HotSectorsDataImplCopyWith<$Res>
       {@JsonKey(name: 'target_date') String targetDate,
       @JsonKey(name: 'hot_sectors') List<HotSectorModel> hotSectors,
       @JsonKey(name: 'exited_sectors') List<String> exitedSectors,
-      @JsonKey(name: 'total_sectors_analyzed') int totalSectorsAnalyzed});
+      @JsonKey(name: 'total_sectors_analyzed') int totalSectorsAnalyzed,
+      @JsonKey(name: 'days') int? days,
+      @JsonKey(name: 'searched_dates') List<String>? searchedDates});
 }
 
 /// @nodoc
@@ -874,6 +971,8 @@ class __$$HotSectorsDataImplCopyWithImpl<$Res>
     Object? hotSectors = null,
     Object? exitedSectors = null,
     Object? totalSectorsAnalyzed = null,
+    Object? days = freezed,
+    Object? searchedDates = freezed,
   }) {
     return _then(_$HotSectorsDataImpl(
       targetDate: null == targetDate
@@ -892,6 +991,14 @@ class __$$HotSectorsDataImplCopyWithImpl<$Res>
           ? _value.totalSectorsAnalyzed
           : totalSectorsAnalyzed // ignore: cast_nullable_to_non_nullable
               as int,
+      days: freezed == days
+          ? _value.days
+          : days // ignore: cast_nullable_to_non_nullable
+              as int?,
+      searchedDates: freezed == searchedDates
+          ? _value._searchedDates
+          : searchedDates // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
     ));
   }
 }
@@ -906,9 +1013,12 @@ class _$HotSectorsDataImpl implements _HotSectorsData {
       @JsonKey(name: 'exited_sectors')
       required final List<String> exitedSectors,
       @JsonKey(name: 'total_sectors_analyzed')
-      required this.totalSectorsAnalyzed})
+      required this.totalSectorsAnalyzed,
+      @JsonKey(name: 'days') this.days,
+      @JsonKey(name: 'searched_dates') final List<String>? searchedDates})
       : _hotSectors = hotSectors,
-        _exitedSectors = exitedSectors;
+        _exitedSectors = exitedSectors,
+        _searchedDates = searchedDates;
 
   factory _$HotSectorsDataImpl.fromJson(Map<String, dynamic> json) =>
       _$$HotSectorsDataImplFromJson(json);
@@ -937,10 +1047,23 @@ class _$HotSectorsDataImpl implements _HotSectorsData {
   @override
   @JsonKey(name: 'total_sectors_analyzed')
   final int totalSectorsAnalyzed;
+  @override
+  @JsonKey(name: 'days')
+  final int? days;
+  final List<String>? _searchedDates;
+  @override
+  @JsonKey(name: 'searched_dates')
+  List<String>? get searchedDates {
+    final value = _searchedDates;
+    if (value == null) return null;
+    if (_searchedDates is EqualUnmodifiableListView) return _searchedDates;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
 
   @override
   String toString() {
-    return 'HotSectorsData(targetDate: $targetDate, hotSectors: $hotSectors, exitedSectors: $exitedSectors, totalSectorsAnalyzed: $totalSectorsAnalyzed)';
+    return 'HotSectorsData(targetDate: $targetDate, hotSectors: $hotSectors, exitedSectors: $exitedSectors, totalSectorsAnalyzed: $totalSectorsAnalyzed, days: $days, searchedDates: $searchedDates)';
   }
 
   @override
@@ -955,7 +1078,10 @@ class _$HotSectorsDataImpl implements _HotSectorsData {
             const DeepCollectionEquality()
                 .equals(other._exitedSectors, _exitedSectors) &&
             (identical(other.totalSectorsAnalyzed, totalSectorsAnalyzed) ||
-                other.totalSectorsAnalyzed == totalSectorsAnalyzed));
+                other.totalSectorsAnalyzed == totalSectorsAnalyzed) &&
+            (identical(other.days, days) || other.days == days) &&
+            const DeepCollectionEquality()
+                .equals(other._searchedDates, _searchedDates));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -965,7 +1091,9 @@ class _$HotSectorsDataImpl implements _HotSectorsData {
       targetDate,
       const DeepCollectionEquality().hash(_hotSectors),
       const DeepCollectionEquality().hash(_exitedSectors),
-      totalSectorsAnalyzed);
+      totalSectorsAnalyzed,
+      days,
+      const DeepCollectionEquality().hash(_searchedDates));
 
   /// Create a copy of HotSectorsData
   /// with the given fields replaced by the non-null parameter values.
@@ -986,13 +1114,16 @@ class _$HotSectorsDataImpl implements _HotSectorsData {
 
 abstract class _HotSectorsData implements HotSectorsData {
   const factory _HotSectorsData(
-      {@JsonKey(name: 'target_date') required final String targetDate,
-      @JsonKey(name: 'hot_sectors')
-      required final List<HotSectorModel> hotSectors,
-      @JsonKey(name: 'exited_sectors')
-      required final List<String> exitedSectors,
-      @JsonKey(name: 'total_sectors_analyzed')
-      required final int totalSectorsAnalyzed}) = _$HotSectorsDataImpl;
+          {@JsonKey(name: 'target_date') required final String targetDate,
+          @JsonKey(name: 'hot_sectors')
+          required final List<HotSectorModel> hotSectors,
+          @JsonKey(name: 'exited_sectors')
+          required final List<String> exitedSectors,
+          @JsonKey(name: 'total_sectors_analyzed')
+          required final int totalSectorsAnalyzed,
+          @JsonKey(name: 'days') final int? days,
+          @JsonKey(name: 'searched_dates') final List<String>? searchedDates}) =
+      _$HotSectorsDataImpl;
 
   factory _HotSectorsData.fromJson(Map<String, dynamic> json) =
       _$HotSectorsDataImpl.fromJson;
@@ -1009,6 +1140,12 @@ abstract class _HotSectorsData implements HotSectorsData {
   @override
   @JsonKey(name: 'total_sectors_analyzed')
   int get totalSectorsAnalyzed;
+  @override
+  @JsonKey(name: 'days')
+  int? get days;
+  @override
+  @JsonKey(name: 'searched_dates')
+  List<String>? get searchedDates;
 
   /// Create a copy of HotSectorsData
   /// with the given fields replaced by the non-null parameter values.
@@ -1433,4 +1570,250 @@ abstract class _HotSectorsParams implements HotSectorsParams {
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$HotSectorsParamsImplCopyWith<_$HotSectorsParamsImpl> get copyWith =>
       throw _privateConstructorUsedError;
+}
+
+HotSectorsBatchParams _$HotSectorsBatchParamsFromJson(
+    Map<String, dynamic> json) {
+  return _HotSectorsBatchParams.fromJson(json);
+}
+
+/// @nodoc
+mixin _$HotSectorsBatchParams {
+  String get targetDate => throw _privateConstructorUsedError;
+  int get days => throw _privateConstructorUsedError;
+  int get turnGap => throw _privateConstructorUsedError;
+  bool get enableMa200Filter => throw _privateConstructorUsedError;
+  bool get includeConcept => throw _privateConstructorUsedError;
+
+  /// Serializes this HotSectorsBatchParams to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of HotSectorsBatchParams
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $HotSectorsBatchParamsCopyWith<HotSectorsBatchParams> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $HotSectorsBatchParamsCopyWith<$Res> {
+  factory $HotSectorsBatchParamsCopyWith(HotSectorsBatchParams value,
+          $Res Function(HotSectorsBatchParams) then) =
+      _$HotSectorsBatchParamsCopyWithImpl<$Res, HotSectorsBatchParams>;
+  @useResult
+  $Res call(
+      {String targetDate,
+      int days,
+      int turnGap,
+      bool enableMa200Filter,
+      bool includeConcept});
+}
+
+/// @nodoc
+class _$HotSectorsBatchParamsCopyWithImpl<$Res,
+        $Val extends HotSectorsBatchParams>
+    implements $HotSectorsBatchParamsCopyWith<$Res> {
+  _$HotSectorsBatchParamsCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of HotSectorsBatchParams
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? targetDate = null,
+    Object? days = null,
+    Object? turnGap = null,
+    Object? enableMa200Filter = null,
+    Object? includeConcept = null,
+  }) {
+    return _then(_value.copyWith(
+      targetDate: null == targetDate
+          ? _value.targetDate
+          : targetDate // ignore: cast_nullable_to_non_nullable
+              as String,
+      days: null == days
+          ? _value.days
+          : days // ignore: cast_nullable_to_non_nullable
+              as int,
+      turnGap: null == turnGap
+          ? _value.turnGap
+          : turnGap // ignore: cast_nullable_to_non_nullable
+              as int,
+      enableMa200Filter: null == enableMa200Filter
+          ? _value.enableMa200Filter
+          : enableMa200Filter // ignore: cast_nullable_to_non_nullable
+              as bool,
+      includeConcept: null == includeConcept
+          ? _value.includeConcept
+          : includeConcept // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$HotSectorsBatchParamsImplCopyWith<$Res>
+    implements $HotSectorsBatchParamsCopyWith<$Res> {
+  factory _$$HotSectorsBatchParamsImplCopyWith(
+          _$HotSectorsBatchParamsImpl value,
+          $Res Function(_$HotSectorsBatchParamsImpl) then) =
+      __$$HotSectorsBatchParamsImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {String targetDate,
+      int days,
+      int turnGap,
+      bool enableMa200Filter,
+      bool includeConcept});
+}
+
+/// @nodoc
+class __$$HotSectorsBatchParamsImplCopyWithImpl<$Res>
+    extends _$HotSectorsBatchParamsCopyWithImpl<$Res,
+        _$HotSectorsBatchParamsImpl>
+    implements _$$HotSectorsBatchParamsImplCopyWith<$Res> {
+  __$$HotSectorsBatchParamsImplCopyWithImpl(_$HotSectorsBatchParamsImpl _value,
+      $Res Function(_$HotSectorsBatchParamsImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of HotSectorsBatchParams
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? targetDate = null,
+    Object? days = null,
+    Object? turnGap = null,
+    Object? enableMa200Filter = null,
+    Object? includeConcept = null,
+  }) {
+    return _then(_$HotSectorsBatchParamsImpl(
+      targetDate: null == targetDate
+          ? _value.targetDate
+          : targetDate // ignore: cast_nullable_to_non_nullable
+              as String,
+      days: null == days
+          ? _value.days
+          : days // ignore: cast_nullable_to_non_nullable
+              as int,
+      turnGap: null == turnGap
+          ? _value.turnGap
+          : turnGap // ignore: cast_nullable_to_non_nullable
+              as int,
+      enableMa200Filter: null == enableMa200Filter
+          ? _value.enableMa200Filter
+          : enableMa200Filter // ignore: cast_nullable_to_non_nullable
+              as bool,
+      includeConcept: null == includeConcept
+          ? _value.includeConcept
+          : includeConcept // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$HotSectorsBatchParamsImpl implements _HotSectorsBatchParams {
+  const _$HotSectorsBatchParamsImpl(
+      {required this.targetDate,
+      this.days = 7,
+      this.turnGap = 5,
+      this.enableMa200Filter = true,
+      this.includeConcept = false});
+
+  factory _$HotSectorsBatchParamsImpl.fromJson(Map<String, dynamic> json) =>
+      _$$HotSectorsBatchParamsImplFromJson(json);
+
+  @override
+  final String targetDate;
+  @override
+  @JsonKey()
+  final int days;
+  @override
+  @JsonKey()
+  final int turnGap;
+  @override
+  @JsonKey()
+  final bool enableMa200Filter;
+  @override
+  @JsonKey()
+  final bool includeConcept;
+
+  @override
+  String toString() {
+    return 'HotSectorsBatchParams(targetDate: $targetDate, days: $days, turnGap: $turnGap, enableMa200Filter: $enableMa200Filter, includeConcept: $includeConcept)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$HotSectorsBatchParamsImpl &&
+            (identical(other.targetDate, targetDate) ||
+                other.targetDate == targetDate) &&
+            (identical(other.days, days) || other.days == days) &&
+            (identical(other.turnGap, turnGap) || other.turnGap == turnGap) &&
+            (identical(other.enableMa200Filter, enableMa200Filter) ||
+                other.enableMa200Filter == enableMa200Filter) &&
+            (identical(other.includeConcept, includeConcept) ||
+                other.includeConcept == includeConcept));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(runtimeType, targetDate, days, turnGap,
+      enableMa200Filter, includeConcept);
+
+  /// Create a copy of HotSectorsBatchParams
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$HotSectorsBatchParamsImplCopyWith<_$HotSectorsBatchParamsImpl>
+      get copyWith => __$$HotSectorsBatchParamsImplCopyWithImpl<
+          _$HotSectorsBatchParamsImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$HotSectorsBatchParamsImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _HotSectorsBatchParams implements HotSectorsBatchParams {
+  const factory _HotSectorsBatchParams(
+      {required final String targetDate,
+      final int days,
+      final int turnGap,
+      final bool enableMa200Filter,
+      final bool includeConcept}) = _$HotSectorsBatchParamsImpl;
+
+  factory _HotSectorsBatchParams.fromJson(Map<String, dynamic> json) =
+      _$HotSectorsBatchParamsImpl.fromJson;
+
+  @override
+  String get targetDate;
+  @override
+  int get days;
+  @override
+  int get turnGap;
+  @override
+  bool get enableMa200Filter;
+  @override
+  bool get includeConcept;
+
+  /// Create a copy of HotSectorsBatchParams
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$HotSectorsBatchParamsImplCopyWith<_$HotSectorsBatchParamsImpl>
+      get copyWith => throw _privateConstructorUsedError;
 }

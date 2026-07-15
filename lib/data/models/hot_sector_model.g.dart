@@ -13,13 +13,16 @@ _$HotSectorModelImpl _$$HotSectorModelImplFromJson(Map<String, dynamic> json) =>
       stockCount: (json['stock_count'] as num).toInt(),
       todayReturn: (json['today_return'] as num).toDouble(),
       rpsValues: (json['rps_values'] as Map<String, dynamic>).map(
-        (k, e) => MapEntry(k, (e as num).toDouble()),
+        (k, e) => MapEntry(k, (e as num?)?.toDouble()),
       ),
       isBreakout: json['is_breakout'] as bool,
       breakoutDaysAgo: (json['breakout_days_ago'] as num).toInt(),
       topStocks: (json['top_stocks'] as List<dynamic>)
           .map((e) => HotSectorStock.fromJson(e as Map<String, dynamic>))
           .toList(),
+      firstDate: json['first_date'] as String?,
+      lastDate: json['last_date'] as String?,
+      occurrences: (json['occurrences'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$$HotSectorModelImplToJson(
@@ -33,6 +36,9 @@ Map<String, dynamic> _$$HotSectorModelImplToJson(
       'is_breakout': instance.isBreakout,
       'breakout_days_ago': instance.breakoutDaysAgo,
       'top_stocks': instance.topStocks,
+      'first_date': instance.firstDate,
+      'last_date': instance.lastDate,
+      'occurrences': instance.occurrences,
     };
 
 _$HotSectorStockImpl _$$HotSectorStockImplFromJson(Map<String, dynamic> json) =>
@@ -78,6 +84,10 @@ _$HotSectorsDataImpl _$$HotSectorsDataImplFromJson(Map<String, dynamic> json) =>
           .map((e) => e as String)
           .toList(),
       totalSectorsAnalyzed: (json['total_sectors_analyzed'] as num).toInt(),
+      days: (json['days'] as num?)?.toInt(),
+      searchedDates: (json['searched_dates'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
     );
 
 Map<String, dynamic> _$$HotSectorsDataImplToJson(
@@ -87,6 +97,8 @@ Map<String, dynamic> _$$HotSectorsDataImplToJson(
       'hot_sectors': instance.hotSectors,
       'exited_sectors': instance.exitedSectors,
       'total_sectors_analyzed': instance.totalSectorsAnalyzed,
+      'days': instance.days,
+      'searched_dates': instance.searchedDates,
     };
 
 _$TradingDaysResponseImpl _$$TradingDaysResponseImplFromJson(
@@ -118,6 +130,26 @@ Map<String, dynamic> _$$HotSectorsParamsImplToJson(
         _$HotSectorsParamsImpl instance) =>
     <String, dynamic>{
       'targetDate': instance.targetDate,
+      'turnGap': instance.turnGap,
+      'enableMa200Filter': instance.enableMa200Filter,
+      'includeConcept': instance.includeConcept,
+    };
+
+_$HotSectorsBatchParamsImpl _$$HotSectorsBatchParamsImplFromJson(
+        Map<String, dynamic> json) =>
+    _$HotSectorsBatchParamsImpl(
+      targetDate: json['targetDate'] as String,
+      days: (json['days'] as num?)?.toInt() ?? 7,
+      turnGap: (json['turnGap'] as num?)?.toInt() ?? 5,
+      enableMa200Filter: json['enableMa200Filter'] as bool? ?? true,
+      includeConcept: json['includeConcept'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$$HotSectorsBatchParamsImplToJson(
+        _$HotSectorsBatchParamsImpl instance) =>
+    <String, dynamic>{
+      'targetDate': instance.targetDate,
+      'days': instance.days,
       'turnGap': instance.turnGap,
       'enableMa200Filter': instance.enableMa200Filter,
       'includeConcept': instance.includeConcept,

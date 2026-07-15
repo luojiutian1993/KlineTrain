@@ -31,7 +31,7 @@ async def test_tushare():
     from app.dependencies import tushare_client
     try:
         trade_days = tushare_client.get_trade_days('2026-07-12', count=5)
-        industries = tushare_client.get_sw_industries('L3')
+        industries = tushare_client.get_sw_industries('L2')
         
         return {
             "trade_days": trade_days,

@@ -70,9 +70,9 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
     final authState = ref.read(authNotifierProvider);
     logService.debug('[MainTabPage] _initAuth: authState=$authState');
 
+    // 暂时跳过登录检查，方便测试热门板块功能
     if (!authState && mounted) {
-      logService.debug('[MainTabPage] _initAuth: 未登录，跳转登录页');
-      context.go(AppRoutes.login);
+      logService.debug('[MainTabPage] _initAuth: 未登录，暂时跳过登录检查');
     } else {
       logService.debug('[MainTabPage] _initAuth: 已登录，留在首页');
     }

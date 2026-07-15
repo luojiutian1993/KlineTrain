@@ -84,13 +84,13 @@ final tushareApiServiceProvider = Provider<TushareApiService>((ref) {
 });
 
 final selectedDateProvider = StateProvider<String>((ref) {
-  final now = DateTime.now();
-  return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  return '2026-07-10';
 });
 
 final enableMa200FilterProvider = StateProvider<bool>((ref) => true);
 final includeConceptProvider = StateProvider<bool>((ref) => false);
 final turnGapProvider = StateProvider<int>((ref) => 5);
+final selectedPeriodProvider = StateProvider<int>((ref) => 1);
 
 final hotSectorsApiProvider = FutureProvider.family<HotSectorsResponse, String>((ref, targetDate) async {
   final service = ref.watch(tushareApiServiceProvider);
@@ -100,6 +100,22 @@ final hotSectorsApiProvider = FutureProvider.family<HotSectorsResponse, String>(
 
   return service.fetchHotSectors(
     targetDate: targetDate,
+    turnGap: turnGap,
+    enableMa200Filter: ma200Filter,
+    includeConcept: includeConcept,
+  );
+});
+
+final hotSectorsBatchProvider = FutureProvider.family<HotSectorsResponse, (String, int)>((ref, params) async {
+  final (targetDate, days) = params;
+  final service = ref.watch(tushareApiServiceProvider);
+  final ma200Filter = ref.watch(enableMa200FilterProvider);
+  final includeConcept = ref.watch(includeConceptProvider);
+  final turnGap = ref.watch(turnGapProvider);
+
+  return service.fetchHotSectorsBatch(
+    targetDate: targetDate,
+    days: days,
     turnGap: turnGap,
     enableMa200Filter: ma200Filter,
     includeConcept: includeConcept,
