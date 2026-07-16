@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [15.0.0] - 2026-06-14
+
+### Added
+- feat(backend): 新增SectorDatabase板块数据库管理
+- feat(backend): 新增SectorSync板块数据同步服务
+- feat(backend): 新增Dependencies依赖注入
+
+### Changed
+- refactor(backend): 优化HotSectors API
+- refactor(backend): 优化TushareClient
+- refactor(sector): 优化HotSectorScreen和TushareApiService
+- refactor(providers): 优化SectorProviders
+- refactor(docs): 更新板块数据接口文档
+
 ## [14.8.0] - 2026-06-14
 
 ### Added
