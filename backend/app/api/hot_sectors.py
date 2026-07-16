@@ -23,12 +23,49 @@ class HotSectorsResponse(BaseModel):
 
 @router.post("/hot", response_model=HotSectorsResponse)
 async def calculate_hot_sectors(request: HotSectorsRequest):
-    from app.dependencies import tushare_client, cache_manager, sector_calculator
+    from app.dependencies import tushare_client, cache_manager, sector_calculator, sector_database
+    import json
     
     cache_key = f"hot_sectors_{request.target_date}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
     cached_result = cache_manager.get_hot_sectors(cache_key)
     if cached_result:
         return HotSectorsResponse(success=True, data=cached_result)
+    
+    try:
+        trade_days = await asyncio.wait_for(
+            asyncio.to_thread(tushare_client.get_trade_days, request.target_date, count=66),
+            timeout=15.0
+        )
+        if trade_days:
+            real_target_date = trade_days[-1]
+            
+            db_df = sector_database.get_hot_sectors_by_date(real_target_date)
+            if not db_df.empty:
+                hot_sectors = []
+                for _, row in db_df.iterrows():
+                    hot_sectors.append({
+                        'code': row['sector_code'],
+                        'name': row['sector_name'],
+                        'stock_count': row.get('stock_count', 0),
+                        'today_return': row.get('today_return', 0),
+                        'rps_values': json.loads(row.get('rps_values', '{}')) if row.get('rps_values') else {},
+                        'is_breakout': row.get('is_breakout', 0) == 1,
+                        'breakout_days_ago': row.get('breakout_days_ago'),
+                        'top_stocks': json.loads(row.get('top_stocks', '[]')) if row.get('top_stocks') else [],
+                        'occurrences': row.get('occurrences', 1),
+                        'first_date': row.get('first_date')
+                    })
+                
+                result = {
+                    'target_date': real_target_date,
+                    'hot_sectors': hot_sectors,
+                    'exited_sectors': [],
+                    'total_sectors_analyzed': len(sector_database.get_all_sector_codes())
+                }
+                cache_manager.set_hot_sectors(cache_key, result)
+                return HotSectorsResponse(success=True, data=result)
+    except:
+        pass
     
     try:
         import asyncio
@@ -235,9 +272,10 @@ async def calculate_hot_sectors(request: HotSectorsRequest):
                 "top_stocks": top_stocks_info
             })
         
+        hot_sectors_result_sorted = sorted(hot_sectors_result, key=lambda x: x['today_return'], reverse=True)
         result = {
             "target_date": real_target_date,
-            "hot_sectors": hot_sectors_result,
+            "hot_sectors": hot_sectors_result_sorted[:15],
             "exited_sectors": exited_sectors,
             "total_sectors_analyzed": len(all_sector_codes)
         }
@@ -271,6 +309,7 @@ async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
     from app.dependencies import tushare_client, cache_manager
     import asyncio
     import json
+    import concurrent.futures
     
     cache_key = f"hot_sectors_batch_{request.target_date}_{request.days}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
     cached_result = cache_manager.get_hot_sectors(cache_key)
@@ -293,31 +332,31 @@ async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
                 return f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}"
             return date_str
         
-        results = []
-        for i, date_str in enumerate(target_dates):
+        def fetch_single_date_sync(date_str):
             formatted_date = format_date(date_str)
             single_cache_key = f"hot_sectors_{formatted_date}_{request.turn_gap}_{request.enable_ma200_filter}_{request.include_concept}"
             cached = cache_manager.get_hot_sectors(single_cache_key)
             
             if cached:
-                results.append((date_str, cached))
-            else:
-                result = await calculate_hot_sectors(
-                    HotSectorsRequest(
-                        target_date=formatted_date,
-                        turn_gap=request.turn_gap,
-                        enable_ma200_filter=request.enable_ma200_filter,
-                        include_concept=request.include_concept
-                    )
-                )
-                if result.success and result.data:
-                    cache_manager.set_hot_sectors(single_cache_key, result.data)
-                    results.append((date_str, result.data))
-                else:
-                    results.append((date_str, None))
+                return (date_str, cached)
             
-            if i < len(target_dates) - 1:
-                await asyncio.sleep(2)
+            import asyncio
+            result = asyncio.run(calculate_hot_sectors(
+                HotSectorsRequest(
+                    target_date=formatted_date,
+                    turn_gap=request.turn_gap,
+                    enable_ma200_filter=request.enable_ma200_filter,
+                    include_concept=request.include_concept
+                )
+            ))
+            if result.success and result.data:
+                cache_manager.set_hot_sectors(single_cache_key, result.data)
+                return (date_str, result.data)
+            else:
+                return (date_str, None)
+        
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+            results = list(executor.map(fetch_single_date_sync, target_dates))
         
         sector_history = {}
         for date, result in results:
@@ -366,10 +405,11 @@ async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
             if result is not None and 'total_sectors_analyzed' in result:
                 total_analyzed = max(total_analyzed, result['total_sectors_analyzed'])
         
+        merged_sectors_sorted = sorted(merged_sectors, key=lambda x: x['today_return'], reverse=True)
         batch_result = {
             'target_date': request.target_date,
             'days': request.days,
-            'hot_sectors': merged_sectors,
+            'hot_sectors': merged_sectors_sorted[:15],
             'exited_sectors': exited_sectors_all,
             'total_sectors_analyzed': total_analyzed,
             'searched_dates': [r[0] for r in results if r[1] is not None]
@@ -383,3 +423,168 @@ async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
         return HotSectorsBatchResponse(success=False, error="API调用超时")
     except Exception as e:
         return HotSectorsBatchResponse(success=False, error=str(e))
+
+
+class SyncRequest(BaseModel):
+    target_date: str = None
+    days: int = 3
+    turn_gap: int = 5
+    enable_ma200_filter: bool = True
+    include_concept: bool = False
+
+
+class SyncResponse(BaseModel):
+    success: bool
+    message: str = None
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+
+class SyncLogResponse(BaseModel):
+    success: bool
+    data: Optional[List[dict]] = None
+    error: Optional[str] = None
+
+
+@router.post("/sync", response_model=SyncResponse)
+async def sync_sector_data(request: SyncRequest):
+    from app.dependencies import tushare_client, sector_database, sector_syncer
+    
+    try:
+        target_date = request.target_date or datetime.now().strftime('%Y-%m-%d')
+        
+        if request.days == 1:
+            result = await sector_syncer.sync_daily_data(
+                target_date,
+                request.turn_gap,
+                request.enable_ma200_filter,
+                request.include_concept
+            )
+        else:
+            result = await sector_syncer.sync_multiple_days(
+                target_date,
+                request.days,
+                request.turn_gap,
+                request.enable_ma200_filter,
+                request.include_concept
+            )
+        
+        if result['success']:
+            return SyncResponse(success=True, message="同步成功", data=result)
+        else:
+            return SyncResponse(success=False, error=result.get('error', '同步失败'))
+    
+    except Exception as e:
+        return SyncResponse(success=False, error=str(e))
+
+
+@router.get("/sync/logs", response_model=SyncLogResponse)
+async def get_sync_logs(sync_type: str = None, limit: int = 50):
+    from app.dependencies import sector_database
+    
+    try:
+        df = sector_database.get_sync_logs(sync_type, limit)
+        if df.empty:
+            return SyncLogResponse(success=True, data=[])
+        
+        logs = df.to_dict('records')
+        return SyncLogResponse(success=True, data=logs)
+    
+    except Exception as e:
+        return SyncLogResponse(success=False, error=str(e))
+
+
+@router.get("/daily", response_model=HotSectorsResponse)
+async def get_sector_daily_data(sector_code: str, start_date: str = None, end_date: str = None):
+    from app.dependencies import sector_database
+    
+    try:
+        df = sector_database.get_sector_daily_data(sector_code, start_date, end_date)
+        if df.empty:
+            return HotSectorsResponse(success=True, data={'sector_code': sector_code, 'data': []})
+        
+        data = df.to_dict('records')
+        return HotSectorsResponse(success=True, data={'sector_code': sector_code, 'data': data})
+    
+    except Exception as e:
+        return HotSectorsResponse(success=False, error=str(e))
+
+
+@router.get("/hot/history", response_model=HotSectorsResponse)
+async def get_hot_sectors_history(start_date: str, end_date: str):
+    from app.dependencies import sector_database
+    
+    try:
+        df = sector_database.get_hot_sectors_history(start_date, end_date)
+        if df.empty:
+            return HotSectorsResponse(success=True, data={'hot_sectors': [], 'dates': []})
+        
+        hot_sectors = df.to_dict('records')
+        dates = sorted(df['trade_date'].unique().tolist(), reverse=True)
+        
+        return HotSectorsResponse(success=True, data={'hot_sectors': hot_sectors, 'dates': dates})
+    
+    except Exception as e:
+        return HotSectorsResponse(success=False, error=str(e))
+
+
+@router.get("/stocks/{sector_code}", response_model=HotSectorsResponse)
+async def get_stocks_by_sector(sector_code: str):
+    from app.dependencies import sector_database
+    
+    try:
+        stocks = sector_database.get_stocks_by_sector(sector_code)
+        return HotSectorsResponse(success=True, data={'sector_code': sector_code, 'stocks': stocks})
+    
+    except Exception as e:
+        return HotSectorsResponse(success=False, error=str(e))
+
+
+@router.get("/stats", response_model=HotSectorsResponse)
+async def get_database_stats():
+    from app.dependencies import sector_database
+    
+    try:
+        stats = sector_database.get_database_stats()
+        return HotSectorsResponse(success=True, data=stats)
+    
+    except Exception as e:
+        return HotSectorsResponse(success=False, error=str(e))
+
+
+class SyncMembersRequest(BaseModel):
+    effective_date: Optional[str] = None
+
+
+class SyncMembersResponse(BaseModel):
+    success: bool
+    message: Optional[str] = None
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+
+@router.post("/sync/members", response_model=SyncMembersResponse)
+async def sync_all_sector_members(request: SyncMembersRequest):
+    from app.dependencies import sector_syncer
+    from datetime import datetime
+    
+    try:
+        effective_date = request.effective_date or datetime.now().strftime('%Y%m%d')
+        
+        result = await sector_syncer.sync_all_members(effective_date)
+        
+        if result['success']:
+            return SyncMembersResponse(
+                success=True,
+                message=f"成功同步{result['success_count']}/{result['total_sectors']}个板块的成分股",
+                data=result
+            )
+        else:
+            return SyncMembersResponse(
+                success=False,
+                message=f"同步完成，但有{result['fail_count']}个板块同步失败",
+                data=result
+            )
+    
+    except Exception as e:
+        return SyncMembersResponse(success=False, error=str(e))

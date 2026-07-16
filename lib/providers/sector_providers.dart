@@ -30,7 +30,8 @@ const _periodKey = 'sector_period_type';
 
 // ==================== Providers ====================
 
-final sectorPeriodProvider = StateNotifierProvider<SectorPeriodNotifier, PeriodType>((ref) {
+final sectorPeriodProvider =
+    StateNotifierProvider<SectorPeriodNotifier, PeriodType>((ref) {
   return SectorPeriodNotifier();
 });
 
@@ -62,7 +63,8 @@ class SectorPeriodNotifier extends StateNotifier<PeriodType> {
   }
 }
 
-final customPeriodRangeProvider = StateProvider<SectorDateRange?>((ref) => null);
+final customPeriodRangeProvider =
+    StateProvider<SectorDateRange?>((ref) => null);
 
 class SectorDateRange {
   final DateTime start;
@@ -71,8 +73,10 @@ class SectorDateRange {
   SectorDateRange({required this.start, required this.end});
 
   String get label {
-    final startStr = '${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
-    final endStr = '${end.month.toString().padLeft(2, '0')}-${end.day.toString().padLeft(2, '0')}';
+    final startStr =
+        '${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
+    final endStr =
+        '${end.month.toString().padLeft(2, '0')}-${end.day.toString().padLeft(2, '0')}';
     return '$startStr ~ $endStr';
   }
 }
@@ -92,7 +96,8 @@ final includeConceptProvider = StateProvider<bool>((ref) => false);
 final turnGapProvider = StateProvider<int>((ref) => 5);
 final selectedPeriodProvider = StateProvider<int>((ref) => 1);
 
-final hotSectorsApiProvider = FutureProvider.family<HotSectorsResponse, String>((ref, targetDate) async {
+final hotSectorsApiProvider =
+    FutureProvider.family<HotSectorsResponse, String>((ref, targetDate) async {
   final service = ref.watch(tushareApiServiceProvider);
   final ma200Filter = ref.watch(enableMa200FilterProvider);
   final includeConcept = ref.watch(includeConceptProvider);
@@ -106,7 +111,9 @@ final hotSectorsApiProvider = FutureProvider.family<HotSectorsResponse, String>(
   );
 });
 
-final hotSectorsBatchProvider = FutureProvider.family<HotSectorsResponse, (String, int)>((ref, params) async {
+final hotSectorsBatchProvider =
+    FutureProvider.family<HotSectorsResponse, (String, int)>(
+        (ref, params) async {
   final (targetDate, days) = params;
   final service = ref.watch(tushareApiServiceProvider);
   final ma200Filter = ref.watch(enableMa200FilterProvider);
@@ -122,7 +129,8 @@ final hotSectorsBatchProvider = FutureProvider.family<HotSectorsResponse, (Strin
   );
 });
 
-final tradingDaysProvider = FutureProvider.family<TradingDaysResponse, String>((ref, endDate) async {
+final tradingDaysProvider =
+    FutureProvider.family<TradingDaysResponse, String>((ref, endDate) async {
   final service = ref.watch(tushareApiServiceProvider);
   return service.fetchTradingDays(endDate: endDate, count: 66);
 });
@@ -133,22 +141,27 @@ final sectorServiceProvider = Provider<MockSectorService>((ref) {
   return MockSectorService();
 });
 
-final hotSectorsProvider = FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
+final hotSectorsProvider =
+    FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getHotSectors(periodType, limit: 10);
 });
 
-final allSectorsProvider = FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
+final allSectorsProvider =
+    FutureProvider.family<List<SectorService>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getAllSectors(limit: 50);
 });
 
-final hotStocksProvider = FutureProvider.family<List<HotStock>, String>((ref, periodType) async {
+final hotStocksProvider =
+    FutureProvider.family<List<HotStock>, String>((ref, periodType) async {
   final service = ref.watch(sectorServiceProvider);
   return service.getHotStocks(periodType, limit: 30);
 });
 
-final sectorDetailProvider = FutureProvider.family<SectorService?, (String, String)>((ref, params) async {
+final sectorDetailProvider =
+    FutureProvider.family<SectorService?, (String, String)>(
+        (ref, params) async {
   final (sectorName, periodType) = params;
   final service = ref.watch(sectorServiceProvider);
   return service.getSectorDetail(sectorName, periodType);

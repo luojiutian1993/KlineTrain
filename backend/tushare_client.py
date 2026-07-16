@@ -35,8 +35,11 @@ class TushareClient:
             raise
 
     def get_trade_days(self, end_date: str, count: int = 66) -> List[str]:
-        start_date = (datetime.strptime(end_date, '%Y-%m-%d') - 
-                     timedelta(days=count * 2)).strftime('%Y%m%d')
+        if len(end_date) == 8 and '-' not in end_date:
+            end_date_dt = datetime.strptime(end_date, '%Y%m%d')
+        else:
+            end_date_dt = datetime.strptime(end_date, '%Y-%m-%d')
+        start_date = (end_date_dt - timedelta(days=count * 2)).strftime('%Y%m%d')
         end_date_fmt = end_date.replace('-', '')
         
         df = self._safe_call(
@@ -123,7 +126,7 @@ class TushareClient:
                 ts_code=ts_code_str,
                 start_date=start_date.replace('-', ''),
                 end_date=end_date.replace('-', ''),
-                fields='ts_code,trade_date,close,amount'
+                fields='ts_code,trade_date,close,amount,pct_chg,name'
             )
             
             if df is not None and not df.empty:

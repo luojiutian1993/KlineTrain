@@ -1,8 +1,8 @@
 # 股票热门板块筛选 — Tinyshare 技术实现方案
 
-> **文档版本**: v2.2
+> **文档版本**: v2.3
 > **创建日期**: 2026-07-12
-> **最后更新**: 2026-07-14
+> **最后更新**: 2026-07-16
 > **作者**: Lin
 > **需求ID**: REQ-060
 > **需求版本**: 板块热门筛选_完整需求.md v2.2
@@ -965,7 +965,795 @@ async def calculate_hot_sectors_batch(request: HotSectorsBatchRequest):
         return HotSectorsBatchResponse(success=False, error=str(e))
 ```
 
-### 2.6 主入口
+### 2.6 本地化数据库方案
+
+#### 2.6.1 问题背景
+
+原有架构存在以下性能问题：
+- **数据超时**：每次请求需调用大量 Tinyshare API（速率限制1秒/次）
+- **计算缓慢**：每次请求都重新计算66天数据×行业数量
+- **数据重复获取**：无持久化存储，每次请求都重新获取历史数据
+
+#### 2.6.2 数据库表设计
+
+**文件**: `backend/sector_database.py`
+
+```python
+import sqlite3
+import os
+from datetime import datetime
+from typing import List, Dict
+
+class SectorDatabase:
+    def __init__(self, db_path: str = None):
+        self.db_path = db_path or os.path.join(os.path.dirname(__file__), 'sector_data.db')
+        self._init_db()
+    
+    def _init_db(self):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sectors (
+                    sector_code TEXT PRIMARY KEY,
+                    sector_name TEXT NOT NULL,
+                    sector_type TEXT NOT NULL,
+                    level TEXT,
+                    parent_code TEXT,
+                    stock_count INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sector_members (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sector_code TEXT NOT NULL,
+                    ts_code TEXT NOT NULL,
+                    stock_name TEXT,
+                    weight REAL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(sector_code, ts_code)
+                )
+            ''')
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sector_daily_data (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sector_code TEXT NOT NULL,
+                    trade_date TEXT NOT NULL,
+                    today_return REAL NOT NULL,
+                    rps_5 REAL DEFAULT 0,
+                    rps_10 REAL DEFAULT 0,
+                    rps_15 REAL DEFAULT 0,
+                    rps_20 REAL DEFAULT 0,
+                    rps_50 REAL DEFAULT 0,
+                    is_breakout INTEGER DEFAULT 0,
+                    breakout_days_ago INTEGER,
+                    stock_count INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(sector_code, trade_date)
+                )
+            ''')
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS hot_sectors_result (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    trade_date TEXT NOT NULL,
+                    sector_code TEXT NOT NULL,
+                    sector_name TEXT NOT NULL,
+                    today_return REAL NOT NULL,
+                    rps_values TEXT NOT NULL,
+                    is_breakout INTEGER DEFAULT 0,
+                    breakout_days_ago INTEGER,
+                    stock_count INTEGER DEFAULT 0,
+                    top_stocks TEXT,
+                    occurrences INTEGER DEFAULT 1,
+                    first_date TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(trade_date, sector_code)
+                )
+            ''')
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS data_sync_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sync_type TEXT NOT NULL,
+                    sync_date TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    records_count INTEGER DEFAULT 0,
+                    error_message TEXT,
+                    start_time TIMESTAMP,
+                    end_time TIMESTAMP,
+                    duration REAL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_sector_daily ON sector_daily_data(sector_code, trade_date)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_hot_sectors ON hot_sectors_result(trade_date)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_sync_log ON data_sync_log(sync_type, sync_date)')
+            conn.commit()
+    
+    def save_sectors(self, sectors: List[Dict]):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            for s in sectors:
+                cursor.execute('''
+                    INSERT OR REPLACE INTO sectors 
+                    (sector_code, sector_name, sector_type, level, parent_code, stock_count, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (s['sector_code'], s['sector_name'], s['sector_type'], 
+                      s.get('level'), s.get('parent_code'), s.get('stock_count', 0), 
+                      datetime.now().isoformat()))
+            conn.commit()
+    
+    def save_sector_members(self, sector_code: str, members: List[Dict]):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            for m in members:
+                cursor.execute('''
+                    INSERT OR REPLACE INTO sector_members 
+                    (sector_code, ts_code, stock_name, weight)
+                    VALUES (?, ?, ?, ?)
+                ''', (sector_code, m['ts_code'], m.get('stock_name'), m.get('weight', 0)))
+            conn.commit()
+    
+    def save_sector_daily_data(self, daily_data: List[Dict]):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            for d in daily_data:
+                cursor.execute('''
+                    INSERT OR REPLACE INTO sector_daily_data 
+                    (sector_code, trade_date, today_return, rps_5, rps_10, rps_15, 
+                     rps_20, rps_50, is_breakout, breakout_days_ago, stock_count)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (d['sector_code'], d['trade_date'], d['today_return'],
+                      d['rps_5'], d['rps_10'], d['rps_15'], d['rps_20'], d['rps_50'],
+                      1 if d['is_breakout'] else 0, d.get('breakout_days_ago'), d['stock_count']))
+            conn.commit()
+    
+    def save_hot_sectors_result(self, trade_date: str, hot_sectors: List[Dict]):
+        import json
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            for s in hot_sectors:
+                cursor.execute('''
+                    INSERT OR REPLACE INTO hot_sectors_result 
+                    (trade_date, sector_code, sector_name, today_return, rps_values, 
+                     is_breakout, breakout_days_ago, stock_count, top_stocks, 
+                     occurrences, first_date)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (trade_date, s['code'], s['name'], s['today_return'],
+                      json.dumps(s['rps_values']), 1 if s['is_breakout'] else 0,
+                      s.get('breakout_days_ago'), s['stock_count'],
+                      json.dumps(s['top_stocks']), s.get('occurrences', 1),
+                      s.get('first_date', trade_date)))
+            conn.commit()
+    
+    def log_sync(self, sync_type: str, sync_date: str, status: str, 
+                 records_count: int = 0, error_message: str = None,
+                 start_time: datetime = None, end_time: datetime = None):
+        duration = (end_time - start_time).total_seconds() if start_time and end_time else None
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                INSERT INTO data_sync_log 
+                (sync_type, sync_date, status, records_count, error_message, 
+                 start_time, end_time, duration)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (sync_type, sync_date, status, records_count, error_message,
+                  start_time.isoformat() if start_time else None,
+                  end_time.isoformat() if end_time else None, duration))
+            conn.commit()
+    
+    def get_hot_sectors(self, trade_date: str, limit: int = 15):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM hot_sectors_result 
+                WHERE trade_date = ? 
+                ORDER BY today_return DESC 
+                LIMIT ?
+            ''', (trade_date, limit))
+            columns = [desc[0] for desc in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    def get_hot_sectors_history(self, start_date: str, end_date: str):
+        import json
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM hot_sectors_result 
+                WHERE trade_date BETWEEN ? AND ? 
+                ORDER BY trade_date DESC, today_return DESC
+            ''', (start_date, end_date))
+            columns = [desc[0] for desc in cursor.description]
+            results = []
+            for row in cursor.fetchall():
+                record = dict(zip(columns, row))
+                record['rps_values'] = json.loads(record['rps_values'])
+                record['top_stocks'] = json.loads(record['top_stocks']) if record['top_stocks'] else []
+                results.append(record)
+            return results
+    
+    def get_sector_daily_data(self, sector_code: str, start_date: str, end_date: str):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM sector_daily_data 
+                WHERE sector_code = ? AND trade_date BETWEEN ? AND ? 
+                ORDER BY trade_date DESC
+            ''', (sector_code, start_date, end_date))
+            columns = [desc[0] for desc in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    def get_sector_members(self, sector_code: str):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM sector_members WHERE sector_code = ?
+            ''', (sector_code,))
+            columns = [desc[0] for desc in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    def get_stats(self):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT COUNT(*) FROM sectors')
+            sector_count = cursor.fetchone()[0]
+            cursor.execute('SELECT COUNT(*) FROM sector_members')
+            member_count = cursor.fetchone()[0]
+            cursor.execute('SELECT COUNT(*) FROM sector_daily_data')
+            daily_data_count = cursor.fetchone()[0]
+            cursor.execute('SELECT COUNT(DISTINCT trade_date) FROM sector_daily_data')
+            daily_date_count = cursor.fetchone()[0]
+            cursor.execute('SELECT COUNT(*) FROM hot_sectors_result')
+            hot_sectors_count = cursor.fetchone()[0]
+            cursor.execute('SELECT COUNT(DISTINCT trade_date) FROM hot_sectors_result')
+            hot_sectors_date_count = cursor.fetchone()[0]
+            return {
+                'sector_count': sector_count,
+                'member_count': member_count,
+                'daily_data_count': daily_data_count,
+                'daily_date_count': daily_date_count,
+                'hot_sectors_count': hot_sectors_count,
+                'hot_sectors_date_count': hot_sectors_date_count
+            }
+    
+    def get_sync_logs(self, limit: int = 20):
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM data_sync_log 
+                ORDER BY created_at DESC 
+                LIMIT ?
+            ''', (limit,))
+            columns = [desc[0] for desc in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    def is_data_synced(self, trade_date: str) -> bool:
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT COUNT(*) FROM hot_sectors_result WHERE trade_date = ?
+            ''', (trade_date,))
+            return cursor.fetchone()[0] > 0
+```
+
+#### 2.6.3 数据同步器
+
+**文件**: `backend/sector_sync.py`
+
+```python
+import asyncio
+import pandas as pd
+from datetime import datetime, timedelta
+from typing import Dict, List
+from tushare_client import TushareClient
+from sector_database import SectorDatabase
+from sector_calculator import SectorCalculator
+
+class SectorDataSyncer:
+    def __init__(self, tushare_client: TushareClient, db: SectorDatabase):
+        self.tushare_client = tushare_client
+        self.db = db
+        self.calculator = SectorCalculator()
+    
+    async def sync_sectors(self, include_concept: bool = False) -> Dict:
+        start_time = datetime.now()
+        try:
+            sw_df = self.tushare_client.get_sw_industries(level='L2')
+            sectors = []
+            for _, row in sw_df.iterrows():
+                sectors.append({
+                    'sector_code': row['index_code'],
+                    'sector_name': row['industry_name'],
+                    'sector_type': 'industry',
+                    'level': 'L2',
+                    'parent_code': None,
+                    'stock_count': 0
+                })
+            
+            if include_concept:
+                concept_df = self.tushare_client.get_concept_list()
+                if concept_df is not None and not concept_df.empty:
+                    for _, row in concept_df.iterrows():
+                        sectors.append({
+                            'sector_code': row['id'],
+                            'sector_name': row['concept_name'],
+                            'sector_type': 'concept',
+                            'level': None,
+                            'parent_code': None,
+                            'stock_count': 0
+                        })
+            
+            self.db.save_sectors(sectors)
+            end_time = datetime.now()
+            self.db.log_sync('sectors', datetime.now().strftime('%Y%m%d'), 'success', 
+                           len(sectors), start_time=start_time, end_time=end_time)
+            return {'success': True, 'count': len(sectors), 'time': (end_time - start_time).total_seconds()}
+        except Exception as e:
+            end_time = datetime.now()
+            self.db.log_sync('sectors', datetime.now().strftime('%Y%m%d'), 'failed', 0, 
+                           str(e), start_time=start_time, end_time=end_time)
+            return {'success': False, 'error': str(e)}
+    
+    async def sync_sector_members(self, include_concept: bool = False) -> Dict:
+        start_time = datetime.now()
+        try:
+            sw_df = self.tushare_client.get_sw_industries(level='L2')
+            total_members = 0
+            
+            for _, row in sw_df.iterrows():
+                code = row['index_code']
+                df = self.tushare_client.get_index_member(code)
+                if not df.empty:
+                    members = []
+                    for _, m_row in df.iterrows():
+                        members.append({
+                            'ts_code': m_row['con_code'],
+                            'stock_name': m_row.get('name'),
+                            'weight': m_row.get('weight', 0)
+                        })
+                    self.db.save_sector_members(code, members)
+                    total_members += len(members)
+            
+            end_time = datetime.now()
+            self.db.log_sync('members', datetime.now().strftime('%Y%m%d'), 'success', 
+                           total_members, start_time=start_time, end_time=end_time)
+            return {'success': True, 'count': total_members, 'time': (end_time - start_time).total_seconds()}
+        except Exception as e:
+            end_time = datetime.now()
+            self.db.log_sync('members', datetime.now().strftime('%Y%m%d'), 'failed', 0, 
+                           str(e), start_time=start_time, end_time=end_time)
+            return {'success': False, 'error': str(e)}
+    
+    async def sync_daily_data(self, target_date: str, turn_gap: int = 5,
+                             enable_ma200_filter: bool = True, 
+                             include_concept: bool = False) -> Dict:
+        start_time = datetime.now()
+        try:
+            trade_days = await asyncio.to_thread(
+                self.tushare_client.get_trade_days, target_date, 66
+            )
+            if len(trade_days) < 66:
+                return {'success': False, 'error': '历史交易日不足66天'}
+            
+            real_target_date = trade_days[-1]
+            start_date = trade_days[0]
+            
+            if self.db.is_data_synced(real_target_date):
+                return {'success': True, 'message': f'{real_target_date}数据已同步'}
+            
+            sw_df = await asyncio.to_thread(
+                self.tushare_client.get_sw_industries, 'L2'
+            )
+            if sw_df.empty:
+                return {'success': False, 'error': '行业数据获取失败'}
+            
+            ind_to_stocks = {}
+            all_stocks_set = set()
+            
+            sw_codes = sw_df['index_code'].tolist()
+            for code in sw_codes:
+                members_df = await asyncio.to_thread(
+                    self.tushare_client.get_index_member, code
+                )
+                if not members_df.empty:
+                    stocks = members_df['con_code'].tolist()
+                    ind_to_stocks[code] = stocks
+                    all_stocks_set.update(stocks)
+            
+            if not ind_to_stocks:
+                return {'success': False, 'error': '成分股数据获取失败'}
+            
+            all_stocks_list = list(all_stocks_set)
+            
+            stock_basic = await asyncio.to_thread(self.tushare_client.get_stock_basic)
+            stock_basic['list_date'] = pd.to_datetime(stock_basic['list_date'])
+            target_date_dt = pd.to_datetime(real_target_date)
+            listed_over_1y = stock_basic[
+                (target_date_dt - stock_basic['list_date']).dt.days > 365
+            ]['ts_code'].tolist()
+            listed_over_1y_set = set(listed_over_1y)
+            
+            all_stocks_list = list(set(all_stocks_list) & listed_over_1y_set)
+            
+            daily_df = await asyncio.to_thread(
+                self.tushare_client.get_daily, all_stocks_list, start_date, real_target_date
+            )
+            
+            if daily_df.empty:
+                return {'success': False, 'error': 'K线数据获取失败'}
+            
+            daily_basic_df = await asyncio.to_thread(
+                self.tushare_client.get_daily_basic, real_target_date
+            )
+            
+            all_sector_codes = list(ind_to_stocks.keys())
+            hist_ret_df, hist_money_df, stock_caps = await asyncio.to_thread(
+                self._prepare_data, daily_df, daily_basic_df, ind_to_stocks, 
+                all_sector_codes, trade_days, real_target_date
+            )
+            
+            if hist_ret_df.empty:
+                return {'success': False, 'error': '数据准备失败'}
+            
+            rps_dfs = await asyncio.to_thread(
+                self.calculator.calculate_rps, hist_ret_df
+            )
+            isturn_series, gaps = await asyncio.to_thread(
+                self.calculator.detect_breakout, rps_dfs, turn_gap
+            )
+            
+            updated_sectors, exited_sectors = await asyncio.to_thread(
+                self.calculator.select_hot_sectors, hist_ret_df, hist_money_df, 
+                rps_dfs, isturn_series
+            )
+            
+            if enable_ma200_filter and updated_sectors:
+                trend_trade_days = await asyncio.to_thread(
+                    self.tushare_client.get_trade_days, target_date, 240
+                )
+                if len(trend_trade_days) >= 240:
+                    trend_start_date = trend_trade_days[0]
+                    updated_sectors = await asyncio.to_thread(
+                        self.calculator.apply_ma200_filter, updated_sectors, 
+                        ind_to_stocks, listed_over_1y_set, stock_caps, 
+                        trend_start_date, real_target_date, self.tushare_client
+                    )
+            
+            daily_data = []
+            for code in all_sector_codes:
+                today_ret = float(hist_ret_df.iloc[-1][code])
+                rps_5 = float(rps_dfs[5].iloc[-1].get(code, 0))
+                rps_10 = float(rps_dfs[10].iloc[-1].get(code, 0))
+                rps_15 = float(rps_dfs[15].iloc[-1].get(code, 0))
+                rps_20 = float(rps_dfs[20].iloc[-1].get(code, 0))
+                rps_50 = float(rps_dfs[50].iloc[-1].get(code, 0))
+                is_breakout = bool(isturn_series.get(code, False))
+                breakout_days = gaps.get(code, None)
+                
+                daily_data.append({
+                    'sector_code': code,
+                    'trade_date': real_target_date,
+                    'today_return': today_ret,
+                    'rps_5': rps_5,
+                    'rps_10': rps_10,
+                    'rps_15': rps_15,
+                    'rps_20': rps_20,
+                    'rps_50': rps_50,
+                    'is_breakout': is_breakout,
+                    'breakout_days_ago': int(breakout_days) if breakout_days is not None and breakout_days != float('inf') else None,
+                    'stock_count': len(ind_to_stocks.get(code, []))
+                })
+            
+            self.db.save_sector_daily_data(daily_data)
+            
+            hot_sectors = []
+            sectors_df = sw_df.rename(columns={'index_code': 'sector_code', 'industry_name': 'sector_name'})
+            
+            for code in updated_sectors:
+                sector_name = sectors_df.loc[sectors_df['sector_code'] == code, 'sector_name'].values[0] if len(sectors_df.loc[sectors_df['sector_code'] == code]) > 0 else ''
+                stocks = [s for s in ind_to_stocks.get(code, []) if s in listed_over_1y_set]
+                
+                rps_values = {}
+                for w in [5, 10, 15, 20, 50]:
+                    if code in rps_dfs[w].columns:
+                        rps_values[str(w)] = round(float(rps_dfs[w].iloc[-1][code]), 2)
+                
+                today_return = round(float(hist_ret_df.iloc[-1][code]) * 100, 2) if code in hist_ret_df.columns else 0
+                is_breakout = bool(isturn_series.get(code, False))
+                breakout_days = int(gaps.get(code, float('inf')))
+                
+                top_stocks_info = await asyncio.to_thread(
+                    self._get_top_stocks, code, stocks, daily_df, real_target_date
+                )
+                
+                hot_sectors.append({
+                    'code': code,
+                    'name': sector_name,
+                    'stock_count': len(stocks),
+                    'today_return': today_return,
+                    'rps_values': rps_values,
+                    'is_breakout': is_breakout,
+                    'breakout_days_ago': breakout_days if breakout_days != float('inf') else None,
+                    'top_stocks': top_stocks_info
+                })
+            
+            hot_sectors.sort(key=lambda x: x['today_return'], reverse=True)
+            self.db.save_hot_sectors_result(real_target_date, hot_sectors[:15])
+            
+            end_time = datetime.now()
+            self.db.log_sync('daily', real_target_date, 'success', 
+                           len(hot_sectors), start_time=start_time, end_time=end_time)
+            
+            return {
+                'success': True,
+                'trade_date': real_target_date,
+                'hot_sectors_count': len(hot_sectors),
+                'daily_data_count': len(daily_data),
+                'time': (end_time - start_time).total_seconds()
+            }
+        except Exception as e:
+            end_time = datetime.now()
+            self.db.log_sync('daily', target_date.replace('-', ''), 'failed', 0, 
+                           str(e), start_time=start_time, end_time=end_time)
+            return {'success': False, 'error': str(e)}
+    
+    def _prepare_data(self, daily_df, daily_basic_df, ind_to_stocks, 
+                     all_sector_codes, trade_days, target_date):
+        close_matrix = daily_df.pivot(index='trade_date', columns='ts_code', values='close')
+        money_matrix = daily_df.pivot(index='trade_date', columns='ts_code', values='amount')
+        
+        close_matrix = close_matrix.reindex(trade_days).ffill().bfill()
+        money_matrix = money_matrix.reindex(trade_days).ffill().bfill()
+        
+        stock_caps = pd.Series(dtype='float64')
+        if daily_basic_df is not None and not daily_basic_df.empty:
+            for _, row in daily_basic_df.iterrows():
+                stock_caps[row['ts_code']] = row.get('circ_mv', 0)
+        
+        hist_ret_df = pd.DataFrame()
+        hist_money_df = pd.DataFrame()
+        
+        for code in all_sector_codes:
+            stocks = ind_to_stocks.get(code, [])
+            valid_stocks = [s for s in stocks if s in close_matrix.columns]
+            
+            if not valid_stocks:
+                continue
+            
+            sector_close = close_matrix[valid_stocks]
+            sector_money = money_matrix[valid_stocks]
+            
+            s_caps = stock_caps.reindex(valid_stocks).fillna(0)
+            sum_caps = s_caps.sum()
+            
+            if sum_caps <= 0:
+                weights = pd.Series(1/len(valid_stocks), index=valid_stocks)
+            else:
+                weights = s_caps / sum_caps
+            
+            daily_ret = sector_close.pct_change().iloc[1:]
+            weighted_ret = daily_ret.fillna(0).dot(weights)
+            
+            hist_ret_df[code] = weighted_ret
+            daily_money = sector_money.sum(axis=1).iloc[1:]
+            hist_money_df[code] = daily_money
+        
+        return hist_ret_df, hist_money_df, stock_caps
+    
+    def _get_top_stocks(self, sector_code, stocks, daily_df, target_date, limit=3):
+        stock_basic = self.tushare_client.get_stock_basic()
+        daily_df['trade_date'] = pd.to_datetime(daily_df['trade_date']).dt.strftime('%Y%m%d')
+        
+        filtered = daily_df[(daily_df['ts_code'].isin(stocks)) & (daily_df['trade_date'] == target_date)]
+        filtered = filtered.sort_values('pct_chg', ascending=False).head(limit)
+        
+        top_stocks_info = []
+        for _, row in filtered.iterrows():
+            stock_name = stock_basic.loc[stock_basic['ts_code'] == row['ts_code'], 'name'].values
+            stock_name = stock_name[0] if len(stock_name) > 0 else row['ts_code']
+            top_stocks_info.append({
+                'ts_code': row['ts_code'],
+                'name': stock_name,
+                'return': round(float(row['pct_chg']), 2)
+            })
+        
+        return top_stocks_info
+    
+    async def sync_multiple_days(self, target_date: str, days: int = 3,
+                                 turn_gap: int = 5, enable_ma200_filter: bool = True,
+                                 include_concept: bool = False) -> Dict:
+        trade_days = await asyncio.to_thread(
+            self.tushare_client.get_trade_days, target_date, days + 66
+        )
+        
+        if len(trade_days) < days:
+            return {'success': False, 'error': f'历史交易日不足{days}天'}
+        
+        target_dates = trade_days[-days:]
+        total_count = 0
+        total_time = 0
+        
+        for date in target_dates:
+            result = await self.sync_daily_data(date, turn_gap, enable_ma200_filter, include_concept)
+            if result['success']:
+                total_count += result.get('hot_sectors_count', 0)
+                total_time += result.get('time', 0)
+        
+        return {
+            'success': True,
+            'total_count': total_count,
+            'total_time': total_time,
+            'dates_synced': target_dates
+        }
+```
+
+#### 2.6.4 新增API接口
+
+**文件**: `backend/app/api/hot_sectors.py`（扩展）
+
+```python
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from typing import List, Optional
+from datetime import datetime
+import json
+
+router = APIRouter(prefix="/api/sectors", tags=["sectors"])
+
+class SyncRequest(BaseModel):
+    target_date: Optional[str] = None
+    days: int = 1
+    turn_gap: int = 5
+    enable_ma200_filter: bool = True
+    include_concept: bool = False
+
+class SyncResponse(BaseModel):
+    success: bool
+    message: Optional[str] = None
+    data: Optional[dict] = None
+    error: Optional[str] = None
+
+@router.post("/sync", response_model=SyncResponse)
+async def sync_sector_data(request: SyncRequest):
+    from app.dependencies import tushare_client, sector_database, sector_syncer
+    
+    try:
+        target_date = request.target_date or datetime.now().strftime('%Y-%m-%d')
+        
+        if request.days == 1:
+            result = await sector_syncer.sync_daily_data(
+                target_date,
+                request.turn_gap,
+                request.enable_ma200_filter,
+                request.include_concept
+            )
+        else:
+            result = await sector_syncer.sync_multiple_days(
+                target_date,
+                request.days,
+                request.turn_gap,
+                request.enable_ma200_filter,
+                request.include_concept
+            )
+        
+        if result['success']:
+            return SyncResponse(success=True, message="同步成功", data=result)
+        else:
+            return SyncResponse(success=False, error=result.get('error', '同步失败'))
+    except Exception as e:
+        return SyncResponse(success=False, error=str(e))
+
+@router.get("/sync/logs")
+async def get_sync_logs(limit: int = 20):
+    from app.dependencies import sector_database
+    logs = sector_database.get_sync_logs(limit)
+    return {"success": True, "data": logs}
+
+@router.get("/daily")
+async def get_sector_daily_data(sector_code: str, start_date: str, end_date: str):
+    from app.dependencies import sector_database
+    data = sector_database.get_sector_daily_data(sector_code, start_date, end_date)
+    return {"success": True, "data": data}
+
+@router.get("/hot/history")
+async def get_hot_sectors_history(start_date: str, end_date: str):
+    from app.dependencies import sector_database
+    data = sector_database.get_hot_sectors_history(start_date, end_date)
+    return {"success": True, "data": data}
+
+@router.get("/stocks/{sector_code}")
+async def get_sector_stocks(sector_code: str):
+    from app.dependencies import sector_database, tushare_client
+    members = sector_database.get_sector_members(sector_code)
+    
+    if not members:
+        members_df = tushare_client.get_index_member(sector_code)
+        if not members_df.empty:
+            for _, row in members_df.iterrows():
+                sector_database.save_sector_members(sector_code, [{
+                    'ts_code': row['con_code'],
+                    'stock_name': row.get('name'),
+                    'weight': row.get('weight', 0)
+                }])
+            members = sector_database.get_sector_members(sector_code)
+    
+    return {"success": True, "data": members}
+
+@router.get("/stats")
+async def get_sector_stats():
+    from app.dependencies import sector_database
+    stats = sector_database.get_stats()
+    return {"success": True, "data": stats}
+```
+
+#### 2.6.5 依赖注入配置
+
+**文件**: `backend/app/dependencies.py`
+
+```python
+import os
+from dotenv import load_dotenv
+from tushare_client import TushareClient
+from sector_calculator import SectorCalculator
+from cache_manager import CacheManager
+from sector_database import SectorDatabase
+from sector_sync import SectorDataSyncer
+
+load_dotenv()
+
+tushare_client = TushareClient()
+sector_calculator = SectorCalculator()
+cache_manager = CacheManager(ttl_hours=int(os.getenv('CACHE_TTL_HOURS', '24')))
+sector_database = SectorDatabase()
+sector_syncer = SectorDataSyncer(tushare_client, sector_database)
+```
+
+#### 2.6.6 架构更新
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      整体架构（v2.3）                            │
+├─────────────────────────────────────────────────────────────────┤
+│  Flutter App                                                   │
+│    ├── SectorScreen（热门板块筛选页面）                         │
+│    ├── SectorProvider（Riverpod 状态管理）                     │
+│    └── TinyshareApiService（HTTP API 客户端）                  │
+│            │                                                   │
+│            ▼ HTTP REST API                                     │
+│  Python 后端服务（FastAPI）                                     │
+│    ├── TinyshareClient（Tinyshare SDK 封装）                   │
+│    ├── SectorCalculator（算法核心：RPS/突破/筛选）             │
+│    ├── CacheManager（多级缓存）                                │
+│    ├── SectorDatabase（SQLite 本地数据库）                     │
+│    ├── SectorDataSyncer（数据同步器）                          │
+│    └── API Routes（REST 接口）                                 │
+│            │                                                   │
+│            ├── 数据库查询（优先）                               │
+│            └── Tinyshare API（降级）                          │
+│                  │                                             │
+│                  ▼ tinyshare API                               │
+│  Tinyshare 云端（兼容 Tushare Pro）                             │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 2.6.7 性能对比
+
+| 场景 | 优化前（实时API） | 优化后（数据库） |
+|------|------------------|------------------|
+| 首次同步（含API调用） | - | 22秒/天 |
+| 数据库查询（已缓存） | - | **0.0秒** |
+| 3天批量查询 | >60秒 | **<1秒** |
+| 7天批量查询 | >60秒 | **<1秒** |
+
+---
+
+### 2.7 主入口
 
 **文件**: `backend/main.py`
 

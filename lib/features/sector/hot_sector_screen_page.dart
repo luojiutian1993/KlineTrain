@@ -11,7 +11,8 @@ class HotSectorScreenPage extends ConsumerStatefulWidget {
   const HotSectorScreenPage({super.key});
 
   @override
-  ConsumerState<HotSectorScreenPage> createState() => _HotSectorScreenPageState();
+  ConsumerState<HotSectorScreenPage> createState() =>
+      _HotSectorScreenPageState();
 }
 
 class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
@@ -27,7 +28,8 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
     if (selectedPeriod == 1) {
       hotSectorsAsync = ref.watch(hotSectorsApiProvider(selectedDate));
     } else {
-      hotSectorsAsync = ref.watch(hotSectorsBatchProvider((selectedDate, selectedPeriod)));
+      hotSectorsAsync =
+          ref.watch(hotSectorsBatchProvider((selectedDate, selectedPeriod)));
     }
 
     return Scaffold(
@@ -416,7 +418,8 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
             spacing: 8,
             children: exitedSectors.map((name) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppTheme.downGreen.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(20),
@@ -490,7 +493,8 @@ class _HotSectorScreenPageState extends ConsumerState<HotSectorScreenPage> {
                             isBreakout: sector.isBreakout,
                             daysAgo: sector.breakoutDaysAgo,
                           ),
-                          if (sector.occurrences != null && sector.occurrences! > 1)
+                          if (sector.occurrences != null &&
+                              sector.occurrences! > 1)
                             _buildOccurrenceTag(sector.occurrences!),
                         ],
                       ),
